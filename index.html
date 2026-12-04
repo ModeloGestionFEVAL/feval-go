@@ -670,17 +670,17 @@ function guardarRegistro(){
 /* ---------- Transferencia / cheque → WhatsApp de Cobranzas ---------- */
 async function avisarCobranzas(a){
   const m = document.createElement('div'); m.className = 'modal';
-  m.innerHTML = `<div class="hoja"><div class="asa"></div><div class="card"><div class="cliente" style="font-size:18px">Enviar comprobante a Cobranzas</div>
+  m.innerHTML = `<div class="hoja"><div class="asa"></div><div class="card"><div class="cliente" style="font-size:18px">Enviar comprobante al grupo Transporte FEVAL</div>
     <div class="mini" id="wamsg">Subiendo la foto…</div>
-    <button class="btn wa" id="washare" style="display:none">📤 Enviar foto y datos al grupo de Cobranzas</button>
-    <a class="btn wa" id="wabtn" target="_blank" style="text-align:center;opacity:.5;pointer-events:none">💬 Enviar a WhatsApp de Cobranzas</a>
+    <button class="btn wa" id="washare" style="display:none">📤 Enviar foto y datos al grupo Transporte FEVAL</button>
+    <a class="btn wa" id="wabtn" target="_blank" style="text-align:center;opacity:.5;pointer-events:none">💬 Enviar por WhatsApp</a>
     <button class="btn" id="wacerrar" style="display:none">✓ Ya lo envié al grupo</button>
-    <div class="mini" id="waoblig" style="margin-top:10px;color:#9B2A20;font-weight:700">Obligatorio: no puedes seguir sin enviar el comprobante a Cobranzas.</div></div></div>`;
+    <div class="mini" id="waoblig" style="margin-top:10px;color:#9B2A20;font-weight:700">Obligatorio: no puedes seguir sin enviar el comprobante al grupo Transporte FEVAL.</div></div></div>`;
   document.body.appendChild(m);
   const listo = m.querySelector('#wacerrar');
   /* v6: el envío es obligatorio. "Ya lo envié" aparece recién al volver de WhatsApp. */
   let salio = false;
-  const habilitar = () => { listo.style.display = 'block'; m.querySelector('#waoblig').textContent = 'Si ya lo enviaste al grupo de Cobranzas, confirma para seguir.'; m.querySelector('#waoblig').style.color = '#16683F'; };
+  const habilitar = () => { listo.style.display = 'block'; m.querySelector('#waoblig').textContent = 'Si ya lo enviaste al grupo Transporte FEVAL, confirma para seguir.'; m.querySelector('#waoblig').style.color = '#16683F'; };
   const alVolver = () => { if (salio && document.visibilityState === 'visible') { document.removeEventListener('visibilitychange', alVolver); habilitar(); } };
   document.addEventListener('visibilitychange', alVolver);
   const marcarSalida = () => { salio = true; setTimeout(() => { if (document.visibilityState === 'visible') habilitar(); }, 4000); };
@@ -697,7 +697,7 @@ async function avisarCobranzas(a){
     '\nVendedor: ' + (p.Territorio||'') + ' ' + (p.Vendedor||'') + '\nTransporte: Vehículo ' + S.vehiculo + ' · ' + S.conductor + ' · ' + S.fecha + ' ' + a.hora +
     '\nComprobante: ' + (url || 'guardado en FEVAL GO, se sube apenas haya señal');
   const b = m.querySelector('#wabtn');
-  b.href = 'https://wa.me/' + (S.cobranzas || '') + '?text=' + encodeURIComponent(txt);
+  b.href = 'https://wa.me/?text=' + encodeURIComponent(txt);   /* sin número: WhatsApp deja elegir el grupo Transporte FEVAL */
   b.style.opacity = 1; b.style.pointerEvents = 'auto';
   b.addEventListener('click', marcarSalida);
   /* Grupo de WhatsApp: un link de grupo no permite mensaje prellenado, así que se comparte la FOTO + el texto
@@ -713,8 +713,7 @@ async function avisarCobranzas(a){
       }
     }
   } catch (e) {}
-  m.querySelector('#wamsg').textContent = url ? 'Foto subida ✓. Toca el botón y luego Enviar en WhatsApp.' : 'Sin señal: la foto se sube después. Igual envía el aviso.';
-  if (!S.cobranzas) m.querySelector('#wamsg').textContent += ' (Falta el número de Cobranzas en REP_CONFIG: elige el chat a mano.)';
+  m.querySelector('#wamsg').textContent = url ? 'Foto subida ✓. Toca el botón, elige el grupo Transporte FEVAL y envía.' : 'Sin señal: la foto se sube después. Igual envía el aviso.';
 }
 /* ---------- Liquidación ---------- */
 function liqLocal(){
