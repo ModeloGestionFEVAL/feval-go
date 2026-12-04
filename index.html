@@ -385,7 +385,7 @@ function tarjeta(p, conBoton){
     ${p.Obs ? `<div class="ref" style="color:#8A5A00">⚠ ${esc(p.Obs)}</div>` : ''}
     <div class="chips">${chips.join('')}</div>
     <div class="mini" style="margin-top:8px">Pedido ${esc(p.Pedido)}${p.RUT ? ' · RUT ' + esc(p.RUT) : ''}${p.Vendedor ? ' · Vendedor ' + esc(p.Territorio) + ' ' + esc(p.Vendedor) : ''}</div>
-    ${p.cobro ? `<div class="monto"><span class="mini">Monto factura${p.items && p.items.length ? ' · ' + p.items.length + ' productos' : ''}</span><b>${pesos(p.cobro)}</b></div>` : ''}
+    ${p.cobro ? `<div class="monto"><span class="mini">${p.cobroApp ? 'Monto factura (corregido)' : 'Monto según pedido'}${p.items && p.items.length ? ' · ' + p.items.length + ' productos' : ''}</span><b>${pesos(p.cobro)}</b></div>` : ''}
     ${est}
     <div class="acciones c5">
       <a class="acc" target="_blank" href="${linkWaze(p)}"><b>🚗</b>Waze</a>
@@ -477,7 +477,7 @@ function moverYo(){
 let R = null;
 function abrirRegistro(n){
   const p = S.paradas.find(x => x.Parada === n); if (!p) return;
-  R = { p, estado:'', motivo:'', foto:'', fotoPago:'', items:{}, noEntManual:0, forma:'', ef:0, tr:0, ch:0, nroCheque:'', ncr:0, fechaCheque:'' };
+  R = { p, estado:'', motivo:'', foto:'', fotoPago:'', items:{}, noEntManual:0, forma:'', ef:0, tr:0, ch:0, nroCheque:'', ncr:0, fechaCheque:'', mf: p.cobroApp ? (p.cobro || 0) : 0 };
   const m = document.createElement('div'); m.className = 'modal'; m.id = 'mreg';
   m.innerHTML = `<div class="hoja"><div class="asa"></div>
     <div class="card">
@@ -530,7 +530,10 @@ function noEntregado(){
   its.forEach((it, i) => { const q = R.items[i]; if (q) s += Math.round(it.t * Math.min(q, it.q) / it.q); });
   return s;
 }
-function aCobrar(){ if (!R || !R.p.cobro || R.estado === 'NO_ENTREGADO') return 0; return Math.max(0, R.p.cobro - noEntregado() - (R.ncr||0)); }
+/* v10: manda la factura. Si el transportista anota el total del papel, se cobra contra ese valor. */
+function montoBase(){ return R ? (R.mf || R.p.cobro || 0) : 0; }
+function montoPedido(){ return R ? (R.p.cobroApp || R.p.cobro || 0) : 0; }
+function aCobrar(){ if (!R || !montoBase() || R.estado === 'NO_ENTREGADO') return 0; return Math.max(0, montoBase() - noEntregado() - (R.ncr||0)); }
 function pintarParcial(){
   const el = $('#rparcial'); if (!el) return;
   if (R.estado !== 'PARCIAL') { el.innerHTML = ''; return; }
@@ -562,26 +565,36 @@ function formasPago(){
   // La condición sale de la maestra; el transportista no la puede cambiar.
   return R.p.condicion === 'CHEQUE' ? ['Efectivo','Transferencia','Mixto','Cheque'] : ['Efectivo','Transferencia','Mixto'];
 }
+function pintarMonto(){
+  const el = $('#rmonto'); if (!el) return;
+  const ac = aCobrar(), ne = noEntregado(), dif = R.mf && montoPedido() && R.mf !== montoPedido();
+  const det = (dif ? '<span style="color:#9B2A20">el pedido decía ' + pesos(montoPedido()) + '</span><br>' : '') + (R.estado === 'PARCIAL' && ne ? '− no entregado ' + pesos(ne) + '<br>' : '') + (R.ncr ? '− nota de crédito ' + pesos(R.ncr) + '<br>' : '');
+  el.innerHTML = !montoBase() ? '' : `<div class="monto"><span>${det ? 'Factura ' + pesos(montoBase()) + '<br>' + det : ''}<b style="font-size:13px;color:var(--sub)">A COBRAR</b></span><b>${pesos(ac)}</b></div>`;
+  const c = $('#rchtot'); if (c) c.textContent = pesos(ac);
+}
 function pintarPago(){
   const el = $('#rpago'); if (!el) return;
-  if (!R.estado || R.estado === 'NO_ENTREGADO') { el.innerHTML = ''; return; }
-  const ac = aCobrar(), sinMonto = !R.p.cobro, ne = noEntregado();
-  const det = (R.estado === 'PARCIAL' && ne ? '− no entregado ' + pesos(ne) + '<br>' : '') + (R.ncr ? '− nota de crédito ' + pesos(R.ncr) + '<br>' : '');
-  el.innerHTML = `
+  if (!R.estado) { el.innerHTML = ''; return; }
+  const campoMf = `<label>¿La factura dice otro monto? <span class="mini">(anota el TOTAL de la factura)</span></label>
+    <input id="rmf" inputmode="numeric" value="${R.mf||''}" placeholder="${montoPedido() ? 'Solo si NO dice ' + pesos(montoPedido()) : 'Total de la factura'}">`;
+  const alMf = () => { $('#rmf').oninput = e => { R.mf = numIn(e.target.value); if ((R.ncr||0) > montoBase()) R.ncr = 0; pintarMonto(); validarPago(); }; };
+  if (R.estado === 'NO_ENTREGADO') { el.innerHTML = campoMf; alMf(); return; }
+  el.innerHTML = `${campoMf}
     <label>Nota de crédito del cliente ($) <span class="mini">(solo si tiene; se descuenta)</span></label>
     <input id="rncr" inputmode="numeric" value="${R.ncr||''}" placeholder="0">
-    ${sinMonto ? '' : `<div class="monto"><span>${det ? 'Factura ' + pesos(R.p.cobro) + '<br>' + det : ''}<b style="font-size:13px;color:var(--sub)">A COBRAR</b></span><b>${pesos(ac)}</b></div>`}
+    <div id="rmonto"></div>
     <label>¿Cómo pagó? <span class="mini">· cliente ${R.p.condicion === 'CHEQUE' ? 'con cheque' + (R.p.chequeAFecha ? ' a fecha' : ' al día') : 'de efectivo'}</span></label>
     <div class="pagos" style="grid-template-columns:repeat(${formasPago().length},1fr)">${formasPago().map(f => `<button data-f="${f}" class="${R.forma===f?'sel':''}">${{Efectivo:'💵',Transferencia:'💸',Cheque:'🧾',Mixto:'💵+💸'}[f]}<br>${f}</button>`).join('')}</div>
     <div id="rpagodet"></div>`;
-  $('#rncr').onchange = e => { R.ncr = Math.min(numIn(e.target.value), R.p.cobro || numIn(e.target.value)); pintarPago(); };
+  alMf(); pintarMonto();
+  $('#rncr').onchange = e => { R.ncr = Math.min(numIn(e.target.value), montoBase() || numIn(e.target.value)); pintarPago(); };
   el.querySelectorAll('[data-f]').forEach(b => b.onclick = () => { R.forma = b.dataset.f; R.ef = R.tr = R.ch = 0; pintarPago(); });
   const d = $('#rpagodet'), f = R.forma;
   if (!f) return;
   let h = '';
   if (f === 'Efectivo' || f === 'Mixto') h += `<label>💵 Efectivo recibido ($)</label><input id="ref" inputmode="numeric" value="${R.ef||''}" placeholder="Exacto">`;
   if (f === 'Mixto') h += `<label>💸 Transferencia ($)</label><input id="rtr" inputmode="numeric" value="${R.tr||''}">`;
-  if (f === 'Cheque') h += `<div class="mini" style="margin-top:8px">El cheque va por el total: <b>${pesos(ac)}</b></div>
+  if (f === 'Cheque') h += `<div class="mini" style="margin-top:8px">El cheque va por el total: <b id="rchtot">${pesos(aCobrar())}</b></div>
     <label>Fecha del cheque <span class="mini">(obligatoria${R.p.chequeAFecha ? ': cheque a fecha' : '; al día = hoy'})</span></label><input id="rfch" type="date" value="${R.fechaCheque || (R.p.chequeAFecha ? '' : S.fecha)}">
     <label>N° de cheque <span class="mini">(obligatorio)</span></label><input id="rnch" inputmode="numeric" value="${esc(R.nroCheque)}">`;
   if (f === 'Transferencia' || f === 'Cheque' || f === 'Mixto') h += `<label>📷 Foto del ${f === 'Cheque' ? 'cheque' : 'comprobante de transferencia'} <span class="mini">(obligatoria)</span></label>
@@ -611,7 +624,7 @@ function problemaPago(){
   if (f === 'Transferencia') return '';
   if (!R.ef) return 'Anota el efectivo recibido.';
   if (f === 'Mixto' && !R.tr) return 'Anota el monto de la transferencia (si pagó todo en efectivo, elige Efectivo).';
-  if (!R.p.cobro) return '';
+  if (!montoBase()) return '';
   const suma = R.ef + (f === 'Mixto' ? R.tr : 0);
   if (suma === ac || suma === redondeo(ac)) return '';
   const alt = redondeo(ac) !== ac ? ' (o ' + pesos(redondeo(ac)) + ' con redondeo)' : '';
@@ -669,14 +682,16 @@ function guardarRegistro(){
     pin: S.pin, fecha: S.fecha, vehiculo: S.vehiculo, parada: R.p.Parada,
     estado: R.estado, motivo: R.motivo, comentario: com, conductor: S.conductor,
     lat: S.pos ? S.pos.lat : '', lng: S.pos ? S.pos.lng : '', foto: R.foto, hora,
-    noEnt: noEnt, items: items, pago: pago, fotoPago: R.fotoPago,
+    noEnt: noEnt, items: items, pago: pago, fotoPago: R.fotoPago, montoFactura: montoBase(),
     pagoLocal: Object.assign({ noEnt: noEnt, aCobrar: ac, fch: pago.fechaCheque || '' }, pago)
   };
   setCola(cola().concat([item]));
+  const mfNuevo = (R.mf && R.mf !== R.p.cobro) ? R.mf : 0;   // lo que cambia en pantalla al guardar
+  if (mfNuevo) { if (!R.p.cobroApp) R.p.cobroApp = R.p.cobro || 0; R.p.cobro = mfNuevo; }
   R.p.estado = R.estado; R.p.motivo = R.motivo; R.p.horaReal = hora; R.p.pago = item.pagoLocal;
   const avisar = (pago.tr || pago.ch) ? { p: R.p, pago: pago, hora: hora, id: item.id, foto: R.fotoPago } : null;
   const g = ls.get('rep_ruta', null);
-  if (g && g.fecha === S.fecha && g.vehiculo === S.vehiculo) { const q = g.paradas.find(x => x.Parada === R.p.Parada); if (q) { q.estado = R.estado; q.motivo = R.motivo; q.horaReal = hora; } ls.set('rep_ruta', g); }
+  if (g && g.fecha === S.fecha && g.vehiculo === S.vehiculo) { const q = g.paradas.find(x => x.Parada === R.p.Parada); if (q) { q.estado = R.estado; q.motivo = R.motivo; q.horaReal = hora; if (mfNuevo) { q.cobroApp = R.p.cobroApp; q.cobro = mfNuevo; } } ls.set('rep_ruta', g); }
   $('#mreg').remove(); R = null;
   toast('Guardado ✓');
   S.tab = 'sig'; pintarRuta();
