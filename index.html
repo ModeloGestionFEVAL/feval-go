@@ -172,7 +172,8 @@ function numIn(v){ const d = String(v||'').replace(/\D/g,''); return d ? parseIn
 function redondeo(m){ const r = m % 10; return r <= 5 ? m - r : m + (10 - r); }
 function waVend(p){
   if (!p.VendTel) return '';
-  const t = 'Hola ' + String(p.Vendedor||'').split(' ')[0] + ', soy ' + (S.conductor||'el transporte') + ' del vehículo ' + S.vehiculo + ' (FEVAL GO). Estoy en ' + (p.Fantasia||p.Cliente) + ', pedido ' + p.Pedido + ': ';
+  const nom = p.Cliente || p.Fantasia || '', fan = p.Fantasia && p.Fantasia !== p.Cliente ? ' (' + p.Fantasia + ')' : '';
+  const t = 'Hola ' + String(p.Vendedor||'').split(' ')[0] + ', soy ' + (S.conductor||'el transportista') + ', transportista de FEVAL (vehículo ' + S.vehiculo + '). Te escribo porque estoy en tu cliente ' + nom + fan + (p.RUT ? ', RUT ' + p.RUT : '') + ', pedido ' + p.Pedido + ': ';
   return 'https://wa.me/' + p.VendTel + '?text=' + encodeURIComponent(t);
 }
 
@@ -673,9 +674,18 @@ async function avisarCobranzas(a){
     <div class="mini" id="wamsg">Subiendo la foto…</div>
     <button class="btn wa" id="washare" style="display:none">📤 Enviar foto y datos al grupo de Cobranzas</button>
     <a class="btn wa" id="wabtn" target="_blank" style="text-align:center;opacity:.5;pointer-events:none">💬 Enviar a WhatsApp de Cobranzas</a>
-    <button class="btn sec" id="wacerrar">Listo</button></div></div>`;
+    <button class="btn" id="wacerrar" style="display:none">✓ Ya lo envié al grupo</button>
+    <div class="mini" id="waoblig" style="margin-top:10px;color:#9B2A20;font-weight:700">Obligatorio: no puedes seguir sin enviar el comprobante a Cobranzas.</div></div></div>`;
   document.body.appendChild(m);
-  m.querySelector('#wacerrar').onclick = () => m.remove();
+  const listo = m.querySelector('#wacerrar');
+  /* v6: el envío es obligatorio. "Ya lo envié" aparece recién al volver de WhatsApp. */
+  let salio = false;
+  const habilitar = () => { listo.style.display = 'block'; m.querySelector('#waoblig').textContent = 'Si ya lo enviaste al grupo de Cobranzas, confirma para seguir.'; m.querySelector('#waoblig').style.color = '#16683F'; };
+  const alVolver = () => { if (salio && document.visibilityState === 'visible') { document.removeEventListener('visibilitychange', alVolver); habilitar(); } };
+  document.addEventListener('visibilitychange', alVolver);
+  const marcarSalida = () => { salio = true; setTimeout(() => { if (document.visibilityState === 'visible') habilitar(); }, 4000); };
+  listo.onclick = () => { m.remove(); document.removeEventListener('visibilitychange', alVolver);
+    (async () => { for (let i = 0; i < 3; i++) { try { const r = await api('apiAvisoCobranzas', S.pin, a.id); if (r && r.ok) return; } catch (e) {} await new Promise(z => setTimeout(z, 4000)); } })(); };
   let url = '';
   await vaciarCola();
   const r = ls.get('rep_fotos', {}); url = r[a.id] || '';
@@ -689,6 +699,7 @@ async function avisarCobranzas(a){
   const b = m.querySelector('#wabtn');
   b.href = 'https://wa.me/' + (S.cobranzas || '') + '?text=' + encodeURIComponent(txt);
   b.style.opacity = 1; b.style.pointerEvents = 'auto';
+  b.addEventListener('click', marcarSalida);
   /* Grupo de WhatsApp: un link de grupo no permite mensaje prellenado, así que se comparte la FOTO + el texto
      y el transportista elige el grupo "Cobranzas" (queda primero en la lista después de la primera vez). */
   try {
@@ -698,7 +709,7 @@ async function avisarCobranzas(a){
       if (navigator.canShare({ files: [file] })) {
         const sh = m.querySelector('#washare'); sh.style.display = 'block';
         b.className = 'btn sec'; b.textContent = 'Enviar solo el texto';
-        sh.onclick = async () => { try { await navigator.share({ files: [file], text: txt }); } catch (e) {} };
+        sh.onclick = async () => { try { await navigator.share({ files: [file], text: txt }); habilitar(); } catch (e) { toast('No se envió. Toca el botón de nuevo.'); } };
       }
     }
   } catch (e) {}
@@ -765,6 +776,7 @@ async function verSeguimiento(fecha){
     <button class="icono" id="srefr">⟳</button><button class="icono" id="ssalir">Salir</button></div>
     <div class="resumen"><span>${pct}% entregado · ${tot.pendiente||0} paradas sin registro</span><span>Act. ${esc(r.actualizado)}</span></div></div>
   <div class="cont">
+    <button class="btn" id="sdev" style="margin-bottom:12px">📦 Devoluciones: validar lo que vuelve</button>
     <select id="sfecha">${fechas.slice().reverse().map(f => `<option value="${f}" ${f===S.fecha?'selected':''}>${esc(fechaLarga(f))}</option>`).join('')}</select>
     <div style="height:10px"></div>
     ${r.vehiculos.length ? r.vehiculos.map(v => {
@@ -784,11 +796,69 @@ async function verSeguimiento(fecha){
       <div class="t"><div class="n1">V${i.vehiculo} · ${esc(i.cliente)}</div><div class="n2">${esc(i.motivo||'')}${i.comentario ? ' · ' + esc(i.comentario) : ''}</div></div>
       <div class="h">${esc(i.hora)}${i.foto && /^http/.test(i.foto) ? `<br><a target="_blank" href="${esc(i.foto)}" style="color:var(--azul);font-weight:700">foto</a>` : ''}</div></div>`).join('')}</div>` : ''}
   </div>`;
+  $('#sdev').onclick = () => { clearInterval(timerSeg); verDevoluciones(); };
   $('#srefr').onclick = () => verSeguimiento();
   $('#ssalir').onclick = () => { clearInterval(timerSeg); salir(); };
   $('#sfecha').onchange = e => verSeguimiento(e.target.value);
   document.querySelectorAll('[data-vv]').forEach(b => b.onclick = () => { clearInterval(timerSeg); S.soloLectura = true; S.vehiculo = +b.dataset.vv; S.tab = 'lista'; cargarRuta(); });
   clearInterval(timerSeg); timerSeg = setInterval(() => { if (S.rol === 'sup' && !S.soloLectura && !document.querySelector('.modal')) verSeguimiento(); }, 60000);
+}
+
+/* ======================= v6: Devoluciones (validar lo que vuelve en el camión) ======================= */
+async function verDevoluciones(){
+  $('#app').innerHTML = '<div class="vacio">Cargando devoluciones…</div>';
+  let r;
+  try { r = await api('apiDevoluciones', S.pin, S.fecha); } catch(e) { toast('Sin conexión'); return verSeguimiento(); }
+  if (!r.ok) return salir();
+  S.dev = r; pintarDev();
+}
+function pintarDev(){
+  const r = S.dev, D = r.dev, pend = D.filter(x => !x.val).length, quien = ls.get('rep_bodega', '');
+  const veh = [...new Set(D.map(x => x.veh))];
+  const tot = D.reduce((a,x) => a + (x.monto||0), 0);
+  $('#app').innerHTML = `
+  <div class="top"><div class="fila"><div style="flex:1"><div class="marca">FEVAL GO · Devoluciones</div><div class="titulo">${esc(fechaLarga(r.fecha))}</div></div>
+    <button class="icono" id="drefr">⟳</button><button class="icono" id="dvolver">Volver</button></div>
+    <div class="resumen"><span>${D.length} pedidos vuelven · ${pesos(tot)}</span><span>${pend} por validar</span></div></div>
+  <div class="cont">
+    <div class="card"><label style="margin-top:0">¿Quién recibe en bodega?</label><input id="dquien" value="${esc(quien)}" placeholder="Tu nombre"></div>
+    ${D.length ? veh.map(v => { const L = D.filter(x => x.veh === v), ok = L.filter(x => x.val).length;
+      return `<div class="grupo">Vehículo ${v}${L[0].conductor ? ' · ' + esc(L[0].conductor) : ''} · ${ok} de ${L.length} validados</div>` + L.map(x => `
+      <div class="card" data-did="${esc(x.id)}">
+        <div class="cab" style="display:flex;justify-content:space-between;gap:10px"><div><div class="cliente" style="font-size:17px;margin:0">${esc(x.cli)}</div>
+          <div class="mini">Parada ${x.par} · Pedido ${esc(x.ped)} · ${esc(x.hora)}</div></div>
+          <div style="text-align:right"><span class="chip ${x.tipo==='RECHAZO'?'bad':'warn'}" style="white-space:nowrap">${x.tipo==='RECHAZO'?'Rechazo total':'Parcial'}</span><div style="font-weight:800;margin-top:4px">${pesos(x.monto)}</div></div></div>
+        <div class="mini" style="margin-top:6px">${x.tipo==='RECHAZO' ? 'Vuelve el pedido completo.' : 'Vuelve una parte: ' + pesos(x.monto) + ' de ' + pesos(x.factura) + '.'}${x.motivo ? ' Motivo: ' + esc(x.motivo) + '.' : ''}${x.com ? ' ' + esc(x.com) : ''}</div>
+        ${x.items ? `<div class="mini" style="margin-top:4px"><b>Productos:</b> ${esc(x.items)}</div>` : ''}
+        ${x.val ? `<div class="chip ${x.val.res==='CONFORME'?'good':'bad'}" style="display:inline-block;margin-top:10px">${x.val.res==='CONFORME'?'Llegó conforme':'Con diferencia'} · ${esc(x.val.por)} · ${esc(x.val.hora)}</div>${x.val.obs ? `<div class="mini" style="margin-top:4px">${esc(x.val.obs)}</div>` : ''}
+          <button class="btn sec" data-dre="${esc(x.id)}" style="padding:8px;margin-top:8px">Corregir validación</button>`
+        : `<div style="display:flex;gap:8px;margin-top:10px"><button class="btn" data-dok="${esc(x.id)}" style="flex:1;padding:12px;background:var(--ok)">✓ Llegó conforme</button><button class="btn" data-ddif="${esc(x.id)}" style="flex:1;padding:12px;background:var(--no)">Con diferencia</button></div>`}
+      </div>`).join(''); }).join('') : '<div class="vacio">Hoy no hay rechazos ni entregas parciales registradas.</div>'}
+  </div>`;
+  $('#dquien').onchange = e => ls.set('rep_bodega', e.target.value.trim());
+  $('#drefr').onclick = verDevoluciones;
+  $('#dvolver').onclick = () => verSeguimiento();
+  const validar = async (id, res, obs) => {
+    const por = ($('#dquien').value || '').trim(); if (!por) { toast('Escribe tu nombre arriba'); $('#dquien').focus(); return; }
+    ls.set('rep_bodega', por);
+    const x = S.dev.dev.find(z => z.id === id); if (!x) return;
+    try { const r = await api('apiValidarDevolucion', S.pin, { id, fecha: S.dev.fecha, veh: x.veh, par: x.par, ped: x.ped, cli: x.cli, tipo: x.tipo, monto: x.monto, res, obs: obs || '', por });
+      if (!r.ok) { toast(r.msg || 'No se pudo guardar'); return; }
+      x.val = r.val; toast('Validado ✓'); pintarDev();
+    } catch(e) { toast('Sin conexión: no se guardó'); }
+  };
+  document.querySelectorAll('[data-dok]').forEach(b => b.onclick = () => validar(b.dataset.dok, 'CONFORME', ''));
+  document.querySelectorAll('[data-dre]').forEach(b => b.onclick = () => { const x = S.dev.dev.find(z => z.id === b.dataset.dre); if (x) { x.val = null; pintarDev(); } });
+  document.querySelectorAll('[data-ddif]').forEach(b => b.onclick = () => {
+    const m = document.createElement('div'); m.className = 'modal';
+    m.innerHTML = `<div class="hoja"><div class="asa"></div><div class="card"><div class="cliente" style="font-size:18px">¿Cuál es la diferencia?</div>
+      <div class="mini">Anota qué faltó, qué llegó dañado o qué no calza con lo que debía volver.</div>
+      <textarea id="dobs" rows="3" placeholder="Ej: faltan 2 cajas de galletas; 1 caja llegó rota"></textarea>
+      <button class="btn" id="dguardar" style="background:var(--no)">Guardar diferencia</button><button class="btn sec" id="dcancel">Cancelar</button></div></div>`;
+    document.body.appendChild(m);
+    m.querySelector('#dcancel').onclick = () => m.remove();
+    m.querySelector('#dguardar').onclick = () => { const o = m.querySelector('#dobs').value.trim(); if (!o) { toast('Anota la diferencia'); return; } m.remove(); validar(b.dataset.ddif, 'DIFERENCIA', o); };
+  });
 }
 
 inicio();
