@@ -110,7 +110,7 @@ label{display:block;font-weight:650;margin-top:14px;font-size:14px}
 </style>
 </head>
 <body>
-<div id="app"><div class="vacio" style="padding-top:80px"><svg viewBox="0 0 200 250" width="84" height="106"><path d="M100 0C45 0 0 44 0 99c0 72 100 151 100 151s100-79 100-151C200 44 155 0 100 0z" fill="#0B3266"/><g transform="translate(25,16) scale(.3)"><polygon points="75,133 215,185 215,370 75,433" fill="#fff"/><polygon points="133,124 236,76 426,152 323,198" fill="#C49A4A"/><polygon points="333,220 433,180 433,425 333,377" fill="#fff"/></g></svg><div style="font:italic 900 28px system-ui;color:#0B3266;margin-top:8px">FEVAL <span style="color:#C49A4A">GO</span></div><div style="margin-top:14px">Cargando…</div></div></div>
+<div id="app"><div class="vacio" style="padding-top:80px"><svg viewBox="0 0 200 250" width="84" height="106"><path d="M100 0C45 0 0 44 0 99c0 72 100 151 100 151s100-79 100-151C200 44 155 0 100 0z" fill="#0B3266"/><g transform="translate(3.5,-4.7) scale(.38)"><polygon points="75,133 215,185 215,370 75,433" fill="#fff"/><polygon points="133,124 236,76 426,152 323,198" fill="#C49A4A"/><polygon points="333,220 433,180 433,425 333,377" fill="#fff"/></g></svg><div style="font:italic 900 28px system-ui;color:#0B3266;margin-top:8px">FEVAL <span style="color:#C49A4A">GO</span></div><div style="margin-top:14px">Cargando…</div></div></div>
 
 <script>
 /* ======================= Estado ======================= */
@@ -247,7 +247,7 @@ function pintarLogin(msg){
   const I = S.inicio;
   $('#app').innerHTML = `
   <div class="login">
-    <div style="text-align:center"><svg viewBox="0 0 200 250" width="84" height="106"><path d="M100 0C45 0 0 44 0 99c0 72 100 151 100 151s100-79 100-151C200 44 155 0 100 0z" fill="#0B3266"/><g transform="translate(25,16) scale(.3)"><polygon points="75,133 215,185 215,370 75,433" fill="#fff"/><polygon points="133,124 236,76 426,152 323,198" fill="#C49A4A"/><polygon points="333,220 433,180 433,425 333,377" fill="#fff"/></g></svg><div class="logo" style="font-style:italic;font-weight:900;margin-top:6px">FEVAL <span style="color:#C49A4A">GO</span></div><div class="mini" style="letter-spacing:3px">RUTA · ENTREGA · COBRO</div></div>
+    <div style="text-align:center"><svg viewBox="0 0 200 250" width="84" height="106"><path d="M100 0C45 0 0 44 0 99c0 72 100 151 100 151s100-79 100-151C200 44 155 0 100 0z" fill="#0B3266"/><g transform="translate(3.5,-4.7) scale(.38)"><polygon points="75,133 215,185 215,370 75,433" fill="#fff"/><polygon points="133,124 236,76 426,152 323,198" fill="#C49A4A"/><polygon points="333,220 433,180 433,425 333,377" fill="#fff"/></g></svg><div class="logo" style="font-style:italic;font-weight:900;margin-top:6px">FEVAL <span style="color:#C49A4A">GO</span></div><div class="mini" style="letter-spacing:3px">RUTA · ENTREGA · COBRO</div></div>
     <div class="etq" style="margin-top:2px">${esc(fechaLarga(I.fecha))}</div>
     <label>¿Qué vehículo manejas hoy?</label>
     <div class="vehs">${I.vehiculos.map(v => `<button data-v="${v}" class="${v==S.vehiculo?'sel':''}">${v}</button>`).join('') || '<div class="mini">No hay rutas cargadas para este día.</div>'}</div>
@@ -316,7 +316,7 @@ function pintarRuta(){
   <div class="top">
     <div class="fila">
       ${S.soloLectura ? '<button class="icono" id="volver">←</button>' : ''}
-      <div style="flex:1"><div class="marca" style="display:flex;align-items:center;gap:6px"><svg viewBox="0 0 200 250" width="22" height="28"><path d="M100 0C45 0 0 44 0 99c0 72 100 151 100 151s100-79 100-151C200 44 155 0 100 0z" fill="#fff"/><g transform="translate(25,16) scale(.3)"><polygon points="75,133 215,185 215,370 75,433" fill="#0B3266"/><polygon points="133,124 236,76 426,152 323,198" fill="#C49A4A"/><polygon points="333,220 433,180 433,425 333,377" fill="#0B3266"/></g></svg>FEVAL <span style="color:#E2C27E">GO</span></div><div class="titulo">Vehículo ${S.vehiculo} · ${esc(fechaCorta(S.fecha))}</div></div>
+      <div style="flex:1"><div class="marca" style="display:flex;align-items:center;gap:6px"><svg viewBox="0 0 200 250" width="22" height="28"><path d="M100 0C45 0 0 44 0 99c0 72 100 151 100 151s100-79 100-151C200 44 155 0 100 0z" fill="#fff"/><g transform="translate(3.5,-4.7) scale(.38)"><polygon points="75,133 215,185 215,370 75,433" fill="#0B3266"/><polygon points="133,124 236,76 426,152 323,198" fill="#C49A4A"/><polygon points="333,220 433,180 433,425 333,377" fill="#0B3266"/></g></svg>FEVAL <span style="color:#E2C27E">GO</span></div><div class="titulo">Vehículo ${S.vehiculo} · ${esc(fechaCorta(S.fecha))}</div></div>
       <button class="icono" id="refrescar" title="Actualizar">⟳</button>
       ${S.soloLectura ? '' : '<button class="icono" id="bsalir">Salir</button>'}
     </div>
@@ -771,7 +771,7 @@ async function verSeguimiento(fecha){
   const tot = r.vehiculos.reduce((a,v) => { ['total','entregado','parcial','noEntregado','pendiente'].forEach(k => a[k] = (a[k]||0) + v[k]); return a; }, {});
   const pct = tot.total ? Math.round(100 * (tot.entregado + tot.parcial) / tot.total) : 0;
   $('#app').innerHTML = `
-  <div class="top"><div class="fila"><div style="flex:1"><div class="marca" style="display:flex;align-items:center;gap:6px"><svg viewBox="0 0 200 250" width="22" height="28"><path d="M100 0C45 0 0 44 0 99c0 72 100 151 100 151s100-79 100-151C200 44 155 0 100 0z" fill="#fff"/><g transform="translate(25,16) scale(.3)"><polygon points="75,133 215,185 215,370 75,433" fill="#0B3266"/><polygon points="133,124 236,76 426,152 323,198" fill="#C49A4A"/><polygon points="333,220 433,180 433,425 333,377" fill="#0B3266"/></g></svg>FEVAL <span style="color:#E2C27E">GO</span></div><div class="titulo">Seguimiento</div></div>
+  <div class="top"><div class="fila"><div style="flex:1"><div class="marca" style="display:flex;align-items:center;gap:6px"><svg viewBox="0 0 200 250" width="22" height="28"><path d="M100 0C45 0 0 44 0 99c0 72 100 151 100 151s100-79 100-151C200 44 155 0 100 0z" fill="#fff"/><g transform="translate(3.5,-4.7) scale(.38)"><polygon points="75,133 215,185 215,370 75,433" fill="#0B3266"/><polygon points="133,124 236,76 426,152 323,198" fill="#C49A4A"/><polygon points="333,220 433,180 433,425 333,377" fill="#0B3266"/></g></svg>FEVAL <span style="color:#E2C27E">GO</span></div><div class="titulo">Seguimiento</div></div>
     <button class="icono" id="srefr">⟳</button><button class="icono" id="ssalir">Salir</button></div>
     <div class="resumen"><span>${pct}% entregado · ${tot.pendiente||0} paradas sin registro</span><span>Act. ${esc(r.actualizado)}</span></div></div>
   <div class="cont">
