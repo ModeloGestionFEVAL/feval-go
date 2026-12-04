@@ -1,0 +1,798 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<title>FEVAL GO</title>
+<meta name="theme-color" content="#0B3266">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<style>
+:root{--azul:#184F95;--azul2:#0F2F5C;--fondo:#F2F4F8;--card:#fff;--txt:#1D2433;--sub:#5E6778;--linea:#E2E6EE;
+--ok:#1E8E5A;--par:#D98E04;--no:#C8372D;--pen:#9AA3B2}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--fondo);color:var(--txt);font:15px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif}
+button{font:inherit;cursor:pointer}
+a{color:inherit;text-decoration:none}
+.top{position:sticky;top:0;z-index:20;background:var(--azul);color:#fff;padding:10px 14px 8px}
+.top .fila{display:flex;align-items:center;gap:10px}
+.marca{font-weight:800;letter-spacing:.5px;font-size:13px;opacity:.85}
+.titulo{font-weight:700;font-size:17px;flex:1}
+.icono{background:rgba(255,255,255,.14);border:0;color:#fff;border-radius:10px;padding:7px 10px;font-size:14px}
+.prog{height:7px;background:rgba(255,255,255,.22);border-radius:9px;overflow:hidden;margin-top:8px;display:flex}
+.prog i{display:block;height:100%}
+.prog .ok{background:#5BD49A}.prog .par{background:#FFC24D}.prog .no{background:#FF7A6E}
+.resumen{font-size:12.5px;opacity:.9;margin-top:5px;display:flex;justify-content:space-between}
+.tabs{display:flex;background:var(--azul2)}
+.tabs button{flex:1;background:none;border:0;color:#B9C8E3;padding:11px 0;font-weight:600;border-bottom:3px solid transparent}
+.tabs button.act{color:#fff;border-color:#fff}
+.cont{padding:12px 12px 90px;max-width:640px;margin:0 auto}
+.card{background:var(--card);border-radius:14px;box-shadow:0 1px 3px rgba(16,30,60,.08);padding:14px;margin-bottom:12px}
+.etq{font-size:12px;color:var(--sub);text-transform:uppercase;letter-spacing:.4px;font-weight:600}
+.cliente{font-size:20px;font-weight:750;margin:4px 0 2px;line-height:1.25}
+.fant{color:var(--azul);font-weight:600;font-size:14px}
+.dir{font-size:16px;margin-top:8px}
+.ref{color:var(--sub);font-size:14px;margin-top:2px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.chip{font-size:12.5px;padding:4px 9px;border-radius:20px;background:#EEF2F8;color:#33405A;font-weight:600}
+.chip.warn{background:#FFF1D6;color:#8A5A00}.chip.bad{background:#FDE4E1;color:#9B2A20}.chip.good{background:#DDF3E8;color:#16683F}
+.acciones{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:14px}
+.acc{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;border:1px solid var(--linea);background:#fff;border-radius:12px;padding:10px 4px;font-size:12.5px;font-weight:650;color:var(--txt);min-height:62px}
+.acc b{font-size:20px;line-height:1}
+.acc.off{opacity:.35;pointer-events:none}
+.btn{display:block;width:100%;border:0;border-radius:12px;padding:15px;font-weight:750;font-size:16px;background:var(--azul);color:#fff;margin-top:12px}
+.btn.sec{background:#fff;color:var(--azul);border:1.5px solid var(--azul)}
+.btn:disabled{opacity:.5}
+.cab{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.num{min-width:34px;height:34px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;font-weight:800;color:#fff;background:var(--pen);font-size:14px;flex:none}
+.num.PENDIENTE{background:var(--azul)}.num.ENTREGADO{background:var(--ok)}.num.PARCIAL{background:var(--par)}.num.NO_ENTREGADO{background:var(--no)}
+.fila-p{display:flex;gap:11px;align-items:center;padding:11px 4px;border-bottom:1px solid var(--linea)}
+.fila-p:last-child{border:0}
+.fila-p .t{flex:1;min-width:0}
+.fila-p .n1{font-weight:650;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.fila-p .n2{font-size:13px;color:var(--sub);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.fila-p .h{font-size:13px;color:var(--sub);text-align:right;flex:none}
+.est{font-size:11.5px;font-weight:700}
+.est.ENTREGADO{color:var(--ok)}.est.PARCIAL{color:var(--par)}.est.NO_ENTREGADO{color:var(--no)}
+.grupo{font-size:12px;font-weight:700;color:var(--sub);margin:14px 4px 4px;text-transform:uppercase}
+#mapa{height:calc(100vh - 150px);border-radius:14px;overflow:hidden}
+.pin{width:28px;height:28px;border-radius:50%;color:#fff;font-weight:800;font-size:12px;display:flex;align-items:center;justify-content:center;border:2px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.35)}
+.yo{width:16px;height:16px;border-radius:50%;background:#2F80ED;border:3px solid #fff;box-shadow:0 0 0 6px rgba(47,128,237,.25)}
+.modal{position:fixed;inset:0;background:rgba(10,20,40,.45);z-index:50;display:flex;align-items:flex-end;justify-content:center}
+.hoja{background:var(--fondo);width:100%;max-width:640px;max-height:94vh;overflow:auto;border-radius:18px 18px 0 0;padding:14px 12px 24px}
+.hoja .asa{width:44px;height:5px;background:#C9CFDA;border-radius:5px;margin:0 auto 10px}
+.estados{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:8px}
+.estados button{border:2px solid var(--linea);background:#fff;border-radius:12px;padding:12px 4px;font-weight:700;font-size:14px}
+.estados button.sel.ENTREGADO{border-color:var(--ok);background:#DDF3E8;color:#16683F}
+.estados button.sel.PARCIAL{border-color:var(--par);background:#FFF1D6;color:#8A5A00}
+.estados button.sel.NO_ENTREGADO{border-color:var(--no);background:#FDE4E1;color:#9B2A20}
+select,input,textarea{width:100%;font:inherit;padding:12px;border:1px solid #CBD2DE;border-radius:10px;background:#fff;margin-top:6px}
+textarea{min-height:70px;resize:vertical}
+label{display:block;font-weight:650;margin-top:14px;font-size:14px}
+.gps{font-size:13.5px;margin-top:12px;padding:10px;border-radius:10px;background:#EEF2F8}
+.gps.ok{background:#DDF3E8;color:#16683F}.gps.mal{background:#FDE4E1;color:#9B2A20}
+.vehs{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;margin-top:8px}
+.vehs button{border:2px solid var(--linea);background:#fff;border-radius:12px;padding:14px 0;font-size:20px;font-weight:800;color:var(--azul)}
+.vehs button.sel{background:var(--azul);color:#fff;border-color:var(--azul)}
+.login{max-width:420px;margin:0 auto;padding:28px 18px}
+.logo{font-size:30px;font-weight:900;color:var(--azul);letter-spacing:1px}
+.err{color:var(--no);font-weight:650;margin-top:10px;min-height:20px}
+.toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:#1D2433;color:#fff;padding:11px 16px;border-radius:12px;font-size:14px;z-index:90;max-width:90%;text-align:center}
+.cola{background:#FFF1D6;color:#8A5A00;font-size:13px;font-weight:650;padding:8px 12px;text-align:center}
+.vcard .barra{height:10px;border-radius:6px;overflow:hidden;display:flex;background:#E7EAF0;margin:10px 0 6px}
+.vcard .barra i{display:block;height:100%}
+.mini{font-size:13px;color:var(--sub)}
+.vacio{text-align:center;color:var(--sub);padding:40px 10px}
+.fin{text-align:center;padding:30px 10px}
+.fin b{font-size:40px;display:block}
+.acciones.c5{grid-template-columns:repeat(5,1fr);gap:6px}.acciones.c5 .acc{font-size:11.5px;padding:9px 2px}
+.monto{display:flex;justify-content:space-between;align-items:center;margin-top:10px;padding:10px 12px;border-radius:12px;background:#EEF2F8}
+.monto b{font-size:20px;color:var(--azul2)}
+.items{margin-top:8px;border:1px solid var(--linea);border-radius:12px;background:#fff;overflow:hidden}
+.it{display:flex;align-items:center;gap:10px;padding:11px 10px;border-bottom:1px solid var(--linea)}
+.it:last-child{border:0}
+.it .bx{width:26px;height:26px;border:2px solid #B6BFCE;border-radius:7px;flex:none;display:flex;align-items:center;justify-content:center;font-weight:900;color:#fff;font-size:16px}
+.it .nm{flex:1;min-width:0;font-size:14px}
+.it .nm small{display:block;color:var(--sub)}
+.it.x{background:#FDE4E1}.it.x .bx{background:var(--no);border-color:var(--no)}.it.x .nm{color:#9B2A20;text-decoration:line-through}
+.it input{width:64px;margin:0;padding:8px;text-align:center}
+.pagos{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-top:8px}
+.pagos button{border:2px solid var(--linea);background:#fff;border-radius:12px;padding:10px 2px;font-weight:700;font-size:13px}
+.pagos button.sel{border-color:var(--azul);background:#E6EEFA;color:var(--azul2)}
+.val{font-size:14px;font-weight:700;margin-top:8px;padding:9px 10px;border-radius:10px}
+.val.ok{background:#DDF3E8;color:#16683F}.val.mal{background:#FDE4E1;color:#9B2A20}
+.btn.wa{background:#1FA855}
+.tliq{width:100%;border-collapse:collapse;font-size:13px}
+.tliq td,.tliq th{padding:7px 4px;border-bottom:1px solid var(--linea);text-align:right}
+.tliq td:first-child,.tliq th:first-child{text-align:left}
+.tliq tr.tot td{font-weight:800;border-top:2px solid var(--azul)}
+</style>
+</head>
+<body>
+<div id="app"><div class="vacio" style="padding-top:80px"><svg viewBox="0 0 200 250" width="84" height="106"><path d="M100 0C45 0 0 44 0 99c0 72 100 151 100 151s100-79 100-151C200 44 155 0 100 0z" fill="#0B3266"/><g transform="translate(25,16) scale(.3)"><polygon points="75,133 215,185 215,370 75,433" fill="#fff"/><polygon points="133,124 236,76 426,152 323,198" fill="#C49A4A"/><polygon points="333,220 433,180 433,425 333,377" fill="#fff"/></g></svg><div style="font:italic 900 28px system-ui;color:#0B3266;margin-top:8px">FEVAL <span style="color:#C49A4A">GO</span></div><div style="margin-top:14px">Cargando…</div></div></div>
+
+<script>
+/* ======================= Estado ======================= */
+const S = { pin:'', rol:'', fecha:'', vehiculo:0, conductor:'', paradas:[], radio:300, tab:'sig',
+            pos:null, soloLectura:false, inicio:null, seg:null, mapa:null, capaPins:null, yo:null };
+const ESTADOS = { ENTREGADO:'Entregado', PARCIAL:'Parcial', NO_ENTREGADO:'No entregado', PENDIENTE:'Pendiente' };
+const MOTIVOS = {
+  PARCIAL: ['Quiebre de stock (faltó producto)','Cliente rechazó parte','Producto dañado','Sin dinero para todo','Otro'],
+  NO_ENTREGADO: ['Local cerrado','Cliente rechazó el pedido','Sin dinero / sin cheque','No encontré la dirección','Fuera de horario de recepción','No alcancé (fin de jornada)','Otro']
+};
+const $ = s => document.querySelector(s);
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const ls = { get(k,d){ try{ const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; }catch(e){ return d; } },
+             set(k,v){ try{ localStorage.setItem(k, JSON.stringify(v)); }catch(e){} } };
+// Dirección del servidor (Apps Script → Implementar → URL que termina en /exec). Se cambia solo aquí.
+const API_URL = 'https://script.google.com/macros/s/AKfycbx1TCaLor_2BT0WiQfIor1xIDWRQ6BVWyY-kUv-koSeJQaDiOXm_LIQt2RHTfQ-sxXdbA/exec';
+function api(fn, ...args){
+  const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), 30000);
+  return fetch(API_URL, { method:'POST', body: JSON.stringify({ fn, args }), headers:{ 'Content-Type':'text/plain;charset=utf-8' }, signal: ctl.signal, redirect:'follow' })
+    .then(r => r.json()).then(j => { clearTimeout(t); if (!j.ok) throw new Error(j.err || 'Error del servidor'); return j.r; })
+    .catch(e => { clearTimeout(t); throw (e.name === 'AbortError' ? new Error('El servidor no respondió (' + fn + ')') : e); });
+}
+function mostrarError(txt){
+  const d = document.getElementById('errapp') || document.body.appendChild(Object.assign(document.createElement('div'), { id:'errapp' }));
+  d.style.cssText = 'position:fixed;left:8px;right:8px;bottom:8px;background:#FDE4E1;color:#9B2A20;padding:10px;border-radius:10px;font:13px monospace;z-index:999;white-space:pre-wrap';
+  d.textContent = 'Error: ' + txt;
+}
+window.addEventListener('error', e => mostrarError((e.message || e) + (e.lineno ? ' (línea ' + e.lineno + ')' : '')));
+window.addEventListener('unhandledrejection', e => mostrarError(e.reason && e.reason.message ? e.reason.message : String(e.reason)));
+let leafletCargando = null;
+function cargarLeaflet(){
+  if (window.L) return Promise.resolve();
+  if (leafletCargando) return leafletCargando;
+  leafletCargando = new Promise((res, rej) => {
+    const css = document.createElement('link'); css.rel = 'stylesheet'; css.href = 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css'; document.head.appendChild(css);
+    const js = document.createElement('script'); js.src = 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js';
+    js.onload = res; js.onerror = () => { leafletCargando = null; rej(new Error('no cargó el mapa')); }; document.head.appendChild(js);
+  });
+  return leafletCargando;
+}
+function toast(t, ms){ const d = document.createElement('div'); d.className='toast'; d.textContent=t; document.body.appendChild(d); setTimeout(()=>d.remove(), ms||2600); }
+function fechaLarga(f){
+  const d = new Date(f + 'T12:00:00');
+  return d.toLocaleDateString('es-CL', { weekday:'long', day:'numeric', month:'long' });
+}
+function fechaCorta(f){ return new Date(f + 'T12:00:00').toLocaleDateString('es-CL', { weekday:'short', day:'numeric', month:'short' }).replace(/\./g,''); }
+function horaAhora(){ const d=new Date(); return ('0'+d.getHours()).slice(-2)+':'+('0'+d.getMinutes()).slice(-2); }
+function min(h){ const m = String(h||'').match(/(\d{1,2}):(\d{2})/); return m ? +m[1]*60 + +m[2] : null; }
+function distM(a1,o1,a2,o2){
+  if([a1,o1,a2,o2].some(v=>v==null||isNaN(v))) return null;
+  const R=6371000,r=Math.PI/180,dA=(a2-a1)*r,dO=(o2-o1)*r;
+  const h=Math.sin(dA/2)**2+Math.cos(a1*r)*Math.cos(a2*r)*Math.sin(dO/2)**2;
+  return Math.round(2*R*Math.asin(Math.sqrt(h)));
+}
+function fmtDist(m){ return m==null ? '' : (m < 1000 ? m + ' m' : (m/1000).toFixed(1).replace('.',',') + ' km'); }
+function claseEst(e){ return String(e||'PENDIENTE').replace(' ','_'); }
+function pesos(n){ return '$' + Math.round(n||0).toString().replace(/\B(?=(\d{3})+(?!\d))/g,'.'); }
+function numIn(v){ const d = String(v||'').replace(/\D/g,''); return d ? parseInt(d,10) : 0; }
+function redondeo(m){ const r = m % 10; return r <= 5 ? m - r : m + (10 - r); }
+function waVend(p){
+  if (!p.VendTel) return '';
+  const t = 'Hola ' + String(p.Vendedor||'').split(' ')[0] + ', soy ' + (S.conductor||'el transporte') + ' del vehículo ' + S.vehiculo + ' (FEVAL GO). Estoy en ' + (p.Fantasia||p.Cliente) + ', pedido ' + p.Pedido + ': ';
+  return 'https://wa.me/' + p.VendTel + '?text=' + encodeURIComponent(t);
+}
+
+/* ======================= Navegación y contacto ======================= */
+function geoOk(p){ return p.GeoEstado === 'OK' && p.Lat && p.Lng; }
+function destino(p){ return geoOk(p) ? (p.Lat + ',' + p.Lng) : encodeURIComponent(p.Direccion + ', ' + p.Comuna + ', Chile'); }
+function linkWaze(p){ return geoOk(p) ? 'https://waze.com/ul?ll=' + p.Lat + ',' + p.Lng + '&navigate=yes' : 'https://waze.com/ul?q=' + destino(p) + '&navigate=yes'; }
+function linkMaps(p){ return 'https://www.google.com/maps/dir/?api=1&travelmode=driving&destination=' + destino(p); }
+function telefono(p){
+  let d = String(p.Telefono||'').replace(/\D/g,'');
+  if (d.length === 9 && d[0] === '9') d = '56' + d;
+  if (d.length === 8) d = '569' + d;
+  return d.length >= 11 ? d : '';
+}
+function linkRutaMaps(){
+  const pend = S.paradas.filter(p => p.estado === 'PENDIENTE').slice(0, 10);
+  if (!pend.length) return '';
+  const dest = pend[pend.length-1], way = pend.slice(0,-1).map(destino).join('%7C');
+  return 'https://www.google.com/maps/dir/?api=1&travelmode=driving&destination=' + destino(dest) + (way ? '&waypoints=' + way : '');
+}
+
+/* ======================= GPS ======================= */
+function iniciarGPS(){
+  if (!navigator.geolocation || S._gps) return;
+  S._gps = navigator.geolocation.watchPosition(
+    p => { S.pos = { lat:p.coords.latitude, lng:p.coords.longitude, acc:p.coords.accuracy, t:Date.now() }; moverYo(); actualizarGPSModal(); },
+    () => {}, { enableHighAccuracy:true, maximumAge:20000, timeout:20000 });
+}
+
+/* ======================= Cola de envíos (sin señal) ======================= */
+function cola(){ return ls.get('rep_cola', []); }
+function setCola(c){ ls.set('rep_cola', c); pintarCola(); }
+function pintarCola(){
+  const el = $('#cola'); if (!el) return;
+  const n = cola().length;
+  el.style.display = n ? 'block' : 'none';
+  el.textContent = n + (n === 1 ? ' entrega guardada en el teléfono, se enviará apenas haya señal' : ' entregas guardadas en el teléfono, se enviarán apenas haya señal');
+}
+let enviando = false;
+async function vaciarCola(){
+  if (enviando) return; enviando = true;
+  try {
+    let c = cola();
+    while (c.length) {
+      const r = await api('apiGuardar', c[0]);
+      if (!r || !r.ok) { if (r && r.msg) toast(r.msg); break; }
+      if (r.fotoPago) { const f = ls.get('rep_fotos', {}); f[c[0].id] = r.fotoPago; ls.set('rep_fotos', f); }
+      c = cola().slice(1); setCola(c);
+    }
+  } catch(e) { /* sin señal: se reintenta */ }
+  enviando = false; pintarCola();
+}
+setInterval(vaciarCola, 30000);
+window.addEventListener('online', vaciarCola);
+
+/* ======================= Entrada ======================= */
+async function inicio(){
+  const ses = ls.get('rep_ses', null);
+  S.conductor = ls.get('rep_conductor', '');
+  try { S.inicio = await api('apiInicio'); }
+  catch(e){ $('#app').innerHTML = '<div class="vacio">No pude conectar. Revisa la señal y vuelve a abrir.<br><br><small>' + esc(e && e.message ? e.message : e) + '</small></div>'; return; }
+  if (ses && ses.fecha === S.inicio.fecha && ses.pin) {
+    S.pin = ses.pin; S.fecha = ses.fecha;
+    if (ses.rol === 'sup') { S.rol = 'sup'; return verSeguimiento(); }
+    S.vehiculo = ses.vehiculo; S.rol = 'tra';
+    return cargarRuta();
+  }
+  pintarLogin();
+}
+function pintarLogin(msg){
+  const I = S.inicio;
+  $('#app').innerHTML = `
+  <div class="login">
+    <div style="text-align:center"><svg viewBox="0 0 200 250" width="84" height="106"><path d="M100 0C45 0 0 44 0 99c0 72 100 151 100 151s100-79 100-151C200 44 155 0 100 0z" fill="#0B3266"/><g transform="translate(25,16) scale(.3)"><polygon points="75,133 215,185 215,370 75,433" fill="#fff"/><polygon points="133,124 236,76 426,152 323,198" fill="#C49A4A"/><polygon points="333,220 433,180 433,425 333,377" fill="#fff"/></g></svg><div class="logo" style="font-style:italic;font-weight:900;margin-top:6px">FEVAL <span style="color:#C49A4A">GO</span></div><div class="mini" style="letter-spacing:3px">RUTA · ENTREGA · COBRO</div></div>
+    <div class="etq" style="margin-top:2px">${esc(fechaLarga(I.fecha))}</div>
+    <label>¿Qué vehículo manejas hoy?</label>
+    <div class="vehs">${I.vehiculos.map(v => `<button data-v="${v}" class="${v==S.vehiculo?'sel':''}">${v}</button>`).join('') || '<div class="mini">No hay rutas cargadas para este día.</div>'}</div>
+    <label>¿Quién maneja?</label>
+    ${(I.choferes||[]).length ? `<select id="lnombre"><option value="">Elige tu nombre…</option>${I.choferes.map(n => `<option ${n===S.conductor?'selected':''}>${esc(n)}</option>`).join('')}</select>` : `<input id="lnombre" value="${esc(S.conductor)}" placeholder="Nombre y apellido" autocomplete="name">`}
+    <label>PIN</label>
+    <input id="lpin" type="password" inputmode="numeric" placeholder="••••">
+    <div class="err" id="lerr">${esc(msg||'')}</div>
+    <button class="btn" id="lbtn">Entrar</button>
+    <div class="mini" style="margin-top:16px;text-align:center">Supervisor: ingresa tu PIN sin elegir vehículo.</div>
+  </div>`;
+  document.querySelectorAll('.vehs button').forEach(b => b.onclick = () => {
+    S.vehiculo = +b.dataset.v; document.querySelectorAll('.vehs button').forEach(x => x.classList.toggle('sel', x === b));
+  });
+  $('#lbtn').onclick = entrar;
+  $('#lpin').onkeydown = e => { if (e.key === 'Enter') entrar(); };
+}
+async function entrar(){
+  const pin = $('#lpin').value.trim(), nom = $('#lnombre').value.trim();
+  $('#lbtn').disabled = true; $('#lerr').textContent = '';
+  try {
+    const r = await api('apiEntrar', pin, S.vehiculo || '', S.inicio.fecha);
+    if (!r.ok) { $('#lerr').textContent = r.msg; $('#lbtn').disabled = false; return; }
+    S.pin = pin; S.rol = r.rol; S.fecha = r.fecha || S.inicio.fecha;
+    if (r.rol === 'sup') { ls.set('rep_ses', { pin, rol:'sup', fecha:S.fecha }); return verSeguimiento(); }
+    if (!nom) { $('#lerr').textContent = 'Elige tu nombre'; $('#lbtn').disabled = false; return; }
+    S.conductor = nom; ls.set('rep_conductor', nom);
+    ls.set('rep_ses', { pin, rol:'tra', fecha:S.fecha, vehiculo:S.vehiculo });
+    recibirRuta(r);
+  } catch(e) { $('#lerr').textContent = 'Sin conexión. Intenta de nuevo.'; $('#lbtn').disabled = false; }
+}
+function salir(){ ls.set('rep_ses', null); S.pin=''; S.rol=''; S.paradas=[]; S.mapa=null; S.soloLectura=false; pintarLogin(); }
+
+/* ======================= Ruta del transportista ======================= */
+async function cargarRuta(){
+  $('#app').innerHTML = '<div class="vacio">Cargando tu ruta…</div>';
+  try {
+    const r = await api('apiRuta', S.pin, S.fecha, S.vehiculo);
+    if (!r.ok) return salir();
+    recibirRuta(r);
+  } catch(e) {
+    const guardada = ls.get('rep_ruta', null);
+    if (guardada && guardada.fecha === S.fecha && guardada.vehiculo === S.vehiculo) { recibirRuta(guardada, true); toast('Sin señal: mostrando la ruta guardada'); }
+    else $('#app').innerHTML = '<div class="vacio">Sin conexión. <br><br><button class="btn" onclick="cargarRuta()">Reintentar</button></div>';
+  }
+}
+function recibirRuta(r, offline){
+  S.paradas = r.paradas; S.radio = r.radio || 300; S.fecha = r.fecha; S.vehiculo = r.vehiculo; S.cobranzas = r.cobranzas || S.cobranzas || '';
+  // aplica lo que está en la cola local y aún no llegó al servidor
+  cola().forEach(c => { const p = S.paradas.find(x => x.Parada == c.parada && c.fecha === S.fecha && c.vehiculo == S.vehiculo); if (p) { p.estado = c.estado; p.motivo = c.motivo; p.horaReal = c.hora; p.pago = c.pagoLocal; } });
+  if (!offline && !S.soloLectura) ls.set('rep_ruta', { fecha:r.fecha, vehiculo:r.vehiculo, radio:r.radio, paradas:r.paradas, cobranzas:r.cobranzas });
+  S.mapa = null;
+  if (!S.soloLectura) iniciarGPS();
+  pintarRuta();
+  vaciarCola();
+}
+function conteo(){
+  const c = { ENTREGADO:0, PARCIAL:0, NO_ENTREGADO:0, PENDIENTE:0 }, kg = { pend:0 };
+  S.paradas.forEach(p => { c[claseEst(p.estado)]++; if (p.estado === 'PENDIENTE') kg.pend += p.Kg || 0; });
+  return { c, kgPend: Math.round(kg.pend), total: S.paradas.length };
+}
+function pintarRuta(){
+  const k = conteo(), t = k.total || 1;
+  const hechos = k.c.ENTREGADO + k.c.PARCIAL + k.c.NO_ENTREGADO;
+  $('#app').innerHTML = `
+  <div class="top">
+    <div class="fila">
+      ${S.soloLectura ? '<button class="icono" id="volver">←</button>' : ''}
+      <div style="flex:1"><div class="marca" style="display:flex;align-items:center;gap:6px"><svg viewBox="0 0 200 250" width="22" height="28"><path d="M100 0C45 0 0 44 0 99c0 72 100 151 100 151s100-79 100-151C200 44 155 0 100 0z" fill="#fff"/><g transform="translate(25,16) scale(.3)"><polygon points="75,133 215,185 215,370 75,433" fill="#0B3266"/><polygon points="133,124 236,76 426,152 323,198" fill="#C49A4A"/><polygon points="333,220 433,180 433,425 333,377" fill="#0B3266"/></g></svg>FEVAL <span style="color:#E2C27E">GO</span></div><div class="titulo">Vehículo ${S.vehiculo} · ${esc(fechaCorta(S.fecha))}</div></div>
+      <button class="icono" id="refrescar" title="Actualizar">⟳</button>
+      ${S.soloLectura ? '' : '<button class="icono" id="bsalir">Salir</button>'}
+    </div>
+    <div class="prog"><i class="ok" style="width:${100*k.c.ENTREGADO/t}%"></i><i class="par" style="width:${100*k.c.PARCIAL/t}%"></i><i class="no" style="width:${100*k.c.NO_ENTREGADO/t}%"></i></div>
+    <div class="resumen"><span>${hechos} de ${k.total} paradas registradas</span><span>${k.c.PENDIENTE} por entregar · ${k.kgPend} kg</span></div>
+  </div>
+  <div id="cola" class="cola" style="display:none"></div>
+  <div class="tabs">
+    <button data-t="sig" class="${S.tab==='sig'?'act':''}">Siguiente</button>
+    <button data-t="lista" class="${S.tab==='lista'?'act':''}">Lista</button>
+    <button data-t="mapa" class="${S.tab==='mapa'?'act':''}">Mapa</button>
+    <button data-t="liq" class="${S.tab==='liq'?'act':''}">Liquidación</button>
+  </div>
+  <div class="cont" id="cont"></div>`;
+  document.querySelectorAll('.tabs button').forEach(b => b.onclick = () => { S.tab = b.dataset.t; pintarRuta(); });
+  $('#refrescar').onclick = cargarRuta;
+  if ($('#bsalir')) $('#bsalir').onclick = () => { if (confirm('¿Salir de la app?')) salir(); };
+  if ($('#volver')) $('#volver').onclick = () => { S.soloLectura = false; verSeguimiento(); };
+  pintarCola();
+  if (S.tab === 'sig') pintarSiguiente();
+  else if (S.tab === 'lista') pintarLista();
+  else if (S.tab === 'liq') pintarLiq();
+  else pintarMapa();
+}
+function tarjeta(p, conBoton){
+  const tel = telefono(p);
+  const chips = [];
+  chips.push(`<span class="chip">${esc(p.Ruta)}</span>`);
+  chips.push(`<span class="chip">Llega aprox. ${esc(p.Llega)}</span>`);
+  if (p.RecepDesde && p.RecepHasta) {
+    const ll = min(p.Llega), a = min(p.RecepDesde), b = min(p.RecepHasta);
+    const fuera = ll != null && a != null && b != null && (ll < a || ll > b);
+    chips.push(`<span class="chip ${fuera ? 'bad' : ''}">Recibe ${esc(p.RecepDesde)}–${esc(p.RecepHasta)}${fuera ? ' · ojo, llegas fuera de horario' : ''}</span>`);
+  }
+  chips.push(`<span class="chip">${String(p.Kg||0).replace('.',',')} kg</span>`);
+  if (p.FormaPago) chips.push(`<span class="chip ${/cheque/i.test(p.FormaPago)?'warn':''}">Paga: ${esc(p.FormaPago)}</span>`);
+  if (p.Quiebre === 'SI') chips.push('<span class="chip warn">Quiebre: puede faltar producto</span>');
+  if (p.Supermercado === 'SI') chips.push('<span class="chip warn">Supermercado: confirmar horario de recepción</span>');
+  if (p.GeoEstado === 'SIN GEO') chips.push('<span class="chip bad">Ubicación por dirección: confirmar al llegar</span>');
+  let dist = '';
+  if (S.pos && geoOk(p) && !S.soloLectura) dist = ' · a ' + fmtDist(distM(S.pos.lat, S.pos.lng, p.Lat, p.Lng));
+  const est = p.estado !== 'PENDIENTE'
+    ? `<div class="chip ${p.estado==='ENTREGADO'?'good':p.estado==='PARCIAL'?'warn':'bad'}" style="display:inline-block;margin-top:10px">${ESTADOS[claseEst(p.estado)]}${p.horaReal ? ' a las ' + esc(p.horaReal) : ''}${p.motivo ? ' · ' + esc(p.motivo) : ''}</div>` : '';
+  return `
+  <div class="card">
+    <div class="cab"><span class="etq">Parada ${p.Parada} de ${S.paradas.length}${dist}</span><span class="num ${claseEst(p.estado)}">${p.Parada}</span></div>
+    <div class="cliente">${esc(p.Cliente)}</div>
+    ${p.Fantasia ? `<div class="fant">${esc(p.Fantasia)}</div>` : ''}
+    <div class="dir">📍 ${esc(p.Direccion)}, ${esc(p.Comuna)}</div>
+    ${p.Referencia ? `<div class="ref">Referencia: ${esc(p.Referencia)}</div>` : ''}
+    ${p.Obs ? `<div class="ref" style="color:#8A5A00">⚠ ${esc(p.Obs)}</div>` : ''}
+    <div class="chips">${chips.join('')}</div>
+    <div class="mini" style="margin-top:8px">Pedido ${esc(p.Pedido)}${p.RUT ? ' · RUT ' + esc(p.RUT) : ''}${p.Vendedor ? ' · Vendedor ' + esc(p.Territorio) + ' ' + esc(p.Vendedor) : ''}</div>
+    ${p.cobro ? `<div class="monto"><span class="mini">Monto factura${p.items && p.items.length ? ' · ' + p.items.length + ' productos' : ''}</span><b>${pesos(p.cobro)}</b></div>` : ''}
+    ${est}
+    <div class="acciones c5">
+      <a class="acc" target="_blank" href="${linkWaze(p)}"><b>🚗</b>Waze</a>
+      <a class="acc" target="_blank" href="${linkMaps(p)}"><b>🗺️</b>Maps</a>
+      <a class="acc ${tel?'':'off'}" href="${tel ? 'tel:+' + tel : '#'}"><b>📞</b>Llamar</a>
+      <a class="acc ${tel?'':'off'}" target="_blank" href="${tel ? 'https://wa.me/' + tel : '#'}"><b>💬</b>Cliente</a>
+      <a class="acc ${p.VendTel?'':'off'}" target="_blank" href="${waVend(p) || '#'}"><b>🧑‍💼</b>Vendedor</a>
+    </div>
+    ${conBoton && !S.soloLectura ? `<button class="btn" data-reg="${p.Parada}">${p.estado === 'PENDIENTE' ? 'Registrar entrega' : 'Cambiar registro'}</button>` : ''}
+  </div>`;
+}
+function enlazarRegistro(root){
+  (root || document).querySelectorAll('[data-reg]').forEach(b => b.onclick = () => abrirRegistro(+b.dataset.reg));
+}
+function pintarSiguiente(){
+  const sig = S.paradas.find(p => p.estado === 'PENDIENTE');
+  if (!S.paradas.length) { $('#cont').innerHTML = '<div class="vacio">No hay paradas para este vehículo.</div>'; return; }
+  if (!sig) {
+    const k = conteo();
+    $('#cont').innerHTML = `<div class="card fin"><b>✅</b><div class="cliente">Ruta terminada</div>
+      <div class="mini">${k.c.ENTREGADO} entregadas · ${k.c.PARCIAL} parciales · ${k.c.NO_ENTREGADO} no entregadas</div>
+      <div class="mini" style="margin-top:8px">Vuelve a la bodega. Gracias.</div></div>`;
+    return;
+  }
+  const despues = S.paradas.filter(p => p.estado === 'PENDIENTE').slice(1, 3);
+  $('#cont').innerHTML = tarjeta(sig, true) +
+    (despues.length ? `<div class="grupo">Después</div><div class="card" style="padding:4px 12px">${despues.map(filaParada).join('')}</div>` : '');
+  enlazarRegistro($('#cont'));
+  enlazarFilas();
+}
+function filaParada(p){
+  return `<div class="fila-p" data-ver="${p.Parada}">
+    <span class="num ${claseEst(p.estado)}">${p.Parada}</span>
+    <div class="t"><div class="n1">${esc(p.Fantasia || p.Cliente)}</div><div class="n2">${esc(p.Direccion)} · ${esc(p.Comuna)}</div></div>
+    <div class="h">${p.estado === 'PENDIENTE' ? esc(p.Llega) : `<span class="est ${claseEst(p.estado)}">${ESTADOS[claseEst(p.estado)]}</span><br>${esc(p.horaReal||'')}`}</div>
+  </div>`;
+}
+function enlazarFilas(){ document.querySelectorAll('[data-ver]').forEach(f => f.onclick = () => verParada(+f.dataset.ver)); }
+function pintarLista(){
+  const rutas = [];
+  S.paradas.forEach(p => { if (!rutas.length || rutas[rutas.length-1].ruta !== p.Ruta) rutas.push({ ruta:p.Ruta, ps:[] }); rutas[rutas.length-1].ps.push(p); });
+  const lr = linkRutaMaps();
+  $('#cont').innerHTML = (lr && !S.soloLectura ? `<a class="btn sec" target="_blank" style="text-align:center;margin:0 0 4px" href="${lr}">Abrir las próximas ${Math.min(10, conteo().c.PENDIENTE)} paradas en Google Maps</a>` : '') +
+    rutas.map(g => `<div class="grupo">${esc(g.ruta)} · ${g.ps.length} paradas</div><div class="card" style="padding:4px 12px">${g.ps.map(filaParada).join('')}</div>`).join('');
+  enlazarFilas();
+}
+function verParada(n){
+  const p = S.paradas.find(x => x.Parada === n); if (!p) return;
+  const m = document.createElement('div'); m.className = 'modal';
+  m.innerHTML = `<div class="hoja"><div class="asa"></div>${tarjeta(p, true)}<button class="btn sec" id="cerrar">Cerrar</button></div>`;
+  m.onclick = e => { if (e.target === m) m.remove(); };
+  document.body.appendChild(m);
+  m.querySelector('#cerrar').onclick = () => m.remove();
+  m.querySelectorAll('[data-reg]').forEach(b => b.onclick = () => { m.remove(); abrirRegistro(+b.dataset.reg); });
+}
+
+/* ======================= Mapa ======================= */
+function pintarMapa(){
+  $('#cont').innerHTML = '<div id="mapa"><div class="vacio">Cargando mapa…</div></div>';
+  cargarLeaflet().then(() => { if (S.tab === 'mapa' && $('#mapa')) { $('#mapa').innerHTML = ''; dibujarMapa(); } })
+    .catch(() => { if ($('#mapa')) $('#mapa').innerHTML = '<div class="vacio">El mapa no cargó (sin señal).</div>'; });
+}
+function dibujarMapa(){
+  const m = L.map('mapa', { zoomControl:true });
+  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom:19, attribution:'© OpenStreetMap' }).addTo(m);
+  const pts = [];
+  const color = { PENDIENTE:'#184F95', ENTREGADO:'#1E8E5A', PARCIAL:'#D98E04', NO_ENTREGADO:'#C8372D' };
+  S.paradas.forEach(p => {
+    if (!geoOk(p)) return;
+    const ic = L.divIcon({ className:'', html:`<div class="pin" style="background:${color[claseEst(p.estado)]}">${p.Parada}</div>`, iconSize:[28,28], iconAnchor:[14,14] });
+    L.marker([p.Lat, p.Lng], { icon:ic }).addTo(m).on('click', () => verParada(p.Parada));
+    pts.push([p.Lat, p.Lng]);
+  });
+  const linea = S.paradas.filter(geoOk).map(p => [p.Lat, p.Lng]);
+  if (linea.length > 1) L.polyline(linea, { color:'#184F95', weight:2, opacity:.45, dashArray:'4 6' }).addTo(m);
+  if (pts.length) m.fitBounds(pts, { padding:[24,24] }); else m.setView([-33.50,-70.65], 12);
+  S.mapa = m; S.yo = null; moverYo();
+  setTimeout(() => m.invalidateSize(), 150);
+  const sinGeo = S.paradas.filter(p => !geoOk(p));
+  if (sinGeo.length) toast(sinGeo.length + ' parada(s) sin ubicación exacta no aparecen en el mapa: ' + sinGeo.map(p=>p.Parada).join(', '), 4000);
+}
+function moverYo(){
+  if (!S.mapa || !S.pos || S.soloLectura || typeof L === 'undefined') return;
+  if (!S.yo) S.yo = L.marker([S.pos.lat, S.pos.lng], { icon:L.divIcon({ className:'', html:'<div class="yo"></div>', iconSize:[16,16], iconAnchor:[8,8] }) }).addTo(S.mapa);
+  else S.yo.setLatLng([S.pos.lat, S.pos.lng]);
+}
+
+/* ======================= Registrar entrega ======================= */
+let R = null;
+function abrirRegistro(n){
+  const p = S.paradas.find(x => x.Parada === n); if (!p) return;
+  R = { p, estado:'', motivo:'', foto:'', fotoPago:'', items:{}, noEntManual:0, forma:'', ef:0, tr:0, ch:0, nroCheque:'', ncr:0, fechaCheque:'' };
+  const m = document.createElement('div'); m.className = 'modal'; m.id = 'mreg';
+  m.innerHTML = `<div class="hoja"><div class="asa"></div>
+    <div class="card">
+      <div class="etq">Parada ${p.Parada} · Pedido ${esc(p.Pedido)}</div>
+      <div class="cliente" style="font-size:18px">${esc(p.Fantasia || p.Cliente)}</div>
+      <div class="mini">${esc(p.Direccion)}, ${esc(p.Comuna)}</div>
+      <label>¿Cómo quedó la entrega?</label>
+      <div class="estados">
+        <button data-e="ENTREGADO" class="ENTREGADO">✅<br>Entregado</button>
+        <button data-e="PARCIAL" class="PARCIAL">⚠️<br>Parcial</button>
+        <button data-e="NO_ENTREGADO" class="NO_ENTREGADO">❌<br>No entregado</button>
+      </div>
+      <div id="rmotivo"></div>
+      <div id="rparcial"></div>
+      <div id="rpago"></div>
+      <label>Comentario <span class="mini" id="rcomreq">(opcional)</span></label>
+      <textarea id="rcom" placeholder="Ej: recibió el hijo, faltaron 2 cajas de Triton…"></textarea>
+      <label>Foto de la guía o del local <span class="mini">(opcional)</span></label>
+      <input type="file" id="rfoto" accept="image/*" capture="environment">
+      <div id="rprev"></div>
+      <div class="gps" id="rgps">Buscando tu ubicación…</div>
+      <div class="err" id="rerr"></div>
+      <button class="btn" id="rguardar">Guardar</button>
+      <button class="btn sec" id="rcancel">Cancelar</button>
+    </div></div>`;
+  document.body.appendChild(m);
+  m.querySelectorAll('[data-e]').forEach(b => b.onclick = () => {
+    R.estado = b.dataset.e; R.motivo = '';
+    m.querySelectorAll('[data-e]').forEach(x => x.classList.toggle('sel', x === b));
+    const ops = MOTIVOS[R.estado];
+    $('#rmotivo').innerHTML = ops ? `<label>Motivo</label><select id="rmot"><option value="">Elige un motivo…</option>${ops.map(o => `<option>${esc(o)}</option>`).join('')}</select>` : '';
+    if (ops) $('#rmot').onchange = e => R.motivo = e.target.value;
+    pintarParcial(); pintarPago();
+    actualizarGPSModal();
+  });
+  $('#rcancel').onclick = () => { m.remove(); R = null; };
+  $('#rfoto').onchange = e => comprimir(e.target.files[0]);
+  $('#rguardar').onclick = guardarRegistro;
+  if (navigator.geolocation) navigator.geolocation.getCurrentPosition(
+    q => { S.pos = { lat:q.coords.latitude, lng:q.coords.longitude, acc:q.coords.accuracy, t:Date.now() }; actualizarGPSModal(); },
+    () => actualizarGPSModal(true), { enableHighAccuracy:true, timeout:15000, maximumAge:30000 });
+  else actualizarGPSModal(true);
+}
+/* ---------- Parcial: productos con X roja ---------- */
+function noEntregado(){
+  if (!R || R.estado !== 'PARCIAL') return 0;
+  const its = R.p.items || [];
+  if (!its.length) return R.noEntManual || 0;
+  let s = 0;
+  its.forEach((it, i) => { const q = R.items[i]; if (q) s += Math.round(it.t * Math.min(q, it.q) / it.q); });
+  return s;
+}
+function aCobrar(){ if (!R || !R.p.cobro || R.estado === 'NO_ENTREGADO') return 0; return Math.max(0, R.p.cobro - noEntregado() - (R.ncr||0)); }
+function pintarParcial(){
+  const el = $('#rparcial'); if (!el) return;
+  if (R.estado !== 'PARCIAL') { el.innerHTML = ''; return; }
+  const its = R.p.items || [];
+  if (!its.length) {
+    el.innerHTML = `<label>¿Cuánto NO se entregó? ($)</label><input id="rnoent" inputmode="numeric" placeholder="Monto de lo que no se entregó" value="${R.noEntManual||''}">
+      <div class="mini" style="margin-top:4px">Este pedido no trae el detalle por producto. Anota qué faltó en el comentario.</div>`;
+    $('#rnoent').oninput = e => { R.noEntManual = numIn(e.target.value); pintarPago(); };
+    return;
+  }
+  el.innerHTML = `<label>Marca lo que NO se entregó</label><div class="items">${its.map((it, i) => {
+    const q = R.items[i];
+    return `<div class="it ${q ? 'x' : ''}" data-it="${i}"><span class="bx">${q ? '✕' : ''}</span>
+      <div class="nm">${esc(it.n)}<small>${it.q} un · ${pesos(it.t)}</small></div>
+      ${q ? `<input data-q="${i}" inputmode="numeric" value="${q}" title="Cantidad no entregada">` : ''}</div>`; }).join('')}</div>
+    <div class="mini" style="margin-top:4px">Si faltó solo una parte, corrige la cantidad que NO se entregó en el cuadro.</div>`;
+  el.querySelectorAll('[data-it]').forEach(d => d.onclick = e => {
+    if (e.target.tagName === 'INPUT') return;
+    const i = +d.dataset.it; if (R.items[i]) delete R.items[i]; else R.items[i] = its[i].q;
+    pintarParcial(); pintarPago();
+  });
+  el.querySelectorAll('[data-q]').forEach(inp => inp.oninput = e => {
+    const i = +inp.dataset.q, v = Math.min(numIn(e.target.value), its[i].q);
+    if (v) R.items[i] = v; pintarPago();
+  });
+}
+/* ---------- Cobro ---------- */
+function formasPago(){
+  // La condición sale de la maestra; el transportista no la puede cambiar.
+  return R.p.condicion === 'CHEQUE' ? ['Efectivo','Transferencia','Mixto','Cheque'] : ['Efectivo','Transferencia','Mixto'];
+}
+function pintarPago(){
+  const el = $('#rpago'); if (!el) return;
+  if (!R.estado || R.estado === 'NO_ENTREGADO') { el.innerHTML = ''; return; }
+  const ac = aCobrar(), sinMonto = !R.p.cobro, ne = noEntregado();
+  const det = (R.estado === 'PARCIAL' && ne ? '− no entregado ' + pesos(ne) + '<br>' : '') + (R.ncr ? '− nota de crédito ' + pesos(R.ncr) + '<br>' : '');
+  el.innerHTML = `
+    <label>Nota de crédito del cliente ($) <span class="mini">(solo si tiene; se descuenta)</span></label>
+    <input id="rncr" inputmode="numeric" value="${R.ncr||''}" placeholder="0">
+    ${sinMonto ? '' : `<div class="monto"><span>${det ? 'Factura ' + pesos(R.p.cobro) + '<br>' + det : ''}<b style="font-size:13px;color:var(--sub)">A COBRAR</b></span><b>${pesos(ac)}</b></div>`}
+    <label>¿Cómo pagó? <span class="mini">· cliente ${R.p.condicion === 'CHEQUE' ? 'con cheque' + (R.p.chequeAFecha ? ' a fecha' : ' al día') : 'de efectivo'}</span></label>
+    <div class="pagos" style="grid-template-columns:repeat(${formasPago().length},1fr)">${formasPago().map(f => `<button data-f="${f}" class="${R.forma===f?'sel':''}">${{Efectivo:'💵',Transferencia:'💸',Cheque:'🧾',Mixto:'💵+💸'}[f]}<br>${f}</button>`).join('')}</div>
+    <div id="rpagodet"></div>`;
+  $('#rncr').onchange = e => { R.ncr = Math.min(numIn(e.target.value), R.p.cobro || numIn(e.target.value)); pintarPago(); };
+  el.querySelectorAll('[data-f]').forEach(b => b.onclick = () => { R.forma = b.dataset.f; R.ef = R.tr = R.ch = 0; pintarPago(); });
+  const d = $('#rpagodet'), f = R.forma;
+  if (!f) return;
+  let h = '';
+  if (f === 'Efectivo' || f === 'Mixto') h += `<label>💵 Efectivo recibido ($)</label><input id="ref" inputmode="numeric" value="${R.ef||''}" placeholder="Exacto">`;
+  if (f === 'Mixto') h += `<label>💸 Transferencia ($)</label><input id="rtr" inputmode="numeric" value="${R.tr||''}">`;
+  if (f === 'Cheque') h += `<div class="mini" style="margin-top:8px">El cheque va por el total: <b>${pesos(ac)}</b></div>
+    <label>Fecha del cheque <span class="mini">(obligatoria${R.p.chequeAFecha ? ': cheque a fecha' : '; al día = hoy'})</span></label><input id="rfch" type="date" value="${R.fechaCheque || (R.p.chequeAFecha ? '' : S.fecha)}">
+    <label>N° de cheque <span class="mini">(obligatorio)</span></label><input id="rnch" inputmode="numeric" value="${esc(R.nroCheque)}">`;
+  if (f === 'Transferencia' || f === 'Cheque' || f === 'Mixto') h += `<label>📷 Foto del ${f === 'Cheque' ? 'cheque' : 'comprobante de transferencia'} <span class="mini">(obligatoria)</span></label>
+    <input type="file" id="rfpago" accept="image/*" capture="environment"><div id="rprevpago">${R.fotoPago ? `<img src="${R.fotoPago}" style="width:100%;border-radius:10px;margin-top:8px">` : ''}</div>`;
+  h += '<div id="rval"></div>';
+  d.innerHTML = h;
+  if (f === 'Cheque' && !R.fechaCheque && !R.p.chequeAFecha) R.fechaCheque = S.fecha;
+  if ($('#ref')) $('#ref').oninput = e => { R.ef = numIn(e.target.value); validarPago(); };
+  if ($('#rtr')) $('#rtr').oninput = e => { R.tr = numIn(e.target.value); validarPago(); };
+  if ($('#rnch')) $('#rnch').oninput = e => { R.nroCheque = e.target.value.trim(); validarPago(); };
+  if ($('#rfch')) $('#rfch').onchange = e => { R.fechaCheque = e.target.value; validarPago(); };
+  if ($('#rfpago')) $('#rfpago').onchange = e => comprimir(e.target.files[0], 'fotoPago', '#rprevpago', validarPago);
+  validarPago();
+}
+/** Devuelve '' si el cobro cuadra, o el texto del problema. Efectivo: exacto o con redondeo legal, ni un peso más ni menos. */
+function problemaPago(){
+  if (!R.estado || R.estado === 'NO_ENTREGADO') return '';
+  if (!R.forma) return 'Elige cómo pagó el cliente.';
+  const ac = aCobrar(), f = R.forma;
+  if (f === 'Cheque') {
+    if (!R.fotoPago) return 'Falta la foto del cheque.';
+    if (!R.fechaCheque) return 'Falta la fecha del cheque.';
+    if (!R.nroCheque) return 'Falta el número del cheque.';
+    return '';
+  }
+  if ((f === 'Transferencia' || (f === 'Mixto' && R.tr)) && !R.fotoPago) return 'Falta la foto del comprobante de transferencia.';
+  if (f === 'Transferencia') return '';
+  if (!R.ef) return 'Anota el efectivo recibido.';
+  if (f === 'Mixto' && !R.tr) return 'Anota el monto de la transferencia (si pagó todo en efectivo, elige Efectivo).';
+  if (!R.p.cobro) return '';
+  const suma = R.ef + (f === 'Mixto' ? R.tr : 0);
+  if (suma === ac || suma === redondeo(ac)) return '';
+  const alt = redondeo(ac) !== ac ? ' (o ' + pesos(redondeo(ac)) + ' con redondeo)' : '';
+  return 'El monto no coincide: debe sumar ' + pesos(ac) + alt + '. Hoy suma ' + pesos(suma) + (suma > ac ? ' (sobran ' + pesos(suma - ac) + ')' : ' (faltan ' + pesos(ac - suma) + ')') + '.';
+}
+function validarPago(){
+  const el = $('#rval'); if (!el) return;
+  const pr = problemaPago();
+  el.className = 'val ' + (pr ? 'mal' : 'ok');
+  el.textContent = pr || '✓ Cuadra. Puedes guardar.';
+  const b = $('#rguardar'); if (b) b.disabled = !!pr;
+}
+function distRegistro(){ return (R && S.pos && geoOk(R.p)) ? distM(S.pos.lat, S.pos.lng, R.p.Lat, R.p.Lng) : null; }
+function lejos(){ const d = distRegistro(); return d != null && d > S.radio; }
+function actualizarGPSModal(fallo){
+  const el = $('#rgps'); if (!el || !R) return;
+  const d = distRegistro();
+  if (!S.pos) { el.className = 'gps mal'; el.textContent = fallo ? 'Sin GPS: activa la ubicación del teléfono. Puedes guardar igual, quedará sin ubicación.' : 'Buscando tu ubicación…'; }
+  else if (!geoOk(R.p)) { el.className = 'gps'; el.textContent = 'Ubicación registrada (este cliente no tiene ubicación exacta para comparar).'; }
+  else if (d <= S.radio) { el.className = 'gps ok'; el.textContent = '✓ Estás a ' + fmtDist(d) + ' del cliente.'; }
+  else { el.className = 'gps mal'; el.textContent = 'Estás a ' + fmtDist(d) + ' del cliente. Si igual registras, explica por qué en el comentario.'; }
+  $('#rcomreq').textContent = lejos() ? '(obligatorio: estás lejos del cliente)' : '(opcional)';
+}
+function comprimir(file, campo, prev, cb){
+  campo = campo || 'foto'; prev = prev || '#rprev';
+  if (!file) { R[campo] = ''; $(prev).innerHTML = ''; if (cb) cb(); return; }
+  const img = new Image(), url = URL.createObjectURL(file);
+  img.onload = () => {
+    const max = 1280, k = Math.min(1, max / Math.max(img.width, img.height));
+    const c = document.createElement('canvas'); c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
+    c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+    R[campo] = c.toDataURL('image/jpeg', 0.6);
+    if ($(prev)) $(prev).innerHTML = `<img src="${R[campo]}" style="width:100%;border-radius:10px;margin-top:8px">`;
+    URL.revokeObjectURL(url);
+    if (cb) cb();
+  };
+  img.src = url;
+}
+function guardarRegistro(){
+  const com = $('#rcom').value.trim();
+  if (!R.estado) return $('#rerr').textContent = 'Elige cómo quedó la entrega.';
+  if (MOTIVOS[R.estado] && !R.motivo) return $('#rerr').textContent = 'Elige el motivo.';
+  if (R.motivo === 'Otro' && !com) return $('#rerr').textContent = 'Escribe el motivo en el comentario.';
+  if (lejos() && !com) return $('#rerr').textContent = 'Estás lejos del cliente: explica por qué en el comentario.';
+  if (R.estado === 'PARCIAL' && (R.p.items||[]).length && !Object.keys(R.items).length) return $('#rerr').textContent = 'Marca con X lo que no se entregó.';
+  const pr = problemaPago(); if (pr) return $('#rerr').textContent = pr;
+  const hora = horaAhora();
+  const ac = aCobrar(), f = R.forma, noEnt = noEntregado();
+  const pago = R.estado === 'NO_ENTREGADO' ? {} : { forma: f, ef: f === 'Efectivo' || f === 'Mixto' ? R.ef : 0,
+    tr: f === 'Transferencia' ? ac : (f === 'Mixto' ? R.tr : 0), ch: f === 'Cheque' ? ac : 0, nroCheque: f === 'Cheque' ? R.nroCheque : '',
+    ncr: R.ncr || 0, fechaCheque: f === 'Cheque' ? R.fechaCheque : '' };
+  const items = (R.p.items||[]).map((it, i) => R.items[i] ? { c: it.c, n: it.n, q: R.items[i] } : null).filter(Boolean);
+  const item = {
+    id: S.fecha + '-' + S.vehiculo + '-' + R.p.Parada + '-' + Date.now(),
+    pin: S.pin, fecha: S.fecha, vehiculo: S.vehiculo, parada: R.p.Parada,
+    estado: R.estado, motivo: R.motivo, comentario: com, conductor: S.conductor,
+    lat: S.pos ? S.pos.lat : '', lng: S.pos ? S.pos.lng : '', foto: R.foto, hora,
+    noEnt: noEnt, items: items, pago: pago, fotoPago: R.fotoPago,
+    pagoLocal: Object.assign({ noEnt: noEnt, aCobrar: ac, fch: pago.fechaCheque || '' }, pago)
+  };
+  setCola(cola().concat([item]));
+  R.p.estado = R.estado; R.p.motivo = R.motivo; R.p.horaReal = hora; R.p.pago = item.pagoLocal;
+  const avisar = (pago.tr || pago.ch) ? { p: R.p, pago: pago, hora: hora, id: item.id, foto: R.fotoPago } : null;
+  const g = ls.get('rep_ruta', null);
+  if (g && g.fecha === S.fecha && g.vehiculo === S.vehiculo) { const q = g.paradas.find(x => x.Parada === R.p.Parada); if (q) { q.estado = R.estado; q.motivo = R.motivo; q.horaReal = hora; } ls.set('rep_ruta', g); }
+  $('#mreg').remove(); R = null;
+  toast('Guardado ✓');
+  S.tab = 'sig'; pintarRuta();
+  if (avisar) avisarCobranzas(avisar); else vaciarCola();
+}
+/* ---------- Transferencia / cheque → WhatsApp de Cobranzas ---------- */
+async function avisarCobranzas(a){
+  const m = document.createElement('div'); m.className = 'modal';
+  m.innerHTML = `<div class="hoja"><div class="asa"></div><div class="card"><div class="cliente" style="font-size:18px">Enviar comprobante a Cobranzas</div>
+    <div class="mini" id="wamsg">Subiendo la foto…</div>
+    <button class="btn wa" id="washare" style="display:none">📤 Enviar foto y datos al grupo de Cobranzas</button>
+    <a class="btn wa" id="wabtn" target="_blank" style="text-align:center;opacity:.5;pointer-events:none">💬 Enviar a WhatsApp de Cobranzas</a>
+    <button class="btn sec" id="wacerrar">Listo</button></div></div>`;
+  document.body.appendChild(m);
+  m.querySelector('#wacerrar').onclick = () => m.remove();
+  let url = '';
+  await vaciarCola();
+  const r = ls.get('rep_fotos', {}); url = r[a.id] || '';
+  const p = a.p, g = a.pago, partes = [];
+  if (g.tr) partes.push('💸 TRANSFERENCIA ' + pesos(g.tr));
+  if (g.ch) partes.push('🧾 CHEQUE ' + pesos(g.ch) + (g.nroCheque ? ' (N° ' + g.nroCheque + ')' : ''));
+  if (g.ef) partes.push('💵 Efectivo ' + pesos(g.ef));
+  const txt = partes.join(' + ') + '\nCliente: ' + (p.RUT||'') + ' · ' + (p.Cliente||'') + '\nPedido/Factura: ' + p.Pedido +
+    '\nVendedor: ' + (p.Territorio||'') + ' ' + (p.Vendedor||'') + '\nTransporte: Vehículo ' + S.vehiculo + ' · ' + S.conductor + ' · ' + S.fecha + ' ' + a.hora +
+    '\nComprobante: ' + (url || 'guardado en FEVAL GO, se sube apenas haya señal');
+  const b = m.querySelector('#wabtn');
+  b.href = 'https://wa.me/' + (S.cobranzas || '') + '?text=' + encodeURIComponent(txt);
+  b.style.opacity = 1; b.style.pointerEvents = 'auto';
+  /* Grupo de WhatsApp: un link de grupo no permite mensaje prellenado, así que se comparte la FOTO + el texto
+     y el transportista elige el grupo "Cobranzas" (queda primero en la lista después de la primera vez). */
+  try {
+    if (a.foto && navigator.canShare) {
+      const blob = await (await fetch(a.foto)).blob();
+      const file = new File([blob], 'comprobante_' + p.Pedido + '.jpg', { type: 'image/jpeg' });
+      if (navigator.canShare({ files: [file] })) {
+        const sh = m.querySelector('#washare'); sh.style.display = 'block';
+        b.className = 'btn sec'; b.textContent = 'Enviar solo el texto';
+        sh.onclick = async () => { try { await navigator.share({ files: [file], text: txt }); } catch (e) {} };
+      }
+    }
+  } catch (e) {}
+  m.querySelector('#wamsg').textContent = url ? 'Foto subida ✓. Toca el botón y luego Enviar en WhatsApp.' : 'Sin señal: la foto se sube después. Igual envía el aviso.';
+  if (!S.cobranzas) m.querySelector('#wamsg').textContent += ' (Falta el número de Cobranzas en REP_CONFIG: elige el chat a mano.)';
+}
+/* ---------- Liquidación ---------- */
+function liqLocal(){
+  const t = { fact:0, ef:0, tr:0, ch:0, cred:0, ret:0, nul:0, ncr:0, red:0, pend:0, cli:{} };
+  const filas = S.paradas.map(p => {
+    const v = p.cobro || 0, g = p.pago, f = { p, v, ef:0, tr:0, ch:0, fch:'', ret:0, nul:0, ncr:0 };
+    t.fact += v; if (p.RUT) t.cli[p.RUT] = 1; if (p.estado === 'PENDIENTE') t.pend++;
+    if (g) { f.ef = g.ef||0; f.tr = g.tr||0; f.ch = g.ch||0; f.fch = g.fch||''; f.ncr = g.ncr||0;
+      if (p.estado === 'NO_ENTREGADO') f.nul = v; else f.ret = g.noEnt||0;
+      const ac = +g.aCobrar||0, pag = f.ef + f.tr + f.ch; if (f.ef && pag !== ac && pag === redondeo(ac)) t.red += pag - ac; }
+    t.ef += f.ef; t.tr += f.tr; t.ch += f.ch; t.ret += f.ret; t.nul += f.nul; t.ncr += f.ncr;
+    return f;
+  });
+  t.liq = t.ef + t.tr + t.ch + t.cred + t.ret + t.nul + t.ncr; t.dif = t.fact + t.red - t.liq;
+  return { filas, t };
+}
+function pintarLiq(){
+  const { filas, t } = liqLocal(), $$ = n => n ? pesos(n) : '';
+  const fila = (k, v, cls) => `<tr${cls ? ` class="${cls}"` : ''}><td>${k}</td><td>${pesos(v)}</td></tr>`;
+  $('#cont').innerHTML = `<div class="card">
+    <div class="cliente" style="font-size:18px;margin:0 0 2px">Detalle Recaudación</div>
+    <div class="mini">Vehículo ${S.vehiculo} · ${esc(S.conductor)} · ${esc(fechaCorta(S.fecha))} · ${filas.length} facturas · ${Object.keys(t.cli).length} clientes</div>
+    <table class="tliq" style="margin-top:8px">${fila('<b>Total Facturas</b>', t.fact)}${fila('Total Contado (efectivo)', t.ef)}${fila('Total Transferencia', t.tr)}${fila('Total Cheque', t.ch)}${fila('Total Crédito', t.cred)}
+    ${fila('Total Retorno Parcial', t.ret)}${fila('Total Nulos', t.nul)}${fila('Total Pago NCR', t.ncr)}${t.red ? fila('<span class="mini">Redondeo legal efectivo</span>', t.red) : ''}
+    ${fila('Total Valor Liquidados', t.liq, 'tot')}<tr><td><b>Diferencia</b></td><td><b style="color:${t.dif ? 'var(--no)' : 'var(--ok)'}">${pesos(t.dif)}</b></td></tr></table>
+    <div class="val ${t.dif || t.pend ? 'mal' : 'ok'}">${t.pend ? t.pend + ' facturas sin registrar. ' : ''}${t.dif && !t.pend ? 'Revisa: hay diferencia de ' + pesos(t.dif) : (t.pend ? '' : 'Cuadra ✓')}</div>
+    <div class="mini" style="margin-top:8px">💵 Efectivo a rendir en la oficina: <b>${pesos(t.ef)}</b></div>
+    ${S.soloLectura ? '' : `<label>Observación <span class="mini">(opcional)</span></label><textarea id="lobs"></textarea><button class="btn" id="lcerrar">Cerrar liquidación y generar documento</button><div id="lpdf"></div>`}
+  </div>
+  <div class="card" style="padding:8px 6px"><div style="overflow-x:auto"><table class="tliq" style="min-width:640px;font-size:12px">
+  <tr><th>RUT · Nombre</th><th>Factura</th><th>Valor</th><th>Efect.</th><th>Transf.</th><th>Cheque</th><th>Fecha</th><th>Ret. parcial</th><th>Nula</th><th>NCR</th></tr>
+  ${filas.map(f => `<tr><td><span class="est ${claseEst(f.p.estado)}">${f.p.Parada}</span> ${esc((f.p.Fantasia||f.p.Cliente).slice(0,20))}<br><span class="mini">${esc(f.p.RUT||'')}</span></td><td>${esc(f.p.Pedido)}</td><td>${pesos(f.v)}</td><td>${$$(f.ef)}</td><td>${$$(f.tr)}</td><td>${$$(f.ch)}</td><td>${esc(f.fch)}</td><td>${$$(f.ret)}</td><td>${$$(f.nul)}</td><td>${$$(f.ncr)}</td></tr>`).join('')}
+  </table></div></div>`;
+  if ($('#lcerrar')) $('#lcerrar').onclick = async () => {
+    if (t.pend && !confirm('Quedan ' + t.pend + ' facturas sin registrar. ¿Cerrar igual?')) return;
+    $('#lcerrar').disabled = true;
+    try { await vaciarCola(); if (cola().length) throw new Error('Hay entregas sin enviar: busca señal y vuelve a intentar.');
+      const r = await api('apiCerrarLiquidacion', S.pin, S.fecha, S.vehiculo, S.conductor, $('#lobs').value.trim());
+      if (!r.ok) throw new Error(r.msg); toast('Liquidación enviada ✓', 3500);
+      if (r.pdf && /^http/.test(r.pdf)) $('#lpdf').innerHTML = `<a class="btn sec" target="_blank" href="${esc(r.pdf)}" style="text-align:center">📄 Abrir documento de liquidación</a>`;
+    } catch(e) { toast(e.message || 'Sin conexión'); $('#lcerrar').disabled = false; }
+  };
+}
+/* ======================= Seguimiento (supervisor) ======================= */
+let timerSeg = null;
+async function verSeguimiento(fecha){
+  S.rol = 'sup'; if (fecha) S.fecha = fecha;
+  if (!S.seg) $('#app').innerHTML = '<div class="vacio">Cargando seguimiento…</div>';
+  let r;
+  try { r = await api('apiSeguimiento', S.pin, S.fecha); } catch(e) { toast('Sin conexión'); return; }
+  if (!r.ok) return salir();
+  S.seg = r;
+  const fechas = (S.inicio && S.inicio.fechas) || [S.fecha];
+  if (fechas.indexOf(S.fecha) < 0) fechas.push(S.fecha);
+  const tot = r.vehiculos.reduce((a,v) => { ['total','entregado','parcial','noEntregado','pendiente'].forEach(k => a[k] = (a[k]||0) + v[k]); return a; }, {});
+  const pct = tot.total ? Math.round(100 * (tot.entregado + tot.parcial) / tot.total) : 0;
+  $('#app').innerHTML = `
+  <div class="top"><div class="fila"><div style="flex:1"><div class="marca" style="display:flex;align-items:center;gap:6px"><svg viewBox="0 0 200 250" width="22" height="28"><path d="M100 0C45 0 0 44 0 99c0 72 100 151 100 151s100-79 100-151C200 44 155 0 100 0z" fill="#fff"/><g transform="translate(25,16) scale(.3)"><polygon points="75,133 215,185 215,370 75,433" fill="#0B3266"/><polygon points="133,124 236,76 426,152 323,198" fill="#C49A4A"/><polygon points="333,220 433,180 433,425 333,377" fill="#0B3266"/></g></svg>FEVAL <span style="color:#E2C27E">GO</span></div><div class="titulo">Seguimiento</div></div>
+    <button class="icono" id="srefr">⟳</button><button class="icono" id="ssalir">Salir</button></div>
+    <div class="resumen"><span>${pct}% entregado · ${tot.pendiente||0} paradas sin registro</span><span>Act. ${esc(r.actualizado)}</span></div></div>
+  <div class="cont">
+    <select id="sfecha">${fechas.slice().reverse().map(f => `<option value="${f}" ${f===S.fecha?'selected':''}>${esc(fechaLarga(f))}</option>`).join('')}</select>
+    <div style="height:10px"></div>
+    ${r.vehiculos.length ? r.vehiculos.map(v => {
+      const t = v.total || 1, u = v.ultima;
+      const atr = u ? (u.atraso > 10 ? `<span style="color:var(--no);font-weight:700">+${u.atraso} min</span>` : u.atraso < -10 ? `<span style="color:var(--ok);font-weight:700">${u.atraso} min</span>` : '<span style="color:var(--ok);font-weight:700">a tiempo</span>') : '';
+      return `<div class="card vcard">
+        <div class="cab"><div><div class="cliente" style="font-size:18px;margin:0">Vehículo ${v.vehiculo}</div><div class="mini">${esc(v.rutas.join(', '))} · ${v.kg} kg${v.conductor ? ' · ' + esc(v.conductor) : ''}</div></div>
+        <div style="text-align:right"><b style="font-size:20px">${v.entregado + v.parcial + v.noEntregado}/${v.total}</b></div></div>
+        <div class="barra"><i style="width:${100*v.entregado/t}%;background:var(--ok)"></i><i style="width:${100*v.parcial/t}%;background:var(--par)"></i><i style="width:${100*v.noEntregado/t}%;background:var(--no)"></i></div>
+        <div class="mini">${v.entregado} entregadas · ${v.parcial} parciales · ${v.noEntregado} no entregadas · ${v.pendiente} pendientes${v.lejos ? ` · <b style="color:var(--no)">${v.lejos} registradas lejos del cliente</b>` : ''}</div>
+        ${v.aCobrar || v.facturas ? `<div class="mini" style="margin-top:4px">A cobrar ${pesos(v.aCobrar)} · 💵 ${pesos(v.ef)} · 💸 ${pesos(v.tr)} · 🧾 ${pesos(v.ch)}</div>` : ''}
+        <div class="mini" style="margin-top:4px">${u ? `Última: parada ${u.parada} a las ${esc(u.real)} (plan ${esc(u.plan)}) ${atr}` : 'Aún no registra entregas'}</div>
+        <button class="btn sec" data-vv="${v.vehiculo}" style="padding:10px;margin-top:10px">Ver ruta</button>
+      </div>`; }).join('') : '<div class="vacio">No hay rutas cargadas para este día.</div>'}
+    ${r.incidencias.length ? `<div class="grupo">Parciales y no entregadas (${r.incidencias.length})</div><div class="card" style="padding:4px 12px">${r.incidencias.map(i => `
+      <div class="fila-p"><span class="num ${claseEst(i.estado)}">${i.parada}</span>
+      <div class="t"><div class="n1">V${i.vehiculo} · ${esc(i.cliente)}</div><div class="n2">${esc(i.motivo||'')}${i.comentario ? ' · ' + esc(i.comentario) : ''}</div></div>
+      <div class="h">${esc(i.hora)}${i.foto && /^http/.test(i.foto) ? `<br><a target="_blank" href="${esc(i.foto)}" style="color:var(--azul);font-weight:700">foto</a>` : ''}</div></div>`).join('')}</div>` : ''}
+  </div>`;
+  $('#srefr').onclick = () => verSeguimiento();
+  $('#ssalir').onclick = () => { clearInterval(timerSeg); salir(); };
+  $('#sfecha').onchange = e => verSeguimiento(e.target.value);
+  document.querySelectorAll('[data-vv]').forEach(b => b.onclick = () => { clearInterval(timerSeg); S.soloLectura = true; S.vehiculo = +b.dataset.vv; S.tab = 'lista'; cargarRuta(); });
+  clearInterval(timerSeg); timerSeg = setInterval(() => { if (S.rol === 'sup' && !S.soloLectura && !document.querySelector('.modal')) verSeguimiento(); }, 60000);
+}
+
+inicio();
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+</script>
+</body>
+</html>
