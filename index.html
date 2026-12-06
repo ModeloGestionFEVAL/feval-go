@@ -95,6 +95,8 @@ label{display:block;font-weight:650;margin-top:14px;font-size:14px}
 .fin{text-align:center;padding:30px 10px}
 .fin b{font-size:40px;display:block}
 .acciones.c5{grid-template-columns:repeat(5,1fr);gap:6px}.acciones.c5 .acc{font-size:11.5px;padding:9px 2px}
+.vfac{display:block;width:100%;margin-top:8px;padding:11px;border:1px solid var(--linea);border-radius:12px;background:#fff;color:var(--azul);font-weight:700;font-size:15px;font-family:inherit;cursor:pointer}
+.tfac{width:100%;table-layout:fixed;border-collapse:collapse;background:#fff;border-radius:12px;overflow:hidden;margin-top:10px}.tfac th:first-child{width:46px}.tfac th:last-child{width:86px}.tfac td{overflow-wrap:anywhere}.tfac th{font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:var(--sub);text-align:left;padding:8px;border-bottom:2px solid var(--linea)}.tfac td{padding:9px 8px;border-bottom:1px solid var(--linea);font-size:14px;vertical-align:top}.tfac td.n,.tfac th.n{text-align:right;white-space:nowrap}.tfac tr.tot td{font-weight:800;font-size:16px;border-bottom:0}
 .monto{display:flex;justify-content:space-between;align-items:center;margin-top:10px;padding:10px 12px;border-radius:12px;background:#EEF2F8}
 .monto b{font-size:20px;color:var(--azul2)}
 .items{margin-top:8px;border:1px solid var(--linea);border-radius:12px;background:#fff;overflow:hidden}
@@ -385,7 +387,7 @@ function tarjeta(p, conBoton){
     ${p.Obs ? `<div class="ref" style="color:#8A5A00">⚠ ${esc(p.Obs)}</div>` : ''}
     <div class="chips">${chips.join('')}</div>
     <div class="mini" style="margin-top:8px">Pedido ${esc(p.Pedido)}${p.RUT ? ' · RUT ' + esc(p.RUT) : ''}${p.Vendedor ? ' · Vendedor ' + esc(p.Territorio) + ' ' + esc(p.Vendedor) : ''}</div>
-    ${p.cobro ? `<div class="monto"><span class="mini">${p.cobroApp ? 'Monto factura (corregido)' : 'Monto según pedido'}${p.items && p.items.length ? ' · ' + p.items.length + ' productos' : ''}</span><b>${pesos(p.cobro)}</b></div>` : ''}
+    ${p.cobro ? `<div class="monto"><span class="mini">${p.cobroApp ? 'Monto factura (corregido)' : 'Monto factura'}${p.items && p.items.length ? ' · ' + p.items.length + ' productos' : ''}</span><b>${pesos(p.cobro)}</b></div>` : ''}${p.items && p.items.length ? `<button class="vfac" data-fac="${p.Parada}">🧾 Ver factura completa</button>` : ''}
     ${est}
     <div class="acciones c5">
       <a class="acc" target="_blank" href="${linkWaze(p)}"><b>🚗</b>Waze</a>
@@ -432,6 +434,27 @@ function pintarLista(){
     rutas.map(g => `<div class="grupo">${esc(g.ruta)} · ${g.ps.length} paradas</div><div class="card" style="padding:4px 12px">${g.ps.map(filaParada).join('')}</div>`).join('');
   enlazarFilas();
 }
+/* v11: la factura completa de la parada (productos, cantidades y totales) */
+function verFactura(n){
+  const p = S.paradas.find(x => x.Parada === n); if (!p || !(p.items||[]).length) return;
+  const tot = p.items.reduce((a, x) => a + (x.t||0), 0), neto = Math.round(tot / 1.19);
+  const m = document.createElement('div'); m.className = 'modal'; m.style.zIndex = 60;
+  m.innerHTML = `<div class="hoja"><div class="asa"></div>
+    <div class="card"><div class="mini">FACTURA · PARADA ${p.Parada}</div>
+    <div style="font-size:19px;font-weight:800;margin-top:2px">${esc(p.Cliente || '')}</div>
+    ${p.Fantasia ? `<div class="mini">${esc(p.Fantasia)}</div>` : ''}
+    <div class="mini" style="margin-top:4px">${esc(p.Direccion || '')}${p.Comuna ? ', ' + esc(p.Comuna) : ''}</div>
+    <div class="mini">Pedido ${esc(p.Pedido || '')}${p.RUT ? ' · RUT ' + esc(p.RUT) : ''}${p.FormaPago ? ' · Paga: ' + esc(p.FormaPago) : ''}</div>
+    <table class="tfac"><tr><th class="n">Cant.</th><th>Producto</th><th class="n">Total</th></tr>
+    ${p.items.map(it => `<tr><td class="n">${esc(it.q)}</td><td>${esc(it.n)}${it.c ? `<div class="mini">Cód. ${esc(it.c)}</div>` : ''}</td><td class="n">${pesos(it.t)}</td></tr>`).join('')}
+    <tr class="tot"><td></td><td>Total factura</td><td class="n">${pesos(tot)}</td></tr></table>
+    <div class="mini" style="margin-top:6px">Neto ${pesos(neto)} · IVA 19 % ${pesos(tot - neto)} · ${p.items.length} ${p.items.length === 1 ? 'producto' : 'productos'}</div></div>
+    <button class="btn sec" id="cerrarf">Cerrar</button></div>`;
+  m.onclick = e => { if (e.target === m) m.remove(); };
+  document.body.appendChild(m);
+  m.querySelector('#cerrarf').onclick = () => m.remove();
+}
+document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('[data-fac]'); if (b) { e.preventDefault(); e.stopPropagation(); verFactura(+b.dataset.fac); } }, true);
 function verParada(n){
   const p = S.paradas.find(x => x.Parada === n); if (!p) return;
   const m = document.createElement('div'); m.className = 'modal';
