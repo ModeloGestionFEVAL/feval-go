@@ -109,6 +109,7 @@ label{display:block;font-weight:650;margin-top:14px;font-size:14px}
 .abar{height:6px;background:#E6EAF1;border-radius:6px;overflow:hidden;display:flex;margin:5px 0 3px}.abar i{background:var(--ok);display:block}
 .aterr{margin-top:6px}.aterr>div{display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid var(--linea)}.aterr>div:last-child{border:0;padding-bottom:0}.aterr b{background:#EEF2F8;color:var(--azul2);border-radius:8px;padding:4px 8px;font-size:14px;font-weight:800;flex:none}.aterr span{flex:1;min-width:0;font-weight:650;font-size:14.5px}.aterr i{font-style:normal;color:var(--sub);font-size:13px;flex:none}
 .aterr small{display:block;font-weight:500;font-size:12.5px;color:var(--sub);margin-top:1px}
+.vehs.lista .vt{font-size:12px;font-weight:700;color:var(--azul);line-height:1.3}
 .vfac{display:block;width:100%;margin-top:8px;padding:11px;border:1px solid var(--linea);border-radius:12px;background:#fff;color:var(--azul);font-weight:700;font-size:15px;font-family:inherit;cursor:pointer}
 .tfac{width:100%;table-layout:fixed;border-collapse:collapse;background:#fff;border-radius:12px;overflow:hidden;margin-top:10px}.tfac th:first-child{width:46px}.tfac th:last-child{width:86px}.tfac td{overflow-wrap:anywhere}.tfac th{font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:var(--sub);text-align:left;padding:8px;border-bottom:2px solid var(--linea)}.tfac td{padding:9px 8px;border-bottom:1px solid var(--linea);font-size:14px;vertical-align:top}.tfac td.n,.tfac th.n{text-align:right;white-space:nowrap}.tfac tr.tot td{font-weight:800;font-size:16px;border-bottom:0}
 .monto{display:flex;justify-content:space-between;align-items:center;margin-top:10px;padding:10px 12px;border-radius:12px;background:#EEF2F8}
@@ -279,7 +280,7 @@ function pintarLogin(msg){
     ${I.flota && I.flota.length ? `<div class="vehs lista">${I.flota.map(f => `<button data-v="${f.v}" class="${f.v==S.vehiculo?'sel':''}">
       <span class="vc"><b>Ruta ${f.v}</b>${f.patente ? `<i class="pat">${esc(f.patente)}</i>` : ''}</span>
       <span class="vr">${esc(f.nombre || f.rutas.join(' · ') || 'Sin ruta')}</span>
-      <span class="vd">${f.paradas} paradas · ${f.kg} kg</span></button>`).join('')}</div>` :
+      ${f.nombre && f.rutas && f.rutas.length ? `<span class="vt">${esc(f.rutas.join(" · "))}</span>` : ""}<span class="vd">${f.paradas} paradas · ${f.kg} kg</span></button>`).join('')}</div>` :
     `<div class="vehs">${I.vehiculos.map(v => `<button data-v="${v}" class="${v==S.vehiculo?'sel':''}">${v}</button>`).join('') || '<div class="mini">No hay rutas cargadas para este día.</div>'}</div>`}
     <label>PIN</label>
     <input id="lpin" type="password" inputmode="numeric" placeholder="••••">
@@ -552,18 +553,17 @@ function armSaltar(){
   toast('Vas directo a la ruta. Si quieres revisar la carga, toca el botón Carga.', 4500);
 }
 function armInicio(){
-  const k = armCuenta(), rv = [], nom = nomRuta(S.vehiculo), h = new Date().getHours(), terr = armTerr(k.ps);
-  k.ps.forEach(p => { let g = rv.find(x => x.r === p.Ruta); if (!g) rv.push(g = { r:p.Ruta, n:0, c:[] }); g.n += armNf(p); const c = String(p.CodRuta || '').trim(); if (c && c !== '0' && g.c.indexOf(c) < 0) g.c.push(c); });
+  const k = armCuenta(), rv = [], nom = nomRuta(S.vehiculo), h = new Date().getHours();
+  k.ps.forEach(p => { let g = rv.find(x => x.r === p.Ruta); if (!g) rv.push(g = { r:p.Ruta, n:0, c:[], kg:0, un:0 }); g.n += armNf(p); g.kg += +p.Kg || 0; g.un += armUn(p); const c = String(p.CodRuta || '').trim(); if (c && c !== '0' && g.c.indexOf(c) < 0) g.c.push(c); });
+  rv.sort((a, b) => b.n - a.n);
   $('#app').innerHTML = armTop('Ruta ' + S.vehiculo + (nom ? ' · ' + esc(nom) : ''), '<button class="icono" id="asalir">Salir</button>') + `
   <div class="cont">
     ${armAviso()}
     <div class="card"><div class="etq">${h < 12 ? 'Buenos días' : h < 20 ? 'Buenas tardes' : 'Buenas noches'}${S.conductor ? ', ' + esc(S.conductor.split(' ')[0]) : ''} · tu carga del ${esc(fechaCorta(S.fecha))}</div>
       <div class="cliente">Reja ${S.vehiculo}</div>
       <div class="akp"><div><b>${k.tot}</b><span>facturas</span></div><div><b>${k.ps.length}</b><span>clientes</span></div><div><b>${k.kg}</b><span>kilos</span></div><div><b>${armNum(k.un)}</b><span>unidades</span></div></div>
-      <div class="etq" style="margin-top:14px">${terr.length === 1 ? 'Territorio que lleva esta reja' : terr.length + ' territorios que lleva esta reja'}</div>
-      <div class="aterr">${terr.map(t => `<div><b>${esc(t.k)}</b><span>${esc(armNomV(t.v))}${t.r.length ? `<small>${esc(t.r.join(' / '))}</small>` : ''}</span><i>${t.n} fact.</i></div>`).join('')}</div></div>
-    <div class="card" style="padding:10px 12px 4px"><div class="etq" style="padding:2px">Dentro de tu reja ${rv.length === 1 ? 'viene 1 ruta de venta' : 'vienen ' + rv.length + ' rutas de venta'}</div>
-      ${rv.map(g => `<div class="fila-p"><span class="num PENDIENTE">${esc(armAbr(g.r))}</span><div class="t"><div class="n1">${esc(g.r)}</div>${g.c.length ? `<div class="n2">N° de ruta ${esc(g.c.join(' / '))}</div>` : ''}</div><div class="h">${g.n} fact.</div></div>`).join('')}</div>
+      <div class="etq" style="margin-top:14px">${rv.length === 1 ? 'Ruta de venta que lleva esta reja' : rv.length + ' rutas de venta que lleva esta reja'}</div>
+      <div class="aterr">${rv.map(g => `<div><b>${esc(armAbr(g.r))}</b><span>${esc(g.r)}<small>${g.c.length ? 'N° de ruta ' + esc(g.c.join(' / ')) + ' · ' : ''}${armNum(g.un)} unid. · ${Math.round(g.kg)} kg</small></span><i>${g.n} fact.</i></div>`).join('')}</div></div>
     <div class="card" style="background:#EEF4FC"><div class="etq">Cómo se arma</div><div style="margin-top:6px">La app te muestra las facturas <b>de la última entrega a la primera</b>, para que lo primero que entregas quede a mano. Armas una, la subes y la marcas. Si falta algo, lo anotas ahí mismo.</div></div>
     <button class="btn" id="aemp">Empezar a armar la carga</button>
     <button class="btn sec" id="atot">Ver total por producto</button>
@@ -640,7 +640,7 @@ function armPintaFactura(p){
     <div class="card"><div class="cab"><div class="etq">Parada ${n} de ${S.paradas.length}</div><span class="chip">${esc(p.Ruta)}</span></div>
       <div class="cliente">${esc(armFacTxt(p))}</div><div class="fant">${esc(p.Fantasia || p.Cliente)}</div>
       <div class="ref">${esc(p.Direccion)}, ${esc(p.Comuna)}${p.FormaPago ? ' · Paga: ' + esc(p.FormaPago) : ''}</div>
-      ${p.Territorio ? `<div class="ref">Territorio ${esc(p.Territorio)}${p.Vendedor ? ' · ' + esc(armNomV(p.Vendedor)) : ''}${String(p.CodRuta || '').trim() && String(p.CodRuta) !== '0' ? ' · ruta ' + esc(p.CodRuta) : ''}</div>` : ''}
+      ${String(p.CodRuta || '').trim() && String(p.CodRuta) !== '0' ? `<div class="ref">${esc(p.Ruta)} · N° de ruta ${esc(p.CodRuta)}</div>` : ''}
       <div class="akp k3"><div><b>${p.items.length}</b><span>${p.items.length === 1 ? 'producto' : 'productos'}</span></div><div><b>${armNum(armUn(p))}</b><span>unidades</span></div><div><b>${pesos(tot)}</b><span>total</span></div></div>
       ${ok ? `<div class="chip good" style="display:inline-block;margin-top:10px">✓ Armada y cargada${A.m[n].h ? ' a las ' + esc(A.m[n].h) : ''}</div>` : ''}</div>
     <div class="card" style="padding:6px 12px"><div class="etq" style="padding:8px 2px 2px">${ro || ok ? 'Productos de la factura' : 'Saca de la reja y marca'}</div>
