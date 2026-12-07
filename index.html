@@ -117,6 +117,20 @@ label{display:block;font-weight:650;margin-top:14px;font-size:14px}
 .tliq td,.tliq th{padding:7px 4px;border-bottom:1px solid var(--linea);text-align:right}
 .tliq td:first-child,.tliq th:first-child{text-align:left}
 .tliq tr.tot td{font-weight:800;border-top:2px solid var(--azul)}
+.barrasup{position:fixed;left:0;right:0;bottom:0;z-index:30;display:flex;background:#fff;border-top:1px solid var(--linea);box-shadow:0 -2px 10px rgba(0,0,0,.06);padding-bottom:env(safe-area-inset-bottom)}
+.barrasup button{flex:1;border:0;background:none;padding:9px 4px 10px;display:flex;flex-direction:column;align-items:center;gap:2px;font-size:20px;color:var(--sub)}
+.barrasup button span{font-size:12px;font-weight:700}.barrasup button.on{color:var(--azul)}.barrasup button.on span{border-bottom:3px solid var(--azul)}
+.dprutas{display:flex;gap:8px;overflow-x:auto;padding:12px 2px 4px}
+.dprutas button{flex:none;min-width:108px;border:2px solid var(--linea);background:#fff;border-radius:14px;padding:8px 10px;display:flex;flex-direction:column;align-items:flex-start;gap:1px;text-align:left;font-size:12px;color:var(--sub)}
+.dprutas button b{font-size:15px;color:var(--txt)}.dprutas button.on{border-color:var(--azul);box-shadow:0 0 0 2px rgba(24,79,149,.15)}
+.dprutas button.good{background:#DDF3E8}.dprutas button.bad{background:#FDE4E1}
+.dpbar{height:8px;background:#EEF2F8;border-radius:6px;margin:10px 0 6px;overflow:hidden}.dpbar i{display:block;height:100%;background:var(--ok)}
+.dpit{display:flex;align-items:center;gap:10px;padding:11px 10px;border-bottom:1px solid var(--linea);border-left:5px solid transparent}
+.dpit.ok{background:#F0FAF5;border-left-color:var(--ok)}.dpit.no{background:#FDF1EF;border-left-color:var(--no)}
+.dpq{min-width:38px;font-size:20px;font-weight:800;text-align:center}.dpn{flex:1;min-width:0}.dpnom{font-weight:650;line-height:1.25}
+.dpbtns{display:flex;gap:6px;flex:none}.dpbtns button{width:48px;height:48px;border-radius:12px;border:2px solid #C9D0DC;background:#fff;font-size:22px;font-weight:900;color:#9AA3B2}
+.dpbtns .si.on{background:var(--ok);border-color:var(--ok);color:#fff}.dpbtns .no.on{background:var(--no);border-color:var(--no);color:#fff}
+.dplle{margin-top:6px;font-size:13px;color:var(--sub)}.dplle input{width:64px;padding:6px;margin:0 4px;display:inline-block}
 </style>
 </head>
 <body>
@@ -828,7 +842,7 @@ async function verSeguimiento(fecha){
     <button class="icono" id="srefr">⟳</button><button class="icono" id="ssalir">Salir</button></div>
     <div class="resumen"><span>${pct}% entregado · ${tot.pendiente||0} paradas sin registro</span><span>Act. ${esc(r.actualizado)}</span></div></div>
   <div class="cont">
-    <button class="btn" id="sdev" style="margin-bottom:12px">📦 Devoluciones: validar lo que vuelve</button>
+    <button class="btn" id="sdev" style="margin-bottom:12px">📦 Devoluciones por ruta: revisar productos</button>
     <select id="sfecha">${fechas.slice().reverse().map(f => `<option value="${f}" ${f===S.fecha?'selected':''}>${esc(fechaLarga(f))}</option>`).join('')}</select>
     <div style="height:10px"></div>
     ${r.vehiculos.length ? r.vehiculos.map(v => {
@@ -848,7 +862,7 @@ async function verSeguimiento(fecha){
       <div class="t"><div class="n1">V${i.vehiculo} · ${esc(i.cliente)}</div><div class="n2">${esc(i.motivo||'')}${i.comentario ? ' · ' + esc(i.comentario) : ''}</div></div>
       <div class="h">${esc(i.hora)}${i.foto && /^http/.test(i.foto) ? `<br><a target="_blank" href="${esc(i.foto)}" style="color:var(--azul);font-weight:700">foto</a>` : ''}</div></div>`).join('')}</div>` : ''}
   </div>`;
-  $('#sdev').onclick = () => { clearInterval(timerSeg); verDevoluciones(); };
+  $('#sdev').onclick = () => { clearInterval(timerSeg); verDevoluciones(); }; ponerBarra('seg');
   $('#srefr').onclick = () => verSeguimiento();
   $('#ssalir').onclick = () => { clearInterval(timerSeg); salir(); };
   $('#sfecha').onchange = e => verSeguimiento(e.target.value);
@@ -858,7 +872,7 @@ async function verSeguimiento(fecha){
 
 /* ======================= v6: Devoluciones (validar lo que vuelve en el camión) ======================= */
 function nomRuta(v){ const f = ((S.inicio && S.inicio.flota) || []).find(x => +x.v === +v); return f && f.nombre ? f.nombre : ''; }
-async function verDevoluciones(){
+async function verDevPedidos(){
   $('#app').innerHTML = '<div class="vacio">Cargando devoluciones…</div>';
   let r;
   try { r = await api('apiDevoluciones', S.pin, S.fecha); } catch(e) { toast('Sin conexión'); return verSeguimiento(); }
@@ -889,8 +903,8 @@ function pintarDev(){
       </div>`).join(''); }).join('') : '<div class="vacio">Hoy no hay rechazos ni entregas parciales registradas.</div>'}
   </div>`;
   $('#dquien').onchange = e => ls.set('rep_bodega', e.target.value.trim());
-  $('#drefr').onclick = verDevoluciones;
-  $('#dvolver').onclick = () => verSeguimiento();
+  $('#drefr').onclick = verDevPedidos;
+  $('#dvolver').onclick = () => verDevoluciones();
   const validar = async (id, res, obs) => {
     const por = ($('#dquien').value || '').trim(); if (!por) { toast('Escribe tu nombre arriba'); $('#dquien').focus(); return; }
     ls.set('rep_bodega', por);
@@ -912,6 +926,119 @@ function pintarDev(){
     m.querySelector('#dcancel').onclick = () => m.remove();
     m.querySelector('#dguardar').onclick = () => { const o = m.querySelector('#dobs').value.trim(); if (!o) { toast('Anota la diferencia'); return; } m.remove(); validar(b.dataset.ddif, 'DIFERENCIA', o); };
   });
+}
+
+/* ======================= v13: Devoluciones por ruta y producto (✓ está / ✗ no está) ======================= */
+function ponerBarra(act){
+  const v = document.getElementById('barrasup'); if (v) v.remove();
+  const b = document.createElement('nav'); b.id = 'barrasup'; b.className = 'barrasup';
+  b.innerHTML = `<button data-bs="seg" class="${act==='seg'?'on':''}">📍<span>Seguimiento</span></button><button data-bs="dev" class="${act==='dev'?'on':''}">📦<span>Devoluciones</span></button>`;
+  document.getElementById('app').appendChild(b);
+  document.getElementById('app').style.paddingBottom = '72px';
+  b.querySelector('[data-bs="seg"]').onclick = () => { if (act !== 'seg') verSeguimiento(); };
+  b.querySelector('[data-bs="dev"]').onclick = () => { if (act !== 'dev') { clearInterval(timerSeg); verDevoluciones(); } };
+}
+S.dpCola = ls.get('rep_dpcola', {}) || {};
+let dpTimer = null, dpEnviando = false, dpEstado = '';
+async function verDevoluciones(){
+  clearInterval(timerSeg);
+  if (!S.dp) $('#app').innerHTML = '<div class="vacio">Cargando devoluciones…</div>';
+  let r;
+  try { r = await api('apiDevProductos', S.pin, S.fecha); } catch(e) { toast('Sin conexión'); if (!S.dp) return verSeguimiento(); return pintarDevProd(); }
+  if (!r.ok) { toast(r.msg || 'No se pudo cargar'); return verSeguimiento(); }
+  Object.keys(S.dpCola).forEach(id => { const q = S.dpCola[id]; if (q.fecha !== r.fecha) return;
+    const R = r.rutas.find(x => x.veh === q.veh), p = R && R.prods.find(x => x.k === q.k);
+    if (p) p.marca = q.est ? { est: q.est, lle: q.lle || 0, por: q.por, hora: 'pend.' } : null; });
+  S.dp = r;
+  if (!S.dpVeh || !r.rutas.some(x => x.veh === S.dpVeh)) { const p = r.rutas.find(R => R.prods.some(x => !x.marca)); S.dpVeh = p ? p.veh : (r.rutas[0] ? r.rutas[0].veh : 0); }
+  pintarDevProd();
+  dpEnviar();
+}
+function dpCuenta(R){ const t = R.prods.length, ok = R.prods.filter(x => x.marca && x.marca.est === 'ESTA').length, no = R.prods.filter(x => x.marca && x.marca.est === 'NO_ESTA').length; return { t, ok, no, pen: t - ok - no }; }
+function pintarDevProd(){
+  const r = S.dp, quien = ls.get('rep_bodega', ''), R = r.rutas.find(x => x.veh === S.dpVeh);
+  const y = window.scrollY;
+  const nCola = Object.keys(S.dpCola).length;
+  $('#app').innerHTML = `
+  <div class="top"><div class="fila"><div style="flex:1"><div class="marca">FEVAL GO · Devoluciones</div><div class="titulo">${esc(fechaLarga(r.fecha))}</div></div>
+    <button class="icono" id="dprefr">⟳</button></div>
+    <div class="resumen"><span>${r.rutas.length} ${r.rutas.length===1?'ruta trae':'rutas traen'} devolución</span><span>${nCola ? '⏳ ' + nCola + ' por guardar' : (dpEstado || 'Act. ' + esc(r.actualizado))}</span></div></div>
+  <div class="cont" style="padding-bottom:90px">
+    <div class="card"><label style="margin-top:0">¿Quién recibe en bodega?</label><input id="dpquien" value="${esc(quien)}" placeholder="Tu nombre"></div>
+    ${r.rutas.length ? `<div class="dprutas">${r.rutas.map(x => { const c = dpCuenta(x), cls = !c.pen ? (c.no ? 'bad' : 'good') : '';
+      return `<button data-dpv="${x.veh}" class="${x.veh===S.dpVeh?'on':''} ${cls}"><b>Ruta ${x.veh}</b><span>${esc(nomRuta(x.veh) || x.conductor || '')}</span><span>${c.ok+c.no}/${c.t}${c.no ? ' · ✗' + c.no : ''}</span></button>`; }).join('')}</div>`
+      : '<div class="vacio">Este día no hay rechazos ni entregas parciales registradas.</div>'}
+    ${R ? dpRuta(R) : ''}
+    <button class="btn sec" id="dpped" style="margin-top:14px">Ver por pedido (validación por cliente)</button>
+  </div>`;
+  window.scrollTo(0, y);
+  ponerBarra('dev');
+  $('#dpquien').onchange = e => ls.set('rep_bodega', e.target.value.trim());
+  $('#dprefr').onclick = verDevoluciones;
+  $('#dpped').onclick = () => verDevPedidos();
+  document.querySelectorAll('[data-dpv]').forEach(b => b.onclick = () => { S.dpVeh = +b.dataset.dpv; window.scrollTo(0,0); pintarDevProd(); });
+  document.querySelectorAll('[data-dpm]').forEach(b => b.onclick = () => dpMarcar(b.dataset.k, b.dataset.dpm));
+  document.querySelectorAll('[data-dplle]').forEach(i => i.onchange = () => { const p = R.prods.find(x => x.k === i.dataset.dplle); if (p && p.marca) dpMarcar(p.k, 'NO_ESTA', Math.max(0, Math.min(p.q, Math.round(+i.value || 0))), true); });
+  const todo = $('#dptodo'); if (todo) todo.onclick = () => {
+    const pend = R.prods.filter(x => !x.marca); if (!pend.length) return;
+    if (!confirm('¿Marcar como ✓ ESTÁ los ' + pend.length + ' productos que faltan revisar de la Ruta ' + R.veh + '?')) return;
+    if (!dpQuien()) return;
+    pend.forEach(p => dpMarcar(p.k, 'ESTA', 0, true, true)); pintarDevProd(); dpProgramar();
+  };
+}
+function dpRuta(R){
+  const c = dpCuenta(R), faltan = R.prods.filter(x => x.marca && x.marca.est === 'NO_ESTA');
+  return `<div class="card" style="margin-top:12px">
+    <div class="cliente" style="font-size:18px;margin:0">Ruta ${R.veh}${nomRuta(R.veh) ? ' · ' + esc(nomRuta(R.veh)) : ''}</div>
+    <div class="mini">${R.conductor ? esc(R.conductor) + ' · ' : ''}${R.clientes} ${R.clientes===1?'cliente':'clientes'} con devolución · ${pesos(R.monto)}</div>
+    <div class="dpbar"><i style="width:${c.t ? Math.round((c.ok+c.no)*100/c.t) : 0}%"></i></div>
+    <div class="mini"><b>${c.ok+c.no} de ${c.t}</b> revisados · <span style="color:var(--ok);font-weight:700">✓ ${c.ok} están</span> · <span style="color:var(--no);font-weight:700">✗ ${c.no} no están</span></div>
+    ${!c.pen ? `<div class="chip ${c.no?'bad':'good'}" style="display:inline-block;margin-top:8px">${c.no ? 'Ruta revisada · faltan ' + c.no + (c.no===1?' producto':' productos') : 'Ruta revisada · llegó todo ✓'}</div>` : ''}
+  </div>
+  <div class="items dplista">${R.prods.map(p => { const m = p.marca, est = m ? m.est : '';
+    return `<div class="dpit ${est==='ESTA'?'ok':est==='NO_ESTA'?'no':''}">
+      <div class="dpq">${p.sin ? '—' : esc(p.q)}</div>
+      <div class="dpn"><div class="dpnom">${esc(p.n)}</div>
+        <div class="mini">${p.c ? 'Cód. ' + esc(p.c) + ' · ' : ''}${p.de.map(d => esc(d.cli) + (p.sin ? '' : ' (' + esc(d.q) + ')') + (d.tipo==='R' ? ' · rechazo' : ' · parcial')).join(' · ')}</div>
+        ${est==='NO_ESTA' && p.q > 1 ? `<div class="dplle">¿Llegaron algunas? <input type="number" inputmode="numeric" min="0" max="${p.q}" value="${m.lle||0}" data-dplle="${esc(p.k)}"> de ${esc(p.q)}</div>` : ''}
+        ${m ? `<div class="mini" style="margin-top:2px">${est==='ESTA'?'Está':'No está'} · ${esc(m.por||'')} · ${esc(m.hora||'')}</div>` : ''}
+      </div>
+      <div class="dpbtns"><button class="si ${est==='ESTA'?'on':''}" data-dpm="ESTA" data-k="${esc(p.k)}" aria-label="Está">✓</button><button class="no ${est==='NO_ESTA'?'on':''}" data-dpm="NO_ESTA" data-k="${esc(p.k)}" aria-label="No está">✗</button></div>
+    </div>`; }).join('')}</div>
+  ${c.pen ? `<button class="btn" id="dptodo" style="margin-top:12px;background:var(--ok)">✓ Marcar ${c.pen===1 ? 'el pendiente' : 'los ' + c.pen + ' pendientes'} como ESTÁ</button>` : ''}
+  ${faltan.length ? `<div class="card" style="margin-top:12px;border-left:4px solid var(--no)"><div class="cliente" style="font-size:16px;margin:0">No llegó (Ruta ${R.veh})</div>
+    ${faltan.map(p => `<div class="mini" style="margin-top:4px">• ${p.sin ? '' : esc(p.q - (p.marca.lle||0)) + ' × '}${esc(p.n)}${p.c ? ' (cód. ' + esc(p.c) + ')' : ''}</div>`).join('')}</div>` : ''}`;
+}
+function dpQuien(){ const i = $('#dpquien'), por = ((i && i.value) || ls.get('rep_bodega','') || '').trim(); if (!por) { toast('Escribe tu nombre arriba'); if (i) i.focus(); return ''; } ls.set('rep_bodega', por); return por; }
+function dpMarcar(k, est, lle, keep, sinPintar){
+  const por = dpQuien(); if (!por) return;
+  const R = S.dp.rutas.find(x => x.veh === S.dpVeh), p = R && R.prods.find(x => x.k === k); if (!p) return;
+  if (!keep && p.marca && p.marca.est === est) est = '';
+  p.marca = est ? { est, lle: est === 'NO_ESTA' ? (lle || 0) : 0, por, hora: 'pend.' } : null;
+  S.dpCola[R.veh + '|' + k] = { fecha: S.dp.fecha, veh: R.veh, k: p.k, c: p.c, n: p.n, q: p.q, est, lle: est === 'NO_ESTA' ? (lle || 0) : 0, por };
+  ls.set('rep_dpcola', S.dpCola);
+  if (!sinPintar) { pintarDevProd(); dpProgramar(); }
+}
+function dpProgramar(){ clearTimeout(dpTimer); dpTimer = setTimeout(dpEnviar, 1500); }
+async function dpEnviar(){
+  if (dpEnviando) return dpProgramar();
+  const ids = Object.keys(S.dpCola); if (!ids.length) return;
+  const por = ls.get('rep_bodega', '') || S.dpCola[ids[0]].por, porFecha = {};
+  ids.forEach(id => { const q = S.dpCola[id]; (porFecha[q.fecha] = porFecha[q.fecha] || []).push(id); });
+  dpEnviando = true;
+  try {
+    for (const f of Object.keys(porFecha)) {
+      const lote = porFecha[f].map(id => S.dpCola[id]);
+      const r = await api('apiMarcarDevProd', S.pin, f, por, lote);
+      if (!r.ok) { toast(r.msg || 'No se pudo guardar'); break; }
+      porFecha[f].forEach(id => { const q = S.dpCola[id]; if (q && lote.indexOf(q) >= 0) delete S.dpCola[id];
+        const R = S.dp && S.dp.fecha === f && S.dp.rutas.find(x => x.veh === q.veh), p = R && R.prods.find(x => x.k === q.k); if (p && p.marca) p.marca.hora = r.hora; });
+      dpEstado = 'Guardado ✓ ' + r.hora;
+    }
+  } catch(e) { dpEstado = 'Sin conexión: se reintenta'; setTimeout(dpEnviar, 8000); }
+  dpEnviando = false;
+  ls.set('rep_dpcola', S.dpCola);
+  if (S.dp && document.querySelector('.dplista')) pintarDevProd();
 }
 
 inicio();
