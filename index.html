@@ -95,6 +95,20 @@ label{display:block;font-weight:650;margin-top:14px;font-size:14px}
 .fin{text-align:center;padding:30px 10px}
 .fin b{font-size:40px;display:block}
 .acciones.c5{grid-template-columns:repeat(5,1fr);gap:6px}.acciones.c5 .acc{font-size:11.5px;padding:9px 2px}
+.akp{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:12px;text-align:center}.akp.k3{grid-template-columns:1fr 1fr 1.4fr}
+.akp>div{background:#F3F6FA;border-radius:10px;padding:9px 2px}.akp b{display:block;font-size:19px;font-weight:800;color:var(--azul2)}.akp span{font-size:11.5px;color:var(--sub)}
+.asig{border:2px solid var(--azul)}
+.apl{display:flex;gap:12px;align-items:center;padding:10px 2px;border-bottom:1px solid var(--linea)}.apl:last-child{border:0}
+.apl .q{min-width:42px;height:42px;padding:0 6px;border-radius:10px;background:#EEF2F8;color:var(--azul2);font-size:19px;font-weight:800;display:flex;align-items:center;justify-content:center;flex:none}
+.apl .t{flex:1;min-width:0}.apl .pn{font-weight:650;font-size:14.5px;line-height:1.25}.apl .n2{font-size:12.5px;color:var(--sub)}
+.ack{width:30px;height:30px;border-radius:8px;border:2px solid #C4CCD9;flex:none;display:flex;align-items:center;justify-content:center;font-weight:800;color:#fff;font-size:17px}
+.ack.on{background:var(--ok);border-color:var(--ok)}.ack.fal{background:var(--par);border-color:var(--par)}.ack.rad{border-radius:50%}.ack.rad.on{background:var(--azul);border-color:var(--azul);box-shadow:inset 0 0 0 5px #fff}
+.astep{display:flex;align-items:center;gap:14px;margin-top:8px}.astep button{width:50px;height:50px;border-radius:12px;border:1.5px solid var(--linea);background:#fff;font-size:24px;font-weight:700;color:var(--azul)}.astep b{font-size:28px;font-weight:800;min-width:34px;text-align:center}.astep span{color:var(--sub)}
+.achips{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 12px}.achips .chip{border:0}.achips .chip.on{background:var(--azul);color:#fff}
+.btn.lig{background:none;color:var(--sub);font-weight:650;font-size:15px;text-decoration:underline;padding:12px}
+.abar{height:6px;background:#E6EAF1;border-radius:6px;overflow:hidden;display:flex;margin:5px 0 3px}.abar i{background:var(--ok);display:block}
+.aterr{margin-top:6px}.aterr>div{display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid var(--linea)}.aterr>div:last-child{border:0;padding-bottom:0}.aterr b{background:#EEF2F8;color:var(--azul2);border-radius:8px;padding:4px 8px;font-size:14px;font-weight:800;flex:none}.aterr span{flex:1;min-width:0;font-weight:650;font-size:14.5px}.aterr i{font-style:normal;color:var(--sub);font-size:13px;flex:none}
+.aterr small{display:block;font-weight:500;font-size:12.5px;color:var(--sub);margin-top:1px}
 .vfac{display:block;width:100%;margin-top:8px;padding:11px;border:1px solid var(--linea);border-radius:12px;background:#fff;color:var(--azul);font-weight:700;font-size:15px;font-family:inherit;cursor:pointer}
 .tfac{width:100%;table-layout:fixed;border-collapse:collapse;background:#fff;border-radius:12px;overflow:hidden;margin-top:10px}.tfac th:first-child{width:46px}.tfac th:last-child{width:86px}.tfac td{overflow-wrap:anywhere}.tfac th{font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:var(--sub);text-align:left;padding:8px;border-bottom:2px solid var(--linea)}.tfac td{padding:9px 8px;border-bottom:1px solid var(--linea);font-size:14px;vertical-align:top}.tfac td.n,.tfac th.n{text-align:right;white-space:nowrap}.tfac tr.tot td{font-weight:800;font-size:16px;border-bottom:0}
 .monto{display:flex;justify-content:space-between;align-items:center;margin-top:10px;padding:10px 12px;border-radius:12px;background:#EEF2F8}
@@ -317,8 +331,9 @@ function recibirRuta(r, offline){
   cola().forEach(c => { const p = S.paradas.find(x => x.Parada == c.parada && c.fecha === S.fecha && c.vehiculo == S.vehiculo); if (p) { p.estado = c.estado; p.motivo = c.motivo; p.horaReal = c.hora; p.pago = c.pagoLocal; } });
   if (!offline && !S.soloLectura) ls.set('rep_ruta', { fecha:r.fecha, vehiculo:r.vehiculo, radio:r.radio, paradas:r.paradas, cobranzas:r.cobranzas });
   S.mapa = null;
+  armCargar(r.arm);   /* v12 */
   if (!S.soloLectura) iniciarGPS();
-  pintarRuta();
+  if (armPuerta()) pintarCarga(); else pintarRuta();
   vaciarCola();
 }
 function conteo(){
@@ -334,7 +349,7 @@ function pintarRuta(){
     <div class="fila">
       ${S.soloLectura ? '<button class="icono" id="volver">←</button>' : ''}
       <div style="flex:1"><div class="marca" style="display:flex;align-items:center;gap:6px"><svg viewBox="0 0 200 250" width="22" height="28"><path d="M100 0C45 0 0 44 0 99c0 72 100 151 100 151s100-79 100-151C200 44 155 0 100 0z" fill="#fff"/><g transform="translate(3.5,-4.7) scale(.38)"><polygon points="75,133 215,185 215,370 75,433" fill="#0B3266"/><polygon points="133,124 236,76 426,152 323,198" fill="#C49A4A"/><polygon points="333,220 433,180 433,425 333,377" fill="#0B3266"/></g></svg>FEVAL <span style="color:#E2C27E">GO</span></div><div class="titulo">Ruta ${S.vehiculo} · ${esc(fechaCorta(S.fecha))}</div>${nomRuta(S.vehiculo) ? `<div style="font-size:13px;font-weight:600;opacity:.9;margin-top:1px">${esc(nomRuta(S.vehiculo))}</div>` : ''}</div>
-      <button class="icono" id="refrescar" title="Actualizar">⟳</button>
+      ${armTiene() && !S.soloLectura ? '<button class="icono" id="bcarga">Carga</button>' : ''}<button class="icono" id="refrescar" title="Actualizar">⟳</button>
       ${S.soloLectura ? '' : '<button class="icono" id="bsalir">Salir</button>'}
     </div>
     <div class="prog"><i class="ok" style="width:${100*k.c.ENTREGADO/t}%"></i><i class="par" style="width:${100*k.c.PARCIAL/t}%"></i><i class="no" style="width:${100*k.c.NO_ENTREGADO/t}%"></i></div>
@@ -350,6 +365,7 @@ function pintarRuta(){
   <div class="cont" id="cont"></div>`;
   document.querySelectorAll('.tabs button').forEach(b => b.onclick = () => { S.tab = b.dataset.t; pintarRuta(); });
   $('#refrescar').onclick = cargarRuta;
+  if ($('#bcarga')) $('#bcarga').onclick = pintarCarga;
   if ($('#bsalir')) $('#bsalir').onclick = () => { if (confirm('¿Salir de la app?')) salir(); };
   if ($('#volver')) $('#volver').onclick = () => { S.soloLectura = false; verSeguimiento(); };
   pintarCola();
@@ -371,6 +387,7 @@ function tarjeta(p, conBoton){
   chips.push(`<span class="chip">${String(p.Kg||0).replace('.',',')} kg</span>`);
   if (p.FormaPago) chips.push(`<span class="chip ${/cheque/i.test(p.FormaPago)?'warn':''}">Paga: ${esc(p.FormaPago)}</span>`);
   if (p.Quiebre === 'SI') chips.push('<span class="chip warn">Quiebre: puede faltar producto</span>');
+  { const af = armFaltDe(p.Parada); if (af.length) chips.push(`<span class="chip warn">Salió de bodega con faltante: ${esc(af.map(x => armNum(x.q) + ' × ' + x.n).join(' · '))}</span>`); }
   if (p.Supermercado === 'SI') chips.push('<span class="chip warn">Supermercado: confirmar horario de recepción</span>');
   if (p.GeoEstado === 'SIN GEO') chips.push('<span class="chip bad">Ubicación por dirección: confirmar al llegar</span>');
   let dist = '';
@@ -386,7 +403,7 @@ function tarjeta(p, conBoton){
     ${p.Referencia ? `<div class="ref">Referencia: ${esc(p.Referencia)}</div>` : ''}
     ${p.Obs ? `<div class="ref" style="color:#8A5A00">⚠ ${esc(p.Obs)}</div>` : ''}
     <div class="chips">${chips.join('')}</div>
-    <div class="mini" style="margin-top:8px">Pedido ${esc(p.Pedido)}${p.RUT ? ' · RUT ' + esc(p.RUT) : ''}${p.Vendedor ? ' · Vendedor ' + esc(p.Territorio) + ' ' + esc(p.Vendedor) : ''}</div>
+    <div class="mini" style="margin-top:8px">${p.fac ? esc(armFacTxt(p)) + ' · ' : ''}Pedido ${esc(p.Pedido)}${p.RUT ? ' · RUT ' + esc(p.RUT) : ''}${p.Vendedor ? ' · Vendedor ' + esc(p.Territorio) + ' ' + esc(p.Vendedor) : ''}</div>
     ${p.cobro ? `<div class="monto"><span class="mini">${p.cobroApp ? 'Monto factura (corregido)' : 'Monto factura'}${p.items && p.items.length ? ' · ' + p.items.length + ' productos' : ''}</span><b>${pesos(p.cobro)}</b></div>` : ''}${p.items && p.items.length ? `<button class="vfac" data-fac="${p.Parada}">🧾 Ver factura completa</button>` : ''}
     ${est}
     <div class="acciones c5">
@@ -440,7 +457,7 @@ function verFactura(n){
   const tot = p.items.reduce((a, x) => a + (x.t||0), 0), neto = Math.round(tot / 1.19);
   const m = document.createElement('div'); m.className = 'modal'; m.style.zIndex = 60;
   m.innerHTML = `<div class="hoja"><div class="asa"></div>
-    <div class="card"><div class="mini">FACTURA · PARADA ${p.Parada}</div>
+    <div class="card"><div class="mini">${p.fac ? esc(armFacTxt(p)).toUpperCase() : 'FACTURA'} · PARADA ${p.Parada}</div>
     <div style="font-size:19px;font-weight:800;margin-top:2px">${esc(p.Cliente || '')}</div>
     ${p.Fantasia ? `<div class="mini">${esc(p.Fantasia)}</div>` : ''}
     <div class="mini" style="margin-top:4px">${esc(p.Direccion || '')}${p.Comuna ? ', ' + esc(p.Comuna) : ''}</div>
@@ -463,6 +480,299 @@ function verParada(n){
   document.body.appendChild(m);
   m.querySelector('#cerrar').onclick = () => m.remove();
   m.querySelectorAll('[data-reg]').forEach(b => b.onclick = () => { m.remove(); abrirRegistro(+b.dataset.reg); });
+}
+
+/* ======================= v12: Armar carga (la reja, factura por factura, antes de salir) ======================= */
+const ARM_MOT = ['No está en la reja','Viene dañado','Vino otro producto','Otro'];
+const ARM_LOGO = '<svg viewBox="0 0 200 250" width="22" height="28"><path d="M100 0C45 0 0 44 0 99c0 72 100 151 100 151s100-79 100-151C200 44 155 0 100 0z" fill="#fff"/><g transform="translate(3.5,-4.7) scale(.38)"><polygon points="75,133 215,185 215,370 75,433" fill="#0B3266"/><polygon points="133,124 236,76 426,152 323,198" fill="#C49A4A"/><polygon points="333,220 433,180 433,425 333,377" fill="#0B3266"/></g></svg>FEVAL <span style="color:#E2C27E">GO</span>';
+let A = null, armUlt = 0, armQ = '';
+function armKey(){ return S.fecha + '|' + S.vehiculo; }
+function armHoy(){ if (window.ARM_HOY) return window.ARM_HOY; const d = new Date(); return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); }
+/* Ensayo: la carga es de otro día (por ejemplo, se prueba el domingo la carga del lunes). Se puede usar todo, pero no se guarda en bodega y al día siguiente parte de cero. */
+function armEnsayo(){ return S.fecha !== armHoy(); }
+function armAviso(){ return armEnsayo() ? `<div class="card" style="background:#FFF6E3"><div class="etq">Ensayo</div><div style="margin-top:6px">Esta carga es del <b>${esc(fechaLarga(S.fecha))}</b>. Hoy puedes probar todo: nada se guarda en bodega y ese día parte de cero.</div></div>` : ''; }
+function armCargar(srv){
+  const g = S.soloLectura ? null : ls.get('fg_arm', null);
+  A = (g && g.k === armKey() && g.dia === armHoy()) ? g : { k: armKey(), dia: armHoy(), est:'', m:{}, f:[], c:{}, ini:'', fin:'', ts:0, ord:'rev', fil:'', sucio:0 };
+  if (!A.m) A.m = {}; if (!A.f) A.f = []; if (!A.c) A.c = {};
+  if (srv && srv.ts && srv.ts > (A.ts || 0) && !armEnsayo()) {   /* lo que ya quedó en el servidor (otro teléfono, o la app reinstalada) */
+    A.est = srv.estado === 'CONFORME' ? 'ok' : srv.estado === 'SALTADA' ? 'salto' : 'arm';
+    A.m = {}; (srv.marcas || []).forEach(n => { A.m[n] = { h:'' }; });
+    A.f = (srv.falt || []).slice(); A.ini = srv.ini || ''; A.fin = srv.fin || ''; A.ts = srv.ts; A.sucio = 0;
+  }
+  armQ = '';
+  if (!S.soloLectura) ls.set('fg_arm', A);
+}
+function armGuardar(){ if (!A) return; A.ts = Date.now(); A.sucio = 1; ls.set('fg_arm', A); }
+function armPs(){ return S.paradas.filter(p => (p.items || []).length); }
+function armTiene(){ return armPs().length > 0; }
+function armFacs(p){ return String(p.fac || '').split(/[^0-9]+/).filter(Boolean); }
+function armNf(p){ return Math.max(1, armFacs(p).length); }
+function armFacTxt(p){ const f = armFacs(p); return f.length ? (f.length > 1 ? 'Facturas ' : 'Factura ') + f.join(' y ') : 'Pedido ' + String(p.Pedido || '').split(/[,;]/)[0].trim(); }
+function armUn(p){ return (p.items || []).reduce((a, x) => a + (+x.q || 0), 0); }
+function armFaltDe(n){ return A && A.f ? A.f.filter(x => +x.p === +n) : []; }
+function armNum(n){ return String(Math.round((+n || 0) * 100) / 100).replace('.', ','); }
+function armCerrado(){ return A.est === 'ok' || A.est === 'salto'; }
+function armPuerta(){ return !!A && !S.soloLectura && S.rol === 'tra' && armTiene() && !armCerrado() && !S.paradas.some(p => p.estado !== 'PENDIENTE'); }
+function armCuenta(){
+  const ps = armPs(); let tot = 0, hechas = 0, hf = 0;
+  ps.forEach(p => { const n = armNf(p); tot += n; if (A.m[p.Parada]) { hechas += n; if (armFaltDe(p.Parada).length) hf += n; } });
+  return { ps, tot, hechas, hf, conF: new Set(A.f.map(x => +x.p)).size, pend: ps.filter(p => !A.m[p.Parada]).length,
+    kg: Math.round(ps.reduce((a, p) => a + (p.Kg || 0), 0)), un: ps.reduce((a, p) => a + armUn(p), 0) };
+}
+function armSync(force){
+  if (!A || !A.sucio || !A.est || A.k !== armKey() || S.soloLectura || S.rol !== 'tra' || !S.pin || armEnsayo()) return;
+  const now = Date.now(); if (!force && now - armUlt < 15000) return; armUlt = now;
+  const k = armCuenta(), ts = A.ts;
+  api('apiArmado', { pin:S.pin, fecha:S.fecha, vehiculo:S.vehiculo, conductor:S.conductor, estado: A.est === 'ok' ? 'CONFORME' : A.est === 'salto' ? 'SALTADA' : 'ARMANDO',
+    marcas: Object.keys(A.m).map(Number), armadas:k.hechas, total:k.tot, falt:A.f, ini:A.ini, fin:A.fin, ts:ts })
+    .then(r => { if (r && r.ok && A && A.ts === ts) { A.sucio = 0; ls.set('fg_arm', A); } }).catch(() => {});
+}
+setInterval(() => armSync(true), 30000);
+window.addEventListener('online', () => armSync(true));
+function armTop(titulo, botones, k){
+  return `<div class="top"><div class="fila"><div style="flex:1;min-width:0"><div class="marca" style="display:flex;align-items:center;gap:6px">${ARM_LOGO}</div><div class="titulo">${titulo}</div></div>${botones || ''}</div>
+    ${k ? `<div class="prog"><i class="ok" style="width:${100 * (k.hechas - k.hf) / (k.tot || 1)}%"></i><i class="par" style="width:${100 * k.hf / (k.tot || 1)}%"></i></div>
+    <div class="resumen"><span>${k.hechas} de ${k.tot} facturas armadas</span><span>${k.conF ? k.conF + ' con faltante' : 'sin faltantes'}</span></div>` : ''}</div>`;
+}
+function armAbr(r){ const m = String(r || '').match(/^\s*([A-Za-zÀ-ÿ])\S*\s+(\d+)/); return (m ? m[1] + m[2] : String(r || '').replace(/\s+/g, '').slice(0, 2)).toUpperCase(); }
+function armRutaTxt(p){ const c = String(p.CodRuta || '').trim(); return (p.Ruta || '') + (c && c !== '0' ? ' · ruta ' + c : ''); }
+function armNomV(t){ return String(t || '').toLowerCase().replace(/(^|\s)([a-zà-ÿ])/g, (m, a, b) => a + b.toUpperCase()); }
+/* Territorios (vendedores) que vienen en la reja, con cuántas facturas trae cada uno */
+function armTerr(ps){
+  const T = []; ps.forEach(p => { const k = String(p.Territorio || '').trim() || 'Sin territorio'; let g = T.find(x => x.k === k); if (!g) T.push(g = { k:k, v:p.Vendedor || '', n:0, r:[] }); g.n += armNf(p); if (!g.v && p.Vendedor) g.v = p.Vendedor;
+    const rt = armRutaTxt(p); if (rt && g.r.indexOf(rt) < 0) g.r.push(rt); });
+  return T.sort((a, b) => b.n - a.n);
+}
+function armProd(n){ return n + (n === 1 ? ' producto' : ' productos'); }
+function pintarCarga(){ if (!A || A.k !== armKey()) armCargar(); if (A.est === '') armInicio(); else armLista(); window.scrollTo(0, 0); }
+function armIrRuta(){ S.tab = 'sig'; pintarRuta(); window.scrollTo(0, 0); }
+function armSaltar(){
+  A.est = 'salto'; A.fin = horaAhora(); armGuardar(); armSync(true); armIrRuta();
+  toast('Vas directo a la ruta. Si quieres revisar la carga, toca el botón Carga.', 4500);
+}
+function armInicio(){
+  const k = armCuenta(), rv = [], nom = nomRuta(S.vehiculo), h = new Date().getHours(), terr = armTerr(k.ps);
+  k.ps.forEach(p => { let g = rv.find(x => x.r === p.Ruta); if (!g) rv.push(g = { r:p.Ruta, n:0, c:[] }); g.n += armNf(p); const c = String(p.CodRuta || '').trim(); if (c && c !== '0' && g.c.indexOf(c) < 0) g.c.push(c); });
+  $('#app').innerHTML = armTop('Ruta ' + S.vehiculo + (nom ? ' · ' + esc(nom) : ''), '<button class="icono" id="asalir">Salir</button>') + `
+  <div class="cont">
+    ${armAviso()}
+    <div class="card"><div class="etq">${h < 12 ? 'Buenos días' : h < 20 ? 'Buenas tardes' : 'Buenas noches'}${S.conductor ? ', ' + esc(S.conductor.split(' ')[0]) : ''} · tu carga del ${esc(fechaCorta(S.fecha))}</div>
+      <div class="cliente">Reja ${S.vehiculo}</div>
+      <div class="akp"><div><b>${k.tot}</b><span>facturas</span></div><div><b>${k.ps.length}</b><span>clientes</span></div><div><b>${k.kg}</b><span>kilos</span></div><div><b>${armNum(k.un)}</b><span>unidades</span></div></div>
+      <div class="etq" style="margin-top:14px">${terr.length === 1 ? 'Territorio que lleva esta reja' : terr.length + ' territorios que lleva esta reja'}</div>
+      <div class="aterr">${terr.map(t => `<div><b>${esc(t.k)}</b><span>${esc(armNomV(t.v))}${t.r.length ? `<small>${esc(t.r.join(' / '))}</small>` : ''}</span><i>${t.n} fact.</i></div>`).join('')}</div></div>
+    <div class="card" style="padding:10px 12px 4px"><div class="etq" style="padding:2px">Dentro de tu reja ${rv.length === 1 ? 'viene 1 ruta de venta' : 'vienen ' + rv.length + ' rutas de venta'}</div>
+      ${rv.map(g => `<div class="fila-p"><span class="num PENDIENTE">${esc(armAbr(g.r))}</span><div class="t"><div class="n1">${esc(g.r)}</div>${g.c.length ? `<div class="n2">N° de ruta ${esc(g.c.join(' / '))}</div>` : ''}</div><div class="h">${g.n} fact.</div></div>`).join('')}</div>
+    <div class="card" style="background:#EEF4FC"><div class="etq">Cómo se arma</div><div style="margin-top:6px">La app te muestra las facturas <b>de la última entrega a la primera</b>, para que lo primero que entregas quede a mano. Armas una, la subes y la marcas. Si falta algo, lo anotas ahí mismo.</div></div>
+    <button class="btn" id="aemp">Empezar a armar la carga</button>
+    <button class="btn sec" id="atot">Ver total por producto</button>
+    <button class="btn lig" id="asal">Saltar e ir a la ruta</button>
+  </div>`;
+  $('#asalir').onclick = () => { if (confirm('¿Salir de la app?')) salir(); };
+  $('#aemp').onclick = () => { A.est = 'arm'; A.ini = horaAhora(); armGuardar(); armSync(true); pintarCarga(); };
+  $('#atot').onclick = armTotal;
+  $('#asal').onclick = armSaltar;
+}
+function armLista(){
+  const k = armCuenta(), rv = [], cer = armCerrado();
+  k.ps.forEach(p => { if (rv.indexOf(p.Ruta) < 0) rv.push(p.Ruta); });
+  $('#app').innerHTML = armTop('Armar carga · Ruta ' + S.vehiculo, cer ? '<button class="icono" id="aruta">Ir a la ruta</button>' : '', k) + `
+  <div class="cont">
+    ${armAviso()}
+    ${A.est === 'salto' ? `<div class="card" style="background:#FFF6E3"><div class="etq">Saltaste el armado</div><div style="margin-top:6px">Saliste directo a la ruta. Si igual quieres revisar la carga factura por factura, puedes hacerlo ahora.</div><button class="btn sec" id="areab" style="margin-top:10px">Armar la carga de todas formas</button></div>` : ''}
+    ${A.est === 'ok' ? `<div class="card" style="background:#DDF3E8"><div class="etq" style="color:#16683F">Carga firmada a las ${esc(A.fin)}</div><div style="margin-top:6px">Aquí puedes ver qué va en cada factura. Para cambiar algo, abre el cierre y reabre la carga.</div></div>` : ''}
+    <input id="aq" type="search" placeholder="Buscar N° de factura o cliente" value="${esc(armQ)}" style="margin:0 0 10px">
+    <div class="achips"><button id="aord" class="chip">${A.ord === 'rev' ? 'Orden: última entrega primero' : 'Orden: primera entrega primero'} ⇅</button>
+      ${rv.length > 1 ? `<button data-fil="" class="chip ${A.fil ? '' : 'on'}">Todas</button>` + rv.map(r => `<button data-fil="${esc(r)}" class="chip ${A.fil === r ? 'on' : ''}">${esc(r)}</button>`).join('') : ''}</div>
+    <div id="alst"></div>
+    ${A.est === 'salto' ? '' : `<button class="btn ${k.pend && !cer ? 'sec' : ''}" id="afin">${A.est === 'ok' ? 'Ver el cierre de la carga' : 'Terminar y firmar la carga'}</button>`}
+    <button class="btn sec" id="atot">Ver total por producto</button>
+    ${A.est === 'arm' ? '<button class="btn lig" id="asal">Saltar e ir a la ruta</button>' : ''}
+  </div>`;
+  if ($('#aruta')) $('#aruta').onclick = armIrRuta;
+  if ($('#areab')) $('#areab').onclick = () => { A.est = 'arm'; A.fin = ''; if (!A.ini) A.ini = horaAhora(); armGuardar(); armSync(true); armLista(); };
+  $('#aq').oninput = e => { armQ = e.target.value; armPintaLst(); };
+  $('#aord').onclick = () => { A.ord = A.ord === 'rev' ? 'asc' : 'rev'; ls.set('fg_arm', A); armLista(); };
+  document.querySelectorAll('[data-fil]').forEach(b => b.onclick = () => { A.fil = b.dataset.fil; ls.set('fg_arm', A); armLista(); });
+  if ($('#afin')) $('#afin').onclick = () => { armCierre(); window.scrollTo(0, 0); };
+  $('#atot').onclick = armTotal;
+  if ($('#asal')) $('#asal').onclick = armSaltar;
+  armPintaLst();
+}
+function armPintaLst(){
+  const el = $('#alst'); if (!el) return;
+  const q = armQ.trim().toLowerCase(), cer = armCerrado();
+  let L = armPs().slice().sort((a, b) => A.ord === 'rev' ? b.Parada - a.Parada : a.Parada - b.Parada);
+  if (A.fil) L = L.filter(p => p.Ruta === A.fil);
+  if (q) L = L.filter(p => (armFacTxt(p) + ' ' + p.Cliente + ' ' + (p.Fantasia || '') + ' ' + p.Pedido).toLowerCase().indexOf(q) >= 0);
+  const pend = L.filter(p => !A.m[p.Parada]), hechas = L.filter(p => A.m[p.Parada]), sig = pend[0], nfs = X => X.reduce((a, p) => a + armNf(p), 0);
+  const det = p => esc(p.Ruta) + ' · ' + armProd(p.items.length) + ' · ' + armNum(armUn(p)) + ' unid.';
+  const fila = p => { const f = armFaltDe(p.Parada), ok = A.m[p.Parada];
+    return `<div class="fila-p" data-af="${p.Parada}"><span class="num ${f.length ? 'PARCIAL' : ok ? 'ENTREGADO' : ''}">${p.Parada}</span>
+      <div class="t"><div class="n1" style="white-space:normal">${esc(armFacTxt(p))} · ${esc(p.Fantasia || p.Cliente)}</div><div class="n2" style="white-space:normal">${det(p)}</div></div>
+      <div class="h">${f.length ? `<span class="est PARCIAL">Falta ${f.length}</span>` : ''}${f.length && ok ? '<br>' : ''}${ok ? '<span class="est ENTREGADO">✓ Armada</span>' : ''}</div></div>`; };
+  el.innerHTML =
+    (sig && !q && !cer ? `<div class="card asig"><div class="cab"><div class="etq">Siguiente factura</div><span class="chip">Parada ${sig.Parada}</span></div>
+      <div class="cliente">${esc(armFacTxt(sig))}</div><div class="fant">${esc(sig.Fantasia || sig.Cliente)}</div>
+      <div class="ref">${det(sig)} · ${String(sig.Kg || 0).replace('.', ',')} kg</div>
+      <button class="btn" data-af="${sig.Parada}" style="margin-top:10px">Armar esta factura</button></div>` : '') +
+    (!pend.length && L.length && !q && !A.fil && A.est === 'arm' ? '<div class="card fin"><b style="color:var(--ok)">✓</b><div class="cliente">Todo armado</div><div class="mini">Revisa los faltantes y firma la carga para salir.</div></div>' : '') +
+    (pend.length ? `<div class="grupo">Por armar (${nfs(pend)})</div><div class="card" style="padding:4px 12px">${pend.map(fila).join('')}</div>` : '') +
+    (hechas.length ? `<div class="grupo">Ya armadas (${nfs(hechas)})</div><div class="card" style="padding:4px 12px">${hechas.map(fila).join('')}</div>` : '') +
+    (!L.length ? '<div class="vacio">No hay facturas con ese filtro.</div>' : '');
+  el.querySelectorAll('[data-af]').forEach(b => b.onclick = () => armFactura(+b.dataset.af));
+}
+function armFondo(){ if ($('#alst')) { const y = window.scrollY; armLista(); window.scrollTo(0, y); } }
+function armFactura(n){
+  const p = S.paradas.find(x => x.Parada === n); if (!p) return;
+  const v = document.getElementById('amod'); if (v) v.remove();
+  const m = document.createElement('div'); m.className = 'modal'; m.id = 'amod';
+  m.onclick = e => { if (e.target === m) m.remove(); };
+  document.body.appendChild(m);
+  armPintaFactura(p);
+}
+function armPintaFactura(p){
+  const m = document.getElementById('amod'); if (!m) return;
+  const n = p.Parada, ok = !!A.m[n], f = armFaltDe(n), chk = A.c[n] || [], ro = A.est !== 'arm';
+  const tot = p.items.reduce((a, x) => a + (x.t || 0), 0);
+  m.innerHTML = `<div class="hoja"><div class="asa"></div>
+    <div class="card"><div class="cab"><div class="etq">Parada ${n} de ${S.paradas.length}</div><span class="chip">${esc(p.Ruta)}</span></div>
+      <div class="cliente">${esc(armFacTxt(p))}</div><div class="fant">${esc(p.Fantasia || p.Cliente)}</div>
+      <div class="ref">${esc(p.Direccion)}, ${esc(p.Comuna)}${p.FormaPago ? ' · Paga: ' + esc(p.FormaPago) : ''}</div>
+      ${p.Territorio ? `<div class="ref">Territorio ${esc(p.Territorio)}${p.Vendedor ? ' · ' + esc(armNomV(p.Vendedor)) : ''}${String(p.CodRuta || '').trim() && String(p.CodRuta) !== '0' ? ' · ruta ' + esc(p.CodRuta) : ''}</div>` : ''}
+      <div class="akp k3"><div><b>${p.items.length}</b><span>${p.items.length === 1 ? 'producto' : 'productos'}</span></div><div><b>${armNum(armUn(p))}</b><span>unidades</span></div><div><b>${pesos(tot)}</b><span>total</span></div></div>
+      ${ok ? `<div class="chip good" style="display:inline-block;margin-top:10px">✓ Armada y cargada${A.m[n].h ? ' a las ' + esc(A.m[n].h) : ''}</div>` : ''}</div>
+    <div class="card" style="padding:6px 12px"><div class="etq" style="padding:8px 2px 2px">${ro || ok ? 'Productos de la factura' : 'Saca de la reja y marca'}</div>
+      ${p.items.map((it, i) => { const fx = f.find(x => x.i === i), on = ok || chk.indexOf(i) >= 0;
+        return `<div class="apl" data-ai="${i}"><b class="q">${armNum(it.q)}</b><div class="t"><div class="pn">${esc(it.n)}</div><div class="n2">${it.c ? 'Cód. ' + esc(it.c) : ''}${fx ? `${it.c ? ' · ' : ''}<b style="color:#8A5A00">faltan ${armNum(fx.q)} · ${esc(fx.m)}</b>` : ''}</div></div><span class="ack ${fx ? 'fal' : on ? 'on' : ''}">${fx ? '!' : on ? '✓' : ''}</span></div>`; }).join('')}</div>
+    ${f.length && !ro ? `<div class="card" style="background:#FFF6E3"><div class="etq">Faltantes anotados</div>${f.map(x => `<div style="display:flex;align-items:center;gap:10px;margin-top:8px"><div style="flex:1"><b>${armNum(x.q)} × ${esc(x.n)}</b><div class="mini">${esc(x.m)}</div></div><button class="chip" data-rep="${x.i}" style="border:0;padding:9px 12px">Ya lo repusieron</button></div>`).join('')}</div>` : ''}
+    ${ro ? '' : ok ? '<button class="btn sec" id="aun">Quitar la marca de armada</button>' : '<button class="btn" id="aok">Armada y cargada</button>'}
+    ${ro ? '' : '<button class="btn sec" id="afal">Falta algo</button>'}
+    <button class="btn lig" id="acer">Cerrar</button></div>`;
+  m.querySelector('#acer').onclick = () => m.remove();
+  if (ro) return;
+  m.querySelectorAll('[data-ai]').forEach(d => d.onclick = () => { const i = +d.dataset.ai;
+    if (f.find(x => x.i === i)) return armFalta(p, i);
+    if (ok) return;
+    const c = A.c[n] || (A.c[n] = []), j = c.indexOf(i); if (j >= 0) c.splice(j, 1); else c.push(i);
+    ls.set('fg_arm', A); const y = m.querySelector('.hoja').scrollTop; armPintaFactura(p); m.querySelector('.hoja').scrollTop = y; });
+  m.querySelectorAll('[data-rep]').forEach(b => b.onclick = () => { const i = +b.dataset.rep; A.f = A.f.filter(x => !(+x.p === n && x.i === i)); armGuardar(); armSync(true); armPintaFactura(p); armFondo(); });
+  if (m.querySelector('#aok')) m.querySelector('#aok').onclick = () => {
+    A.m[n] = { h: horaAhora() }; delete A.c[n]; armGuardar(); armSync(); m.remove(); armFondo(); window.scrollTo(0, 0);
+    if (!armPs().some(x => !A.m[x.Parada])) toast('Todo armado. Revisa y firma la carga.', 3500);
+  };
+  if (m.querySelector('#aun')) m.querySelector('#aun').onclick = () => { delete A.m[n]; armGuardar(); armSync(); armPintaFactura(p); armFondo(); };
+  m.querySelector('#afal').onclick = () => armFalta(p);
+}
+function armFalta(p, iSel){
+  const m = document.getElementById('amod'); if (!m) return;
+  const n = p.Parada, prev = i => A.f.find(x => +x.p === n && x.i === i);
+  let sel = iSel != null ? iSel : -1, cant = 1, mo = 0;
+  const carga = () => { const x = prev(sel), q = +p.items[sel].q || 1; cant = x ? x.q : Math.min(1, q); mo = x ? Math.max(0, ARM_MOT.indexOf(x.m)) : 0; };
+  const pinta = () => {
+    if (sel < 0) {   /* paso 1: cuál producto falta */
+      m.innerHTML = `<div class="hoja"><div class="asa"></div>
+        <div class="card" style="padding:14px 12px 6px"><div class="etq">¿Qué producto falta?</div><div class="mini" style="margin:2px 0 6px">${esc(armFacTxt(p))} · ${esc(p.Fantasia || p.Cliente)}</div>
+          ${p.items.map((x, i) => `<div class="apl" data-fi="${i}"><b class="q">${armNum(x.q)}</b><div class="t"><div class="pn">${esc(x.n)}</div><div class="n2">${x.c ? 'Cód. ' + esc(x.c) : ''}${prev(i) ? `${x.c ? ' · ' : ''}<b style="color:#8A5A00">ya anotado: faltan ${armNum(prev(i).q)}</b>` : ''}</div></div><span style="color:var(--azul);font-weight:800;font-size:20px">›</span></div>`).join('')}</div>
+        <button class="btn sec" id="afc">Volver a la factura</button></div>`;
+      m.querySelectorAll('[data-fi]').forEach(d => d.onclick = () => { sel = +d.dataset.fi; carga(); pinta(); m.querySelector('.hoja').scrollTop = 0; });
+      m.querySelector('#afc').onclick = () => armPintaFactura(p);
+      return;
+    }
+    const it = p.items[sel], q = +it.q || 1, paso = Math.min(1, q);   /* paso 2: cuánto y por qué */
+    m.innerHTML = `<div class="hoja"><div class="asa"></div>
+      <div class="card"><div class="etq">Falta en ${esc(armFacTxt(p))}</div>
+        <div class="apl" style="border:0;padding-bottom:0"><b class="q">${armNum(q)}</b><div class="t"><div class="pn">${esc(it.n)}</div><div class="n2">${it.c ? 'Cód. ' + esc(it.c) + ' · ' : ''}la factura dice ${armNum(q)}</div></div></div>
+        <label>¿Cuántos faltan?</label><div class="astep"><button id="amen">−</button><b id="acant">${armNum(cant)}</b><button id="amas">+</button><span>de ${armNum(q)}</span><button id="atodo" class="chip" style="border:0;width:auto;height:auto;font-size:13px;padding:8px 12px;margin-left:auto">Falta todo</button></div>
+        <label>¿Por qué?</label><div class="estados" style="grid-template-columns:1fr 1fr">${ARM_MOT.map((t, j) => `<button data-mo="${j}" class="${j === mo ? 'sel PARCIAL' : ''}">${t}</button>`).join('')}</div>
+        <div class="gps" style="margin-top:14px">Bodega lo ve en su pantalla. Si lo reponen antes de salir, toca “Ya lo repusieron” en la factura.</div></div>
+      <button class="btn" id="afg">Guardar faltante</button><button class="btn sec" id="afo">Es otro producto</button><button class="btn lig" id="afc">Volver a la factura</button></div>`;
+    const pc = () => { m.querySelector('#acant').textContent = armNum(cant); };
+    m.querySelector('#amen').onclick = () => { cant = Math.max(paso, cant - 1); pc(); };
+    m.querySelector('#amas').onclick = () => { cant = Math.min(q, cant + 1); pc(); };
+    m.querySelector('#atodo').onclick = () => { cant = q; pc(); };
+    m.querySelectorAll('[data-mo]').forEach(b => b.onclick = () => { mo = +b.dataset.mo; m.querySelectorAll('[data-mo]').forEach(x => x.className = (+x.dataset.mo === mo ? 'sel PARCIAL' : '')); });
+    m.querySelector('#afo').onclick = () => { sel = -1; pinta(); };
+    m.querySelector('#afc').onclick = () => armPintaFactura(p);
+    m.querySelector('#afg').onclick = () => {
+      A.f = A.f.filter(x => !(+x.p === n && x.i === sel));
+      A.f.push({ p:n, i:sel, c:it.c || '', n:it.n || '', q:cant, de:q, m:ARM_MOT[mo], fa:armFacTxt(p), cl:p.Fantasia || p.Cliente || '' });
+      const c = A.c[n]; if (c && c.indexOf(sel) >= 0) c.splice(c.indexOf(sel), 1);
+      armGuardar(); armSync(true); armPintaFactura(p); armFondo(); toast(armEnsayo() ? 'Faltante anotado (ensayo).' : 'Faltante anotado. Bodega ya lo ve.');
+    };
+  };
+  if (sel >= 0) carga();
+  pinta();
+}
+function armCierre(){
+  const k = armCuenta(), ro = A.est === 'ok', nom = nomRuta(S.vehiculo), sinM = k.ps.filter(p => !A.m[p.Parada]);
+  $('#app').innerHTML = armTop((ro ? 'Carga firmada' : sinM.length ? 'Cerrar la carga' : 'Carga lista') + ' · Ruta ' + S.vehiculo, '<button class="icono" id="avol">‹ Volver</button>', k) + `
+  <div class="cont">
+    <div class="card"><div class="etq">Resumen de tu carga</div>
+      <div class="akp"><div><b>${k.hechas}/${k.tot}</b><span>facturas</span></div><div><b>${armNum(k.un)}</b><span>unidades</span></div><div><b>${k.kg}</b><span>kilos</span></div><div><b style="${A.f.length ? 'color:#D98E04' : ''}">${A.f.length}</b><span>${A.f.length === 1 ? 'faltante' : 'faltantes'}</span></div></div></div>
+    ${sinM.length ? `<div class="card" style="background:#FFF6E3"><div class="etq">${k.tot - k.hechas === 1 ? 'Queda 1 factura sin marcar' : 'Quedan ' + (k.tot - k.hechas) + ' facturas sin marcar'}</div>
+      <div style="margin-top:6px">${sinM.slice(0, 5).map(p => esc(armFacTxt(p)) + ' · ' + esc(p.Fantasia || p.Cliente)).join('<br>')}${sinM.length > 5 ? '<br>y ' + (sinM.length - 5) + ' más' : ''}</div>
+      <div class="mini" style="margin-top:8px">Puedes firmar igual, pero queda registrado que no las revisaste.</div></div>` : ''}
+    ${A.f.length ? `<div class="card" style="padding:6px 12px"><div class="etq" style="padding:8px 2px 2px">Sale sin esto (bodega ya fue avisada)</div>
+      ${A.f.map(x => `<div class="fila-p"><span class="num PARCIAL">!</span><div class="t"><div class="n1" style="white-space:normal">${armNum(x.q)} × ${esc(x.n)}</div><div class="n2" style="white-space:normal">${esc(x.fa || '')}${x.cl ? ' · ' + esc(x.cl) : ''}</div></div><div class="h">${esc(x.m)}</div></div>`).join('')}</div>` :
+      '<div class="card"><div class="etq">Faltantes</div><div style="margin-top:6px">No anotaste ninguno.</div></div>'}
+    <div class="card"><div class="etq">Declaración</div>
+      <div style="margin-top:6px">Yo, <b>${esc(S.conductor || 'el conductor')}</b>, recibí la carga de la <b>Reja ${S.vehiculo}</b> y ${sinM.length ? 'revisé ' + k.hechas + ' de ' + k.tot + ' facturas' : 'la revisé factura por factura'}. ${A.f.length ? 'Lo que falta está anotado arriba.' : 'No anoté faltantes.'}</div>
+      <div class="ref" style="margin-top:8px">${esc(fechaLarga(S.fecha))} · ${ro ? esc(A.fin) : horaAhora()} · Ruta ${S.vehiculo}${nom ? ' · ' + esc(nom) : ''}</div></div>
+    ${ro ? '<button class="btn" id="aira">Ir a la ruta</button><button class="btn sec" id="areab2">Reabrir la carga para corregir</button>'
+         : '<button class="btn" id="aconf" style="background:var(--ok)">Carga conforme · salir a ruta</button><button class="btn sec" id="avol2">Volver a revisar</button>'}
+  </div>`;
+  const volver = () => { armLista(); window.scrollTo(0, 0); };
+  $('#avol').onclick = volver;
+  if ($('#avol2')) $('#avol2').onclick = volver;
+  if ($('#aira')) $('#aira').onclick = armIrRuta;
+  if ($('#areab2')) $('#areab2').onclick = () => { A.est = 'arm'; A.fin = ''; armGuardar(); armSync(true); volver(); };
+  if ($('#aconf')) $('#aconf').onclick = () => { A.est = 'ok'; A.fin = horaAhora(); armGuardar(); armSync(true); armIrRuta(); toast('Carga firmada. Buena ruta.', 3500); };
+}
+function armTotal(){
+  const M = {}; armPs().forEach(p => p.items.forEach(it => { const k = it.c || it.n, o = M[k] || (M[k] = { c:it.c, n:it.n, q:0, pend:0, nf:0 }); o.q += +it.q || 0; o.nf++; if (!A.m[p.Parada]) o.pend += +it.q || 0; }));
+  const L = Object.keys(M).map(k => M[k]).sort((a, b) => String(a.n).localeCompare(String(b.n), 'es'));
+  const v = document.getElementById('amod'); if (v) v.remove();
+  const m = document.createElement('div'); m.className = 'modal'; m.id = 'amod';
+  m.innerHTML = `<div class="hoja"><div class="asa"></div>
+    <div class="card"><div class="etq">Total por producto · Reja ${S.vehiculo}</div><div class="mini" style="margin-top:2px">${armProd(L.length)} distintos · ${armNum(L.reduce((a, x) => a + x.q, 0))} unidades en toda la carga</div>
+      <input id="atq" type="search" placeholder="Buscar producto o código"></div>
+    <div class="card" style="padding:6px 12px" id="atl"></div>
+    <button class="btn sec" id="acer">Cerrar</button></div>`;
+  m.onclick = e => { if (e.target === m) m.remove(); };
+  document.body.appendChild(m);
+  const pinta = q => { q = (q || '').trim().toLowerCase(); const F = q ? L.filter(x => (x.n + ' ' + x.c).toLowerCase().indexOf(q) >= 0) : L;
+    m.querySelector('#atl').innerHTML = F.length ? F.map(x => `<div class="apl"><b class="q">${armNum(x.q)}</b><div class="t"><div class="pn">${esc(x.n)}</div><div class="n2">${x.c ? 'Cód. ' + esc(x.c) + ' · ' : ''}en ${x.nf} ${x.nf === 1 ? 'factura' : 'facturas'}${A.est === 'arm' && x.pend !== x.q ? ' · ' + armNum(x.pend) + ' por armar' : ''}</div></div></div>`).join('') : '<div class="vacio">Sin resultados.</div>'; };
+  pinta('');
+  m.querySelector('#atq').oninput = e => pinta(e.target.value);
+  m.querySelector('#acer').onclick = () => m.remove();
+}
+/* Tablero para el supervisor y bodega: cómo va el armado de cada reja */
+function armTablero(r){
+  const M = r.arm || {}; if (!Object.keys(M).length) return '';
+  let sal = 0, arm = 0, sin = 0, salto = 0; const porRep = {}, sinEsto = {};
+  const acum = (T, a, v) => (a.falt || []).forEach(x => { const k = x.c || x.n, o = T[k] || (T[k] = { n:x.n, q:0, r:[] }); o.q += +x.q || 0; if (o.r.indexOf(v) < 0) o.r.push(v); });
+  const filas = r.vehiculos.map(v => {
+    const a = M[v.vehiculo], nom = nomRuta(v.vehiculo), nf = a ? (a.falt || []).length : 0;
+    let cls = 'NO_ENTREGADO', est = '<span class="est NO_ENTREGADO">Sin empezar</span>', txt = v.total + ' paradas · nadie ha entrado', pct = 0;
+    if (!a) sin++;
+    else {
+      pct = 100 * a.armadas / (a.total || 1);
+      txt = a.armadas + ' de ' + a.total + ' facturas · ' + (nf ? nf + (nf === 1 ? ' faltante' : ' faltantes') : 'sin faltantes');
+      if (a.estado === 'CONFORME') { sal++; cls = nf ? 'PARCIAL' : 'ENTREGADO'; est = '<span class="est ENTREGADO">Salió ' + esc(a.fin) + '</span>'; acum(sinEsto, a, v.vehiculo); }
+      else if (a.estado === 'SALTADA') { salto++; cls = ''; pct = 0; est = 'Sin armar'; txt = 'Salió a ruta sin armar en la app' + (a.fin ? ' · ' + esc(a.fin) : ''); }
+      else { arm++; cls = nf ? 'PARCIAL' : 'PENDIENTE'; est = 'Armando' + (a.ini ? '<br>desde ' + esc(a.ini) : ''); acum(porRep, a, v.vehiculo); }
+    }
+    return `<div class="fila-p"><span class="num ${cls}">${v.vehiculo}</span><div class="t"><div class="n1" style="white-space:normal">${esc(nom || 'Ruta ' + v.vehiculo)}${a && a.conductor ? ' · ' + esc(a.conductor) : ''}</div>
+      <div class="abar"><i style="width:${pct}%"></i></div><div class="n2" style="white-space:normal">${txt}</div></div><div class="h">${est}</div></div>`;
+  }).join('');
+  const lista = T => Object.keys(T).map(k => `<b>${armNum(T[k].q)} × ${esc(T[k].n)}</b> · ${T[k].r.length > 1 ? 'rejas ' : 'reja '}${T[k].r.join(', ')}`).join('<br>');
+  return `<div class="grupo">Armado de carga · ${sal} ${sal === 1 ? 'salió' : 'salieron'} · ${arm} armando · ${sin} sin empezar${salto ? ' · ' + salto + ' sin armar' : ''}</div>
+    <div class="card" style="padding:4px 12px">${filas}</div>
+    ${Object.keys(porRep).length ? `<div class="card" style="background:#FFF6E3"><div class="etq">Faltantes por reponer ahora</div><div style="margin-top:6px">${lista(porRep)}</div></div>` : ''}
+    ${Object.keys(sinEsto).length ? `<div class="card"><div class="etq">Salieron sin esto</div><div style="margin-top:6px">${lista(sinEsto)}</div></div>` : ''}
+    <div class="grupo">Reparto en la calle</div>`;
 }
 
 /* ======================= Mapa ======================= */
@@ -831,6 +1141,7 @@ async function verSeguimiento(fecha){
     <button class="btn" id="sdev" style="margin-bottom:12px">📦 Devoluciones: validar lo que vuelve</button>
     <select id="sfecha">${fechas.slice().reverse().map(f => `<option value="${f}" ${f===S.fecha?'selected':''}>${esc(fechaLarga(f))}</option>`).join('')}</select>
     <div style="height:10px"></div>
+    ${armTablero(r)}
     ${r.vehiculos.length ? r.vehiculos.map(v => {
       const t = v.total || 1, u = v.ultima;
       const atr = u ? (u.atraso > 10 ? `<span style="color:var(--no);font-weight:700">+${u.atraso} min</span>` : u.atraso < -10 ? `<span style="color:var(--ok);font-weight:700">${u.atraso} min</span>` : '<span style="color:var(--ok);font-weight:700">a tiempo</span>') : '';
