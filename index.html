@@ -1003,7 +1003,9 @@ async function verDevoluciones(){
   clearInterval(timerSeg);
   if (!S.dp) $('#app').innerHTML = '<div class="vacio">Cargando devoluciones…</div>';
   let r;
-  try { r = await api('apiDevProductos', S.pin, S.fecha); } catch(e) { toast('Sin conexión'); if (!S.dp) return verSeguimiento(); return pintarDevProd(); }
+  const fechas = ((S.inicio && S.inicio.fechas) || [S.fecha]).slice().sort(), hoy = (S.inicio && S.inicio.hoy) || new Date().toISOString().slice(0, 10);
+  if (!S.dpFecha) { const pas = fechas.filter(f => f < hoy); S.dpFecha = pas.length ? pas[pas.length - 1] : S.fecha; }
+  try { r = await api('apiDevProductos', S.pin, S.dpFecha); } catch(e) { toast('Sin conexión'); if (!S.dp) return verSeguimiento(); return pintarDevProd(); }
   if (!r.ok) { toast(r.msg || 'No se pudo cargar'); return verSeguimiento(); }
   Object.keys(S.dpCola).forEach(id => { const q = S.dpCola[id]; if (q.fecha !== r.fecha) return;
     const R = r.rutas.find(x => x.veh === q.veh), p = R && dpProds(R).find(x => x.k === q.k);
@@ -1025,7 +1027,10 @@ function pintarDevProd(){
     <button class="icono" id="dprefr">⟳</button></div>
     <div class="resumen"><span>${r.rutas.length} ${r.rutas.length===1?'ruta trae':'rutas traen'} devolución</span><span>${nCola ? '⏳ ' + nCola + ' por guardar' : (dpEstado || 'Act. ' + esc(r.actualizado))}</span></div></div>
   <div class="cont" style="padding-bottom:90px">
-    <div class="card"><label style="margin-top:0">¿Quién audita en bodega?</label><input id="dpquien" value="${esc(quien)}" placeholder="Tu nombre"></div>
+    <div class="card"><label style="margin-top:0">¿De qué día es la devolución?</label>
+      <select id="dpfecha">${((S.inicio && S.inicio.fechas) || [r.fecha]).slice().sort().reverse().map(f => `<option value="${f}" ${f===r.fecha?'selected':''}>${esc(fechaLarga(f))}${f===((S.inicio&&S.inicio.hoy)||'') ? ' (hoy)' : ''}</option>`).join('')}</select>
+      <div class="mini" style="margin-top:4px">Lo normal es auditar a la mañana siguiente lo que volvió del reparto anterior.</div>
+      <label>¿Quién audita en bodega?</label><input id="dpquien" value="${esc(quien)}" placeholder="Tu nombre"></div>
     ${r.rutas.length ? `<div class="dprutas">${r.rutas.map(x => { const c = dpCuenta(x), cls = !c.pen ? (c.conNo ? 'bad' : 'good') : '';
       return `<button data-dpv="${x.veh}" class="${x.veh===S.dpVeh?'on':''} ${cls}"><b>Ruta ${x.veh}</b><span>${esc(nomRuta(x.veh) || x.conductor || '')}</span><span>${c.hechas}/${c.t} facturas${c.conNo ? ' · ✗' + c.conNo : ''}</span></button>`; }).join('')}</div>`
       : '<div class="vacio">Este día no hay rechazos ni entregas parciales registradas.</div>'}
@@ -1035,6 +1040,7 @@ function pintarDevProd(){
   ponerBarra('dev');
   $('#dpquien').onchange = e => ls.set('rep_bodega', e.target.value.trim());
   $('#dprefr').onclick = verDevoluciones;
+  $('#dpfecha').onchange = e => { S.dpFecha = e.target.value; S.dpVeh = 0; S.dp = null; verDevoluciones(); };
   document.querySelectorAll('[data-dpv]').forEach(b => b.onclick = () => { S.dpVeh = +b.dataset.dpv; window.scrollTo(0,0); pintarDevProd(); });
   document.querySelectorAll('[data-dpm]').forEach(b => b.onclick = () => dpMarcar(b.dataset.k, b.dataset.dpm));
   document.querySelectorAll('[data-dplle]').forEach(i => i.onchange = () => { const p = dpProds(R).find(x => x.k === i.dataset.dplle); if (p && p.marca) dpMarcar(p.k, 'NO_ESTA', Math.max(0, Math.min(p.q, Math.round(+i.value || 0))), true); });
