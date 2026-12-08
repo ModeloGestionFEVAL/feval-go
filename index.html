@@ -127,11 +127,23 @@ label{display:block;font-weight:650;margin-top:14px;font-size:14px}
 .dpbar{height:8px;background:#EEF2F8;border-radius:6px;margin:10px 0 6px;overflow:hidden}.dpbar i{display:block;height:100%;background:var(--ok)}
 .dpit{display:flex;align-items:center;gap:10px;padding:11px 10px;border-bottom:1px solid var(--linea);border-left:5px solid transparent}
 .dpfac.ok{box-shadow:inset 4px 0 0 var(--ok)}.dpfac.no{box-shadow:inset 4px 0 0 var(--no)}
+.dpit.nv{background:#F4F5F8;color:var(--sub)}
 .dpit.ok{background:#F0FAF5;border-left-color:var(--ok)}.dpit.no{background:#FDF1EF;border-left-color:var(--no)}
 .dpq{min-width:38px;font-size:20px;font-weight:800;text-align:center}.dpn{flex:1;min-width:0}.dpnom{font-weight:650;line-height:1.25}
 .dpbtns{display:flex;gap:6px;flex:none}.dpbtns button{width:48px;height:48px;border-radius:12px;border:2px solid #C9D0DC;background:#fff;font-size:22px;font-weight:900;color:#9AA3B2}
 .dpbtns .si.on{background:var(--ok);border-color:var(--ok);color:#fff}.dpbtns .no.on{background:var(--no);border-color:var(--no);color:#fff}
 .dplle{margin-top:6px;font-size:13px;color:var(--sub)}.dplle input{width:64px;padding:6px;margin:0 4px;display:inline-block}
+.it.px{background:#FFF6E3}.it.px .bx{background:var(--par);border-color:var(--par)}
+.pq{flex-basis:100%;margin:8px 0 2px 36px;font-size:13.5px}
+.pqf{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.stp{display:inline-flex;align-items:center;border:2px solid var(--linea);border-radius:12px;overflow:hidden;background:#fff}
+.stp button{width:44px;height:40px;border:0;background:#EEF2F8;font-size:22px;font-weight:800;color:var(--azul)}
+.stp input{width:56px;height:40px;border:0;margin:0;padding:0;text-align:center;font-size:18px;font-weight:800}
+.pqr{margin-top:6px;color:#9B2A20}
+.pqm{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:8px}
+.pqm button{border:2px solid var(--linea);background:#fff;border-radius:10px;padding:7px 6px;font-size:12.5px;font-weight:700;color:var(--txt);text-align:center}
+.pqm button small{display:block;font-weight:500;color:var(--sub);font-size:11.5px}
+.pqm button.on{border-color:var(--azul);background:#EAF1FB}
 </style>
 </head>
 <body>
@@ -582,21 +594,36 @@ function pintarParcial(){
     $('#rnoent').oninput = e => { R.noEntManual = numIn(e.target.value); pintarPago(); };
     return;
   }
-  el.innerHTML = `<label>Marca lo que NO se entregó</label><div class="items">${its.map((it, i) => {
-    const q = R.items[i];
-    return `<div class="it ${q ? 'x' : ''}" data-it="${i}"><span class="bx">${q ? '✕' : ''}</span>
-      <div class="nm">${esc(it.n)}<small>${it.q} un · ${pesos(it.t)}</small></div>
-      ${q ? `<input data-q="${i}" inputmode="numeric" value="${q}" title="Cantidad no entregada">` : ''}</div>`; }).join('')}</div>
-    <div class="mini" style="margin-top:4px">Si faltó solo una parte, corrige la cantidad que NO se entregó en el cuadro.</div>`;
+  if (!R.fc) R.fc = {}; if (!R.un) R.un = {};
+  const uPack = it => { const t = String(it.n || ''), m = t.match(/^\s*PK\s*(\d+)\b/i); if (!m || /\+\s*\d+\s*[A-Za-zÁÉÍÓÚÑ]/i.test(t)) return 1; const u = +m[1]; return u > 1 && u <= 100 ? u : 1; };
+  el.innerHTML = `<label>Toca cada producto que NO llegó completo al cliente</label>
+    <div class="mini" style="margin:-4px 0 8px">Si entregaste una parte (ej.: la factura dice 15 y entregaste 10), toca el producto y anota cuántas entregaste.</div>
+    <div class="items">${its.map((it, i) => {
+    const q = R.items[i], u = uPack(it), U = it.q * u, faltan = q ? (u > 1 ? (R.un[i] != null ? R.un[i] : Math.round(q * u)) : q) : 0, ent = U - faltan, pu = it.q ? it.t / it.q : 0;
+    return `<div class="it ${q ? (q >= it.q ? 'x' : 'px') : ''}" data-it="${i}" style="flex-wrap:wrap">
+      <span class="bx">${q ? '✕' : ''}</span>
+      <div class="nm">${esc(it.n)}<small>Factura: ${it.q} un · ${pesos(it.t)}</small></div>
+      ${q ? `<div class="pq" data-noclick="1">
+        <div class="pqf"><span>${u > 1 ? '¿Cuántas unidades entregaste?' : '¿Cuántas entregaste?'}</span>
+          <span class="stp"><button data-menos="${i}">−</button><input data-ent="${i}" type="number" inputmode="numeric" min="0" max="${U}" value="${ent}"><button data-mas="${i}">+</button></span><span class="mini">de ${U}${u > 1 ? ' un (' + it.q + (it.q === 1 ? ' pack' : ' packs') + ' de ' + u + ')' : ''}</span></div>
+        <div class="pqr">No entregado: <b>${faltan} un · ${pesos(Math.round(pu * q))}</b></div>
+        <div class="pqm"><button data-fc="${i}" data-v="0" class="${!R.fc[i]?'on':''}">El cliente no lo recibió<small>vuelve a bodega</small></button>
+          <button data-fc="${i}" data-v="1" class="${R.fc[i]?'on':''}">Faltó en la carga<small>no vuelve</small></button></div>
+      </div>` : ''}</div>`; }).join('')}</div>`;
   el.querySelectorAll('[data-it]').forEach(d => d.onclick = e => {
-    if (e.target.tagName === 'INPUT') return;
-    const i = +d.dataset.it; if (R.items[i]) delete R.items[i]; else R.items[i] = its[i].q;
+    if (e.target.closest('[data-noclick]')) return;
+    const i = +d.dataset.it; if (R.items[i]) { delete R.items[i]; delete R.fc[i]; delete R.un[i]; } else { R.items[i] = its[i].q; if (uPack(its[i]) > 1) R.un[i] = its[i].q * uPack(its[i]); }
     pintarParcial(); pintarPago();
   });
-  el.querySelectorAll('[data-q]').forEach(inp => inp.oninput = e => {
-    const i = +inp.dataset.q, v = Math.min(numIn(e.target.value), its[i].q);
-    if (v) R.items[i] = v; pintarPago();
-  });
+  const entDe = i => { const u = uPack(its[i]), U = its[i].q * u; return U - (u > 1 ? R.un[i] : R.items[i]); };
+  const fijar = (i, entregadas) => { const u = uPack(its[i]), U = its[i].q * u; entregadas = Math.max(0, Math.min(U, Math.round(+entregadas || 0)));
+    const no = U - entregadas; if (no <= 0) { delete R.items[i]; delete R.fc[i]; delete R.un[i]; }
+    else if (u > 1) { R.un[i] = no; R.items[i] = no / u; } else R.items[i] = no;
+    pintarParcial(); pintarPago(); };
+  el.querySelectorAll('[data-menos]').forEach(b => b.onclick = () => { const i = +b.dataset.menos; fijar(i, entDe(i) - 1); });
+  el.querySelectorAll('[data-mas]').forEach(b => b.onclick = () => { const i = +b.dataset.mas; fijar(i, entDe(i) + 1); });
+  el.querySelectorAll('[data-ent]').forEach(inp => inp.onchange = () => fijar(+inp.dataset.ent, inp.value));
+  el.querySelectorAll('[data-fc]').forEach(b => b.onclick = () => { const i = +b.dataset.fc; if (b.dataset.v === '1') R.fc[i] = true; else delete R.fc[i]; pintarParcial(); });
 }
 /* ---------- Cobro ---------- */
 function formasPago(){
@@ -707,14 +734,14 @@ function guardarRegistro(){
   if (MOTIVOS[R.estado] && !R.motivo) return $('#rerr').textContent = 'Elige el motivo.';
   if (R.motivo === 'Otro' && !com) return $('#rerr').textContent = 'Escribe el motivo en el comentario.';
   if (lejos() && !com) return $('#rerr').textContent = 'Estás lejos del cliente: explica por qué en el comentario.';
-  if (R.estado === 'PARCIAL' && (R.p.items||[]).length && !Object.keys(R.items).length) return $('#rerr').textContent = 'Marca con X lo que no se entregó.';
+  if (R.estado === 'PARCIAL' && (R.p.items||[]).length && !Object.keys(R.items).length) return $('#rerr').textContent = 'Toca el producto que no se entregó completo.';
   const pr = problemaPago(); if (pr) return $('#rerr').textContent = pr;
   const hora = horaAhora();
   const ac = aCobrar(), f = R.forma, noEnt = noEntregado();
   const pago = R.estado === 'NO_ENTREGADO' ? {} : { forma: f, ef: f === 'Efectivo' || f === 'Mixto' ? R.ef : 0,
     tr: f === 'Transferencia' ? ac : (f === 'Mixto' ? R.tr : 0), ch: f === 'Cheque' ? ac : 0, nroCheque: f === 'Cheque' ? R.nroCheque : '',
     ncr: R.ncr || 0, fechaCheque: f === 'Cheque' ? R.fechaCheque : '' };
-  const items = (R.p.items||[]).map((it, i) => R.items[i] ? { c: it.c, n: it.n, q: R.items[i] } : null).filter(Boolean);
+  const items = (R.p.items||[]).map((it, i) => R.items[i] ? { c: it.c, n: it.n, q: Math.round(R.items[i] * 10000) / 10000, fc: !!(R.fc && R.fc[i]), un: (R.un && R.un[i] != null) ? R.un[i] : null, tu: (R.un && R.un[i] != null) ? Math.round(it.q * (R.un[i] / R.items[i])) : null } : null).filter(Boolean);
   const item = {
     id: S.fecha + '-' + S.vehiculo + '-' + R.p.Parada + '-' + Date.now(),
     pin: S.pin, fecha: S.fecha, vehiculo: S.vehiculo, parada: R.p.Parada,
@@ -950,12 +977,12 @@ async function verDevoluciones(){
     const R = r.rutas.find(x => x.veh === q.veh), p = R && dpProds(R).find(x => x.k === q.k);
     if (p) p.marca = q.est ? { est: q.est, lle: q.lle || 0, por: q.por, hora: 'pend.' } : null; });
   S.dp = r;
-  if (!S.dpVeh || !r.rutas.some(x => x.veh === S.dpVeh)) { const p = r.rutas.find(R => dpProds(R).some(x => !x.marca)); S.dpVeh = p ? p.veh : (r.rutas[0] ? r.rutas[0].veh : 0); }
+  if (!S.dpVeh || !r.rutas.some(x => x.veh === S.dpVeh)) { const p = r.rutas.find(R => dpProds(R).some(x => !x.marca && !x.nv)); S.dpVeh = p ? p.veh : (r.rutas[0] ? r.rutas[0].veh : 0); }
   pintarDevProd();
   dpEnviar();
 }
 function dpProds(R){ return [].concat(...R.facs.map(f => f.prods)); }
-function dpFacEst(f){ const t = f.prods.length, ok = f.prods.filter(x => x.marca && x.marca.est === 'ESTA').length, no = f.prods.filter(x => x.marca && x.marca.est === 'NO_ESTA').length; return { t, ok, no, pen: t - ok - no }; }
+function dpFacEst(f){ const P = f.prods.filter(x => !x.nv), t = P.length, ok = P.filter(x => x.marca && x.marca.est === 'ESTA').length, no = P.filter(x => x.marca && x.marca.est === 'NO_ESTA').length; return { t, ok, no, pen: t - ok - no }; }
 function dpCuenta(R){ const E = R.facs.map(dpFacEst), t = R.facs.length, hechas = E.filter(e => !e.pen).length, conNo = E.filter(e => e.no).length; return { t, hechas, conNo, pen: t - hechas }; }
 function pintarDevProd(){
   const r = S.dp, quien = ls.get('rep_bodega', ''), R = r.rutas.find(x => x.veh === S.dpVeh);
@@ -981,7 +1008,7 @@ function pintarDevProd(){
   document.querySelectorAll('[data-dplle]').forEach(i => i.onchange = () => { const p = dpProds(R).find(x => x.k === i.dataset.dplle); if (p && p.marca) dpMarcar(p.k, 'NO_ESTA', Math.max(0, Math.min(p.q, Math.round(+i.value || 0))), true); });
   document.querySelectorAll('[data-dpfall]').forEach(b => b.onclick = () => {
     const f = R.facs[+b.dataset.dpfall]; if (!f || !dpQuien()) return;
-    f.prods.filter(x => !x.marca).forEach(p => dpMarcar(p.k, 'ESTA', 0, true, true)); pintarDevProd(); dpProgramar();
+    f.prods.filter(x => !x.marca && !x.nv).forEach(p => dpMarcar(p.k, 'ESTA', 0, true, true)); pintarDevProd(); dpProgramar();
   });
 }
 function dpRuta(R){
@@ -1004,6 +1031,7 @@ function dpRuta(R){
         <div class="mini" style="margin-top:4px">${f.tipo==='R' ? 'Vuelve la factura completa.' : 'Vuelve solo lo que no se entregó.'}${f.motivo ? ' Motivo: ' + esc(f.motivo) + '.' : ''}</div>
       </div>
       <div class="dplista">${f.prods.map(p => { const m = p.marca, est = m ? m.est : '';
+        if (p.nv) return `<div class="dpit nv"><div class="dpq">${esc(p.q)}</div><div class="dpn"><div class="dpnom">${esc(p.n)}</div><div class="mini">Faltó en la carga: no salió de bodega, no vuelve.</div></div></div>`;
         return `<div class="dpit ${est==='ESTA'?'ok':est==='NO_ESTA'?'no':''}">
           <div class="dpq">${p.sin ? '—' : esc(p.q)}</div>
           <div class="dpn"><div class="dpnom">${esc(p.n)}</div>${p.c ? `<div class="mini">Cód. ${esc(p.c)}</div>` : ''}
@@ -1013,7 +1041,7 @@ function dpRuta(R){
         </div>`; }).join('')}</div>
       <div style="padding:10px 14px">${e.pen
         ? `<button class="btn sec" data-dpfall="${i}" style="padding:10px;margin:0">✓ Todo lo de esta factura está${e.ok+e.no ? ' (faltan ' + e.pen + ')' : ''}</button>`
-        : `<span class="chip ${e.no?'bad':'good'}">${e.no ? 'Auditada · falta ' + e.no + (e.no===1?' producto':' productos') : 'Auditada · llegó todo ✓'}</span>`}</div>
+        : (!e.t ? `<span class="chip">No vuelve nada: faltó en la carga</span>` : `<span class="chip ${e.no?'bad':'good'}">${e.no ? 'Auditada · falta ' + e.no + (e.no===1?' producto':' productos') : 'Auditada · llegó todo ✓'}</span>`)}</div>
     </div>`; }).join('')}
   ${faltan.length ? `<div class="card" style="margin-top:12px;border-left:4px solid var(--no)"><div class="cliente" style="font-size:16px;margin:0">No llegó (Ruta ${R.veh})</div>
     ${faltan.map(z => `<div class="mini" style="margin-top:6px"><b>${z.f.fac ? 'Factura ' + esc(z.f.fac) : 'Pedido ' + esc(z.f.ped)} · ${esc(z.f.cli)}</b></div>` + z.p.map(p => `<div class="mini">• ${p.sin ? '' : esc(p.q - (p.marca.lle||0)) + ' × '}${esc(p.n)}${p.c ? ' (cód. ' + esc(p.c) + ')' : ''}</div>`).join('')).join('')}</div>` : ''}`;
