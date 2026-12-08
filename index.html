@@ -773,7 +773,7 @@ function guardarRegistro(){
   const items = (R.p.items||[]).map((it, i) => { if (!R.items[i]) return null;
     const cs = compsDe(it), esPack = cs.length > 1 || cs[0].u > 1, f = (R.cm && R.cm[i]) || [];
     return { c: it.c, n: it.n, q: Math.round(R.items[i] * 10000) / 10000, fc: !!(R.fc && R.fc[i]),
-      faltan: esPack ? cs.map((c, j) => ({ n: c.n || 'unidades', q: f[j] || 0 })).filter(x => x.q > 0) : null }; }).filter(Boolean);
+      faltan: esPack ? cs.map((c, j) => ({ n: c.n || 'unidades', q: f[j] || 0 })).filter(x => x.q > 0) : null, tot: esPack ? cs.reduce((a, c) => a + c.u, 0) : null }; }).filter(Boolean);
   const item = {
     id: S.fecha + '-' + S.vehiculo + '-' + R.p.Parada + '-' + Date.now(),
     pin: S.pin, fecha: S.fecha, vehiculo: S.vehiculo, parada: R.p.Parada,
@@ -1040,6 +1040,7 @@ function pintarDevProd(){
   ponerBarra('dev');
   $('#dpquien').onchange = e => ls.set('rep_bodega', e.target.value.trim());
   $('#dprefr').onclick = verDevoluciones;
+  const bc = $('#dpcerrar'); if (bc) bc.onclick = () => dpCerrar(R);
   $('#dpfecha').onchange = e => { S.dpFecha = e.target.value; S.dpVeh = 0; S.dp = null; verDevoluciones(); };
   document.querySelectorAll('[data-dpv]').forEach(b => b.onclick = () => { S.dpVeh = +b.dataset.dpv; window.scrollTo(0,0); pintarDevProd(); });
   document.querySelectorAll('[data-dpm]').forEach(b => b.onclick = () => dpMarcar(b.dataset.k, b.dataset.dpm));
@@ -1081,8 +1082,32 @@ function dpRuta(R){
         ? `<button class="btn sec" data-dpfall="${i}" style="padding:10px;margin:0">✓ Todo lo de esta factura está${e.ok+e.no ? ' (faltan ' + e.pen + ')' : ''}</button>`
         : (!e.t ? `<span class="chip">No vuelve nada: faltó en la carga</span>` : `<span class="chip ${e.no?'bad':'good'}">${e.no ? 'Auditada · falta ' + e.no + (e.no===1?' producto':' productos') : 'Auditada · llegó todo ✓'}</span>`)}</div>
     </div>`; }).join('')}
-  ${faltan.length ? `<div class="card" style="margin-top:12px;border-left:4px solid var(--no)"><div class="cliente" style="font-size:16px;margin:0">No llegó (Ruta ${R.veh})</div>
+  ${!c.pen ? (R.cierre ? `<div class="card" style="margin-top:12px;border-left:4px solid var(--ok)">
+      <div class="cliente" style="font-size:16px;margin:0">✓ Informe enviado</div>
+      <div class="mini">${esc(R.cierre.hora)} · ${esc(R.cierre.por)} · ${R.cierre.faltan ? 'faltan ' + R.cierre.faltan + ' (' + pesos(R.cierre.valor) + ')' : 'llegó todo'}</div>
+      <div class="mini">Enviado a: ${esc(R.cierre.a || '')}</div>
+      ${/^http/.test(R.cierre.pdf || '') ? `<a class="btn sec" style="margin-top:10px;display:block;text-align:center" href="${esc(R.cierre.pdf.split(' ')[0])}" target="_blank">Ver informe PDF</a>` : ''}
+      <button class="btn sec" id="dpcerrar" style="margin-top:8px">Volver a cerrar y enviar</button></div>`
+    : `<div class="card" style="margin-top:12px"><div class="cliente" style="font-size:16px;margin:0">Ruta ${R.veh} auditada completa</div>
+      <label>Observación (opcional)</label><textarea id="dpobs" rows="2" placeholder="Ej.: el repartidor dice que el cliente se quedó con…"></textarea>
+      <button class="btn" id="dpcerrar" style="margin-top:10px">📄 Cerrar devolución y enviar informe</button>
+      <div class="mini" style="margin-top:6px">Se genera un PDF con lo que llegó y lo que faltó, se manda por correo y queda guardado en Drive.</div></div>`) : ''}
+  ${faltan.length ? `<div class="card" style="margin-top:12px;border-left:4px solid var(--no)"><div class="cliente" style="font-size:16px;margin:0">No llegó (Ruta ${R.veh}) · ${pesos(faltan.reduce((a, z) => a + z.p.reduce((b, p) => b + Math.round((p.v || 0) * (p.sin ? 0 : p.q - (p.marca.lle || 0))), 0), 0))}</div>
     ${faltan.map(z => `<div class="mini" style="margin-top:6px"><b>${z.f.fac ? 'Factura ' + esc(z.f.fac) : 'Pedido ' + esc(z.f.ped)} · ${esc(z.f.cli)}</b></div>` + z.p.map(p => `<div class="mini">• ${p.sin ? '' : esc(p.q - (p.marca.lle||0)) + ' × '}${esc(p.n)}${p.c ? ' (cód. ' + esc(p.c) + ')' : ''}</div>`).join('')).join('')}</div>` : ''}`;
+}
+async function dpCerrar(R){
+  const por = dpQuien(); if (!por) return;
+  const obs = ($('#dpobs') && $('#dpobs').value.trim()) || '';
+  if (Object.keys(S.dpCola).length) { toast('Guardando marcas…'); await dpEnviar(); if (Object.keys(S.dpCola).length) return toast('Sin conexión: espera que se guarden las marcas'); }
+  const P = dpProds(R).filter(p => !p.nv), no = P.filter(p => p.marca && p.marca.est === 'NO_ESTA');
+  if (!confirm('¿Cerrar la devolución de la Ruta ' + R.veh + '?\n\n' + (no.length ? 'No llegaron ' + no.length + ' productos.' : 'Llegó todo.') + '\nSe enviará el informe PDF por correo.')) return;
+  const b = $('#dpcerrar'); if (b) { b.disabled = true; b.textContent = 'Generando informe…'; }
+  try {
+    const r = await api('apiCerrarDevolucion', S.pin, S.dp.fecha, R.veh, por, obs);
+    if (!r.ok) { toast(r.msg || 'No se pudo cerrar'); if (b) { b.disabled = false; b.textContent = '📄 Cerrar devolución y enviar informe'; } return; }
+    toast('Informe enviado a ' + (r.a || 'correo'));
+  } catch(e) { toast('Sin conexión: intenta de nuevo'); if (b) { b.disabled = false; b.textContent = '📄 Cerrar devolución y enviar informe'; } return; }
+  verDevoluciones();
 }
 function dpQuien(){ const i = $('#dpquien'), por = ((i && i.value) || ls.get('rep_bodega','') || '').trim(); if (!por) { toast('Escribe tu nombre arriba'); if (i) i.focus(); return ''; } ls.set('rep_bodega', por); return por; }
 function dpMarcar(k, est, lle, keep, sinPintar){
