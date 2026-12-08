@@ -166,10 +166,13 @@ const ls = { get(k,d){ try{ const v = localStorage.getItem(k); return v ? JSON.p
 // Dirección del servidor (Apps Script → Implementar → URL que termina en /exec). Se cambia solo aquí.
 const API_URL = 'https://script.google.com/macros/s/AKfycbwRushmNbu6oPFWqRffoAuewFarycMm_WQgrsBh0p40H7bdObWJPDII4PubSQRXKTAoMQ/exec';
 function api(fn, ...args){
-  const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), 30000);
-  return fetch(API_URL, { method:'POST', body: JSON.stringify({ fn, args }), headers:{ 'Content-Type':'text/plain;charset=utf-8' }, signal: ctl.signal, redirect:'follow' })
-    .then(r => r.json()).then(j => { clearTimeout(t); if (!j.ok) throw new Error(j.err || 'Error del servidor'); return j.r; })
-    .catch(e => { clearTimeout(t); throw (e.name === 'AbortError' ? new Error('El servidor no respondió (' + fn + ')') : e); });
+  /* v19: si Google deja una consulta pegada en su fila, se corta y (solo las de lectura) se repite una vez sola. */
+  const leer = ['apiInicio','apiRuta','apiSeguimiento','apiLiquidacion','apiDevoluciones','apiDevProductos'].indexOf(fn) >= 0;
+  const intento = ms => { const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), ms);
+    return fetch(API_URL, { method:'POST', body: JSON.stringify({ fn, args }), headers:{ 'Content-Type':'text/plain;charset=utf-8' }, signal: ctl.signal, redirect:'follow' })
+      .then(r => r.json()).then(j => { clearTimeout(t); if (!j.ok) { const er = new Error(j.err || 'Error del servidor'); er.srv = true; throw er; } return j.r; })
+      .catch(e => { clearTimeout(t); throw (e.name === 'AbortError' ? new Error('El servidor no respondió (' + fn + ')') : e); }); };
+  return leer ? intento(20000).catch(e => { if (e.srv) throw e; return intento(30000); }) : intento(30000);
 }
 function mostrarError(txt){
   const d = document.getElementById('errapp') || document.body.appendChild(Object.assign(document.createElement('div'), { id:'errapp' }));
