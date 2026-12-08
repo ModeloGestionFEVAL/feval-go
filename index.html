@@ -126,6 +126,7 @@ label{display:block;font-weight:650;margin-top:14px;font-size:14px}
 .dprutas button.good{background:#DDF3E8}.dprutas button.bad{background:#FDE4E1}
 .dpbar{height:8px;background:#EEF2F8;border-radius:6px;margin:10px 0 6px;overflow:hidden}.dpbar i{display:block;height:100%;background:var(--ok)}
 .dpit{display:flex;align-items:center;gap:10px;padding:11px 10px;border-bottom:1px solid var(--linea);border-left:5px solid transparent}
+.dpfac.ok{box-shadow:inset 4px 0 0 var(--ok)}.dpfac.no{box-shadow:inset 4px 0 0 var(--no)}
 .dpit.ok{background:#F0FAF5;border-left-color:var(--ok)}.dpit.no{background:#FDF1EF;border-left-color:var(--no)}
 .dpq{min-width:38px;font-size:20px;font-weight:800;text-align:center}.dpn{flex:1;min-width:0}.dpnom{font-weight:650;line-height:1.25}
 .dpbtns{display:flex;gap:6px;flex:none}.dpbtns button{width:48px;height:48px;border-radius:12px;border:2px solid #C9D0DC;background:#fff;font-size:22px;font-weight:900;color:#9AA3B2}
@@ -934,7 +935,6 @@ function ponerBarra(act){
   const b = document.createElement('nav'); b.id = 'barrasup'; b.className = 'barrasup';
   b.innerHTML = `<button data-bs="seg" class="${act==='seg'?'on':''}">📍<span>Seguimiento</span></button><button data-bs="dev" class="${act==='dev'?'on':''}">📦<span>Devoluciones</span></button>`;
   document.getElementById('app').appendChild(b);
-  document.getElementById('app').style.paddingBottom = '72px';
   b.querySelector('[data-bs="seg"]').onclick = () => { if (act !== 'seg') verSeguimiento(); };
   b.querySelector('[data-bs="dev"]').onclick = () => { if (act !== 'dev') { clearInterval(timerSeg); verDevoluciones(); } };
 }
@@ -947,14 +947,16 @@ async function verDevoluciones(){
   try { r = await api('apiDevProductos', S.pin, S.fecha); } catch(e) { toast('Sin conexión'); if (!S.dp) return verSeguimiento(); return pintarDevProd(); }
   if (!r.ok) { toast(r.msg || 'No se pudo cargar'); return verSeguimiento(); }
   Object.keys(S.dpCola).forEach(id => { const q = S.dpCola[id]; if (q.fecha !== r.fecha) return;
-    const R = r.rutas.find(x => x.veh === q.veh), p = R && R.prods.find(x => x.k === q.k);
+    const R = r.rutas.find(x => x.veh === q.veh), p = R && dpProds(R).find(x => x.k === q.k);
     if (p) p.marca = q.est ? { est: q.est, lle: q.lle || 0, por: q.por, hora: 'pend.' } : null; });
   S.dp = r;
-  if (!S.dpVeh || !r.rutas.some(x => x.veh === S.dpVeh)) { const p = r.rutas.find(R => R.prods.some(x => !x.marca)); S.dpVeh = p ? p.veh : (r.rutas[0] ? r.rutas[0].veh : 0); }
+  if (!S.dpVeh || !r.rutas.some(x => x.veh === S.dpVeh)) { const p = r.rutas.find(R => dpProds(R).some(x => !x.marca)); S.dpVeh = p ? p.veh : (r.rutas[0] ? r.rutas[0].veh : 0); }
   pintarDevProd();
   dpEnviar();
 }
-function dpCuenta(R){ const t = R.prods.length, ok = R.prods.filter(x => x.marca && x.marca.est === 'ESTA').length, no = R.prods.filter(x => x.marca && x.marca.est === 'NO_ESTA').length; return { t, ok, no, pen: t - ok - no }; }
+function dpProds(R){ return [].concat(...R.facs.map(f => f.prods)); }
+function dpFacEst(f){ const t = f.prods.length, ok = f.prods.filter(x => x.marca && x.marca.est === 'ESTA').length, no = f.prods.filter(x => x.marca && x.marca.est === 'NO_ESTA').length; return { t, ok, no, pen: t - ok - no }; }
+function dpCuenta(R){ const E = R.facs.map(dpFacEst), t = R.facs.length, hechas = E.filter(e => !e.pen).length, conNo = E.filter(e => e.no).length; return { t, hechas, conNo, pen: t - hechas }; }
 function pintarDevProd(){
   const r = S.dp, quien = ls.get('rep_bodega', ''), R = r.rutas.find(x => x.veh === S.dpVeh);
   const y = window.scrollY;
@@ -964,55 +966,62 @@ function pintarDevProd(){
     <button class="icono" id="dprefr">⟳</button></div>
     <div class="resumen"><span>${r.rutas.length} ${r.rutas.length===1?'ruta trae':'rutas traen'} devolución</span><span>${nCola ? '⏳ ' + nCola + ' por guardar' : (dpEstado || 'Act. ' + esc(r.actualizado))}</span></div></div>
   <div class="cont" style="padding-bottom:90px">
-    <div class="card"><label style="margin-top:0">¿Quién recibe en bodega?</label><input id="dpquien" value="${esc(quien)}" placeholder="Tu nombre"></div>
-    ${r.rutas.length ? `<div class="dprutas">${r.rutas.map(x => { const c = dpCuenta(x), cls = !c.pen ? (c.no ? 'bad' : 'good') : '';
-      return `<button data-dpv="${x.veh}" class="${x.veh===S.dpVeh?'on':''} ${cls}"><b>Ruta ${x.veh}</b><span>${esc(nomRuta(x.veh) || x.conductor || '')}</span><span>${c.ok+c.no}/${c.t}${c.no ? ' · ✗' + c.no : ''}</span></button>`; }).join('')}</div>`
+    <div class="card"><label style="margin-top:0">¿Quién audita en bodega?</label><input id="dpquien" value="${esc(quien)}" placeholder="Tu nombre"></div>
+    ${r.rutas.length ? `<div class="dprutas">${r.rutas.map(x => { const c = dpCuenta(x), cls = !c.pen ? (c.conNo ? 'bad' : 'good') : '';
+      return `<button data-dpv="${x.veh}" class="${x.veh===S.dpVeh?'on':''} ${cls}"><b>Ruta ${x.veh}</b><span>${esc(nomRuta(x.veh) || x.conductor || '')}</span><span>${c.hechas}/${c.t} facturas${c.conNo ? ' · ✗' + c.conNo : ''}</span></button>`; }).join('')}</div>`
       : '<div class="vacio">Este día no hay rechazos ni entregas parciales registradas.</div>'}
     ${R ? dpRuta(R) : ''}
-    <button class="btn sec" id="dpped" style="margin-top:14px">Ver por pedido (validación por cliente)</button>
   </div>`;
   window.scrollTo(0, y);
   ponerBarra('dev');
   $('#dpquien').onchange = e => ls.set('rep_bodega', e.target.value.trim());
   $('#dprefr').onclick = verDevoluciones;
-  $('#dpped').onclick = () => verDevPedidos();
   document.querySelectorAll('[data-dpv]').forEach(b => b.onclick = () => { S.dpVeh = +b.dataset.dpv; window.scrollTo(0,0); pintarDevProd(); });
   document.querySelectorAll('[data-dpm]').forEach(b => b.onclick = () => dpMarcar(b.dataset.k, b.dataset.dpm));
-  document.querySelectorAll('[data-dplle]').forEach(i => i.onchange = () => { const p = R.prods.find(x => x.k === i.dataset.dplle); if (p && p.marca) dpMarcar(p.k, 'NO_ESTA', Math.max(0, Math.min(p.q, Math.round(+i.value || 0))), true); });
-  const todo = $('#dptodo'); if (todo) todo.onclick = () => {
-    const pend = R.prods.filter(x => !x.marca); if (!pend.length) return;
-    if (!confirm('¿Marcar como ✓ ESTÁ los ' + pend.length + ' productos que faltan revisar de la Ruta ' + R.veh + '?')) return;
-    if (!dpQuien()) return;
-    pend.forEach(p => dpMarcar(p.k, 'ESTA', 0, true, true)); pintarDevProd(); dpProgramar();
-  };
+  document.querySelectorAll('[data-dplle]').forEach(i => i.onchange = () => { const p = dpProds(R).find(x => x.k === i.dataset.dplle); if (p && p.marca) dpMarcar(p.k, 'NO_ESTA', Math.max(0, Math.min(p.q, Math.round(+i.value || 0))), true); });
+  document.querySelectorAll('[data-dpfall]').forEach(b => b.onclick = () => {
+    const f = R.facs[+b.dataset.dpfall]; if (!f || !dpQuien()) return;
+    f.prods.filter(x => !x.marca).forEach(p => dpMarcar(p.k, 'ESTA', 0, true, true)); pintarDevProd(); dpProgramar();
+  });
 }
 function dpRuta(R){
-  const c = dpCuenta(R), faltan = R.prods.filter(x => x.marca && x.marca.est === 'NO_ESTA');
+  const c = dpCuenta(R), nNul = R.facs.filter(f => f.tipo === 'R').length, nPar = R.facs.length - nNul;
+  const faltan = R.facs.map(f => ({ f, p: f.prods.filter(x => x.marca && x.marca.est === 'NO_ESTA') })).filter(z => z.p.length);
   return `<div class="card" style="margin-top:12px">
     <div class="cliente" style="font-size:18px;margin:0">Ruta ${R.veh}${nomRuta(R.veh) ? ' · ' + esc(nomRuta(R.veh)) : ''}</div>
-    <div class="mini">${R.conductor ? esc(R.conductor) + ' · ' : ''}${R.clientes} ${R.clientes===1?'cliente':'clientes'} con devolución · ${pesos(R.monto)}</div>
-    <div class="dpbar"><i style="width:${c.t ? Math.round((c.ok+c.no)*100/c.t) : 0}%"></i></div>
-    <div class="mini"><b>${c.ok+c.no} de ${c.t}</b> revisados · <span style="color:var(--ok);font-weight:700">✓ ${c.ok} están</span> · <span style="color:var(--no);font-weight:700">✗ ${c.no} no están</span></div>
-    ${!c.pen ? `<div class="chip ${c.no?'bad':'good'}" style="display:inline-block;margin-top:8px">${c.no ? 'Ruta revisada · faltan ' + c.no + (c.no===1?' producto':' productos') : 'Ruta revisada · llegó todo ✓'}</div>` : ''}
+    <div class="mini">${R.conductor ? 'Repartidor: <b>' + esc(R.conductor) + '</b> · ' : ''}${R.facs.length} ${R.facs.length===1?'factura':'facturas'} de vuelta · ${pesos(R.monto)}</div>
+    <div class="chips"><span class="chip bad">${nNul} ${nNul===1?'nula completa':'nulas completas'}</span><span class="chip warn">${nPar} ${nPar===1?'parcial':'parciales'}</span></div>
+    <div class="dpbar"><i style="width:${c.t ? Math.round(c.hechas*100/c.t) : 0}%"></i></div>
+    <div class="mini"><b>${c.hechas} de ${c.t}</b> facturas auditadas${c.conNo ? ' · <span style="color:var(--no);font-weight:700">' + c.conNo + ' con faltante</span>' : ''}</div>
   </div>
-  <div class="items dplista">${R.prods.map(p => { const m = p.marca, est = m ? m.est : '';
-    return `<div class="dpit ${est==='ESTA'?'ok':est==='NO_ESTA'?'no':''}">
-      <div class="dpq">${p.sin ? '—' : esc(p.q)}</div>
-      <div class="dpn"><div class="dpnom">${esc(p.n)}</div>
-        <div class="mini">${p.c ? 'Cód. ' + esc(p.c) + ' · ' : ''}${p.de.map(d => esc(d.cli) + (p.sin ? '' : ' (' + esc(d.q) + ')') + (d.tipo==='R' ? ' · rechazo' : ' · parcial')).join(' · ')}</div>
-        ${est==='NO_ESTA' && p.q > 1 ? `<div class="dplle">¿Llegaron algunas? <input type="number" inputmode="numeric" min="0" max="${p.q}" value="${m.lle||0}" data-dplle="${esc(p.k)}"> de ${esc(p.q)}</div>` : ''}
-        ${m ? `<div class="mini" style="margin-top:2px">${est==='ESTA'?'Está':'No está'} · ${esc(m.por||'')} · ${esc(m.hora||'')}</div>` : ''}
+  ${R.facs.map((f, i) => { const e = dpFacEst(f);
+    return `<div class="card dpfac ${!e.pen ? (e.no ? 'no' : 'ok') : ''}" style="margin-top:12px;padding:0;overflow:hidden">
+      <div style="padding:12px 14px 8px">
+        <div class="cab" style="align-items:flex-start"><div style="min-width:0">
+          <div class="cliente" style="font-size:18px;margin:0">${f.fac ? 'Factura ' + esc(f.fac) : 'Pedido ' + esc(f.ped)}</div>
+          <div class="mini"><b>${esc(f.cli)}</b> · Parada ${f.par}${f.fac && f.ped ? ' · Pedido ' + esc(f.ped) : ''}</div></div>
+          <div style="text-align:right;flex:none"><span class="chip ${f.tipo==='R'?'bad':'warn'}" style="white-space:nowrap">${f.tipo==='R'?'Nula completa':'Parcial'}</span>${f.monto ? `<div style="font-weight:800;margin-top:4px">${pesos(f.monto)}</div>` : ''}</div></div>
+        <div class="mini" style="margin-top:4px">${f.tipo==='R' ? 'Vuelve la factura completa.' : 'Vuelve solo lo que no se entregó.'}${f.motivo ? ' Motivo: ' + esc(f.motivo) + '.' : ''}</div>
       </div>
-      <div class="dpbtns"><button class="si ${est==='ESTA'?'on':''}" data-dpm="ESTA" data-k="${esc(p.k)}" aria-label="Está">✓</button><button class="no ${est==='NO_ESTA'?'on':''}" data-dpm="NO_ESTA" data-k="${esc(p.k)}" aria-label="No está">✗</button></div>
-    </div>`; }).join('')}</div>
-  ${c.pen ? `<button class="btn" id="dptodo" style="margin-top:12px;background:var(--ok)">✓ Marcar ${c.pen===1 ? 'el pendiente' : 'los ' + c.pen + ' pendientes'} como ESTÁ</button>` : ''}
+      <div class="dplista">${f.prods.map(p => { const m = p.marca, est = m ? m.est : '';
+        return `<div class="dpit ${est==='ESTA'?'ok':est==='NO_ESTA'?'no':''}">
+          <div class="dpq">${p.sin ? '—' : esc(p.q)}</div>
+          <div class="dpn"><div class="dpnom">${esc(p.n)}</div>${p.c ? `<div class="mini">Cód. ${esc(p.c)}</div>` : ''}
+            ${est==='NO_ESTA' && p.q > 1 ? `<div class="dplle">¿Llegaron algunas? <input type="number" inputmode="numeric" min="0" max="${p.q}" value="${m.lle||0}" data-dplle="${esc(p.k)}"> de ${esc(p.q)}</div>` : ''}
+          </div>
+          <div class="dpbtns"><button class="si ${est==='ESTA'?'on':''}" data-dpm="ESTA" data-k="${esc(p.k)}" aria-label="Está">✓</button><button class="no ${est==='NO_ESTA'?'on':''}" data-dpm="NO_ESTA" data-k="${esc(p.k)}" aria-label="No está">✗</button></div>
+        </div>`; }).join('')}</div>
+      <div style="padding:10px 14px">${e.pen
+        ? `<button class="btn sec" data-dpfall="${i}" style="padding:10px;margin:0">✓ Todo lo de esta factura está${e.ok+e.no ? ' (faltan ' + e.pen + ')' : ''}</button>`
+        : `<span class="chip ${e.no?'bad':'good'}">${e.no ? 'Auditada · falta ' + e.no + (e.no===1?' producto':' productos') : 'Auditada · llegó todo ✓'}</span>`}</div>
+    </div>`; }).join('')}
   ${faltan.length ? `<div class="card" style="margin-top:12px;border-left:4px solid var(--no)"><div class="cliente" style="font-size:16px;margin:0">No llegó (Ruta ${R.veh})</div>
-    ${faltan.map(p => `<div class="mini" style="margin-top:4px">• ${p.sin ? '' : esc(p.q - (p.marca.lle||0)) + ' × '}${esc(p.n)}${p.c ? ' (cód. ' + esc(p.c) + ')' : ''}</div>`).join('')}</div>` : ''}`;
+    ${faltan.map(z => `<div class="mini" style="margin-top:6px"><b>${z.f.fac ? 'Factura ' + esc(z.f.fac) : 'Pedido ' + esc(z.f.ped)} · ${esc(z.f.cli)}</b></div>` + z.p.map(p => `<div class="mini">• ${p.sin ? '' : esc(p.q - (p.marca.lle||0)) + ' × '}${esc(p.n)}${p.c ? ' (cód. ' + esc(p.c) + ')' : ''}</div>`).join('')).join('')}</div>` : ''}`;
 }
 function dpQuien(){ const i = $('#dpquien'), por = ((i && i.value) || ls.get('rep_bodega','') || '').trim(); if (!por) { toast('Escribe tu nombre arriba'); if (i) i.focus(); return ''; } ls.set('rep_bodega', por); return por; }
 function dpMarcar(k, est, lle, keep, sinPintar){
   const por = dpQuien(); if (!por) return;
-  const R = S.dp.rutas.find(x => x.veh === S.dpVeh), p = R && R.prods.find(x => x.k === k); if (!p) return;
+  const R = S.dp.rutas.find(x => x.veh === S.dpVeh), p = R && dpProds(R).find(x => x.k === k); if (!p) return;
   if (!keep && p.marca && p.marca.est === est) est = '';
   p.marca = est ? { est, lle: est === 'NO_ESTA' ? (lle || 0) : 0, por, hora: 'pend.' } : null;
   S.dpCola[R.veh + '|' + k] = { fecha: S.dp.fecha, veh: R.veh, k: p.k, c: p.c, n: p.n, q: p.q, est, lle: est === 'NO_ESTA' ? (lle || 0) : 0, por };
@@ -1032,7 +1041,7 @@ async function dpEnviar(){
       const r = await api('apiMarcarDevProd', S.pin, f, por, lote);
       if (!r.ok) { toast(r.msg || 'No se pudo guardar'); break; }
       porFecha[f].forEach(id => { const q = S.dpCola[id]; if (q && lote.indexOf(q) >= 0) delete S.dpCola[id];
-        const R = S.dp && S.dp.fecha === f && S.dp.rutas.find(x => x.veh === q.veh), p = R && R.prods.find(x => x.k === q.k); if (p && p.marca) p.marca.hora = r.hora; });
+        const R = S.dp && S.dp.fecha === f && S.dp.rutas.find(x => x.veh === q.veh), p = R && dpProds(R).find(x => x.k === q.k); if (p && p.marca) p.marca.hora = r.hora; });
       dpEstado = 'Guardado ✓ ' + r.hora;
     }
   } catch(e) { dpEstado = 'Sin conexión: se reintenta'; setTimeout(dpEnviar, 8000); }
