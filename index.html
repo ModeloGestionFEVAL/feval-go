@@ -145,6 +145,17 @@ label{display:block;font-weight:650;margin-top:14px;font-size:14px}
 .pqm button{border:2px solid var(--linea);background:#fff;border-radius:10px;padding:7px 6px;font-size:12.5px;font-weight:700;color:var(--txt);text-align:center}
 .pqm button small{display:block;font-weight:500;color:var(--sub);font-size:11.5px}
 .pqm button.on{border-color:var(--azul);background:#EAF1FB}
+
+/* v21: avance del reparto (porcentajes y venta) */
+.av{background:var(--card);border-radius:14px;box-shadow:0 1px 3px rgba(16,30,60,.08);padding:14px;margin-bottom:12px}
+.av .lb{font-size:11px;font-weight:700;color:var(--sub);letter-spacing:.5px;text-transform:uppercase}
+.av .h2c{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:8px 0 10px}.av .bx{border-radius:12px;padding:10px 12px;background:#EEF1F6}.av .bx.g{background:#DCEFE3}
+.av .bx b{display:block;font-size:28px;line-height:1.1;margin-top:2px;font-variant-numeric:tabular-nums}.av .bx.g b{color:var(--ok)}.av .bx small{font-size:12px;color:var(--sub)}
+.av .bar2{display:flex;height:12px;border-radius:99px;overflow:hidden;background:#E6E9EF}.av .bar2 i{display:block;height:100%}
+.av .k4{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:10px 0 4px}.av .k4 div{border:1px solid var(--linea);border-radius:10px;text-align:center;padding:8px 2px}
+.av .k4 b{display:block;font-size:20px}.av .k4 span{font-size:11px;font-weight:700;color:var(--sub)}.av .k4 em{display:inline-block;font-style:normal;font-size:11px;font-weight:700;border-radius:99px;padding:1px 7px;margin-top:3px}
+.av .v4{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:12px 0 8px}.av .v4 div{border-radius:10px;padding:9px 10px;background:var(--fondo)}.av .v4 .tc{background:#14213A;color:#fff}.av .v4 .tc .lb,.av .v4 .tc small{color:#C9D2E3}
+.av .v4 b{display:block;font-size:17px;margin-top:2px;font-variant-numeric:tabular-nums}.av .v4 small{font-size:11.5px;color:var(--sub)}
 </style>
 </head>
 <body>
@@ -889,6 +900,24 @@ function pintarLiq(){
 }
 /* ======================= Seguimiento (supervisor) ======================= */
 let timerSeg = null;
+/* v21: avance del reparto en porcentaje y venta entregada / no entregada / por entregar */
+function pc1(a,b){ return b ? (Math.round(1000*a/b)/10).toString().replace('.',',') + ' %' : '0 %'; }
+function avanceSeg(t){
+  const n = t.total||0, ent = (t.entregado||0)+(t.parcial||0), V = t.facturas||0, w = (a,b) => (b ? 100*a/b : 0).toFixed(2) + '%';
+  return `<div class="av"><div class="lb">Avance del reparto · ${n} pedidos</div>
+    <div class="h2c"><div class="bx g"><span class="lb">Entregado</span><b>${pc1(ent,n)}</b><small>${ent} de ${n} (completos + parciales)</small></div>
+    <div class="bx"><span class="lb">Falta por entregar</span><b>${pc1(t.pendiente||0,n)}</b><small>${t.pendiente||0} de ${n} en el camión</small></div></div>
+    <div class="bar2"><i style="width:${w(t.entregado,n)};background:var(--ok)"></i><i style="width:${w(t.parcial,n)};background:var(--par)"></i><i style="width:${w(t.noEntregado,n)};background:var(--no)"></i></div>
+    <div class="k4"><div><b style="color:var(--ok)">${t.entregado||0}</b><span>Entregados</span><br><em style="background:#DCEFE3;color:var(--ok)">${pc1(t.entregado,n)}</em></div>
+    <div><b style="color:#B87400">${t.parcial||0}</b><span>Parciales</span><br><em style="background:#F6E8CF;color:#B87400">${pc1(t.parcial,n)}</em></div>
+    <div><b style="color:var(--no)">${t.noEntregado||0}</b><span>Rechazados</span><br><em style="background:#F6DEDC;color:var(--no)">${pc1(t.noEntregado,n)}</em></div>
+    <div><b>${t.pendiente||0}</b><span>Por entregar</span><br><em style="background:#E6E9EF">${pc1(t.pendiente,n)}</em></div></div>
+    <div class="v4"><div class="tc"><span class="lb">Venta en la calle</span><b>${pesos(V)}</b><small>${n} pedidos · 100 %</small></div>
+    <div><span class="lb">Venta entregada</span><b style="color:var(--ok)">${pesos(t.vEnt)}</b><small>${pc1(t.vEnt,V)} de la venta</small></div>
+    <div><span class="lb">Venta no entregada</span><b style="color:var(--no)">${pesos(t.vNo)}</b><small>${pc1(t.vNo,V)} · rechazos + parciales</small></div>
+    <div><span class="lb">Venta por entregar</span><b>${pesos(t.vPen)}</b><small>${pc1(t.vPen,V)} · aún en ruta</small></div></div>
+    <div class="bar2" style="height:8px"><i style="width:${w(t.vEnt,V)};background:var(--ok)"></i><i style="width:${w(t.vNo,V)};background:var(--no)"></i></div></div>`;
+}
 async function verSeguimiento(fecha){
   S.rol = 'sup'; if (fecha) S.fecha = fecha;
   if (!S.seg) $('#app').innerHTML = '<div class="vacio">Cargando seguimiento…</div>';
@@ -898,7 +927,7 @@ async function verSeguimiento(fecha){
   S.seg = r;
   const fechas = (S.inicio && S.inicio.fechas) || [S.fecha];
   if (fechas.indexOf(S.fecha) < 0) fechas.push(S.fecha);
-  const tot = r.vehiculos.reduce((a,v) => { ['total','entregado','parcial','noEntregado','pendiente'].forEach(k => a[k] = (a[k]||0) + v[k]); return a; }, {});
+  const tot = r.vehiculos.reduce((a,v) => { ['total','entregado','parcial','noEntregado','pendiente','facturas','vEnt','vNo','vPen'].forEach(k => a[k] = (a[k]||0) + (v[k]||0)); return a; }, {});
   const pct = tot.total ? Math.round(100 * (tot.entregado + tot.parcial) / tot.total) : 0;
   $('#app').innerHTML = `
   <div class="top"><div class="fila"><div style="flex:1"><div class="marca" style="display:flex;align-items:center;gap:6px"><svg viewBox="0 0 200 250" width="22" height="28"><path d="M100 0C45 0 0 44 0 99c0 72 100 151 100 151s100-79 100-151C200 44 155 0 100 0z" fill="#fff"/><g transform="translate(3.5,-4.7) scale(.38)"><polygon points="75,133 215,185 215,370 75,433" fill="#0B3266"/><polygon points="133,124 236,76 426,152 323,198" fill="#C49A4A"/><polygon points="333,220 433,180 433,425 333,377" fill="#0B3266"/></g></svg>FEVAL <span style="color:#E2C27E">GO</span></div><div class="titulo">Seguimiento</div></div>
@@ -908,6 +937,7 @@ async function verSeguimiento(fecha){
     <button class="btn" id="sdev" style="margin-bottom:12px">📦 Devoluciones por ruta: revisar productos</button>
     <select id="sfecha">${fechas.slice().reverse().map(f => `<option value="${f}" ${f===S.fecha?'selected':''}>${esc(fechaLarga(f))}</option>`).join('')}</select>
     <div style="height:10px"></div>
+    ${r.vehiculos.length ? avanceSeg(tot) : ''}
     ${r.vehiculos.length ? r.vehiculos.map(v => {
       const t = v.total || 1, u = v.ultima;
       const atr = u ? (u.atraso > 10 ? `<span style="color:var(--no);font-weight:700">+${u.atraso} min</span>` : u.atraso < -10 ? `<span style="color:var(--ok);font-weight:700">${u.atraso} min</span>` : '<span style="color:var(--ok);font-weight:700">a tiempo</span>') : '';
