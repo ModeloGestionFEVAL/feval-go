@@ -164,6 +164,12 @@ label{display:block;font-weight:650;margin-top:14px;font-size:14px}
 .fotob{display:flex;gap:8px}.fotob .btn{flex:1;margin:4px 0;text-align:center;cursor:pointer}.fotoin{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}
 
 .dep{display:flex;justify-content:space-between;gap:8px;border-top:1px solid var(--linea);padding:10px 0;font-size:14px}.lnk{background:none;border:0;color:#9B2A20;font-weight:700;padding:4px 0;cursor:pointer}.depf{border-top:1px solid var(--linea);margin-top:8px;padding-top:4px}
+
+/* v24: tres porcentajes que suman 100 */
+.h3c{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:8px 0 10px}.h3c .bx{border-radius:12px;padding:10px;background:#EEF1F6}.h3c .bx.g{background:#DCEFE3}.h3c .bx.r{background:#F6DEDC}
+.h3c .bx b{display:block;font-size:24px;line-height:1.1;margin-top:2px;font-variant-numeric:tabular-nums}.h3c .bx.g b{color:var(--ok)}.h3c .bx.r b{color:var(--no)}.h3c .bx small{display:block;font-size:11.5px;color:var(--sub);margin-top:2px}
+.h3c.mini3{margin:10px 0 6px}.h3c.mini3 .bx{padding:7px 8px}.h3c.mini3 .bx b{font-size:18px}
+.vcam{display:flex;flex-wrap:wrap;gap:2px 12px;font-size:12px;color:var(--sub);margin-bottom:6px}.vcam b{font-variant-numeric:tabular-nums}
 </style>
 </head>
 <body>
@@ -1045,7 +1051,8 @@ function pc1(a,b){ return b ? (Math.round(1000*a/b)/10).toString().replace('.','
 function avanceSeg(t){
   const n = t.total||0, ent = (t.entregado||0)+(t.parcial||0), V = t.facturas||0, w = (a,b) => (b ? 100*a/b : 0).toFixed(2) + '%';
   return `<div class="av"><div class="lb">Avance del reparto · ${n} pedidos</div>
-    <div class="h2c"><div class="bx g"><span class="lb">Entregado</span><b>${pc1(ent,n)}</b><small>${ent} de ${n} (completos + parciales)</small></div>
+    <div class="h3c"><div class="bx g"><span class="lb">Entregado</span><b>${pc1(ent,n)}</b><small>${ent} de ${n} (completos + parciales)</small></div>
+    <div class="bx r"><span class="lb">Rechazado</span><b>${pc1(t.noEntregado||0,n)}</b><small>${t.noEntregado||0} de ${n} no entregados</small></div>
     <div class="bx"><span class="lb">Falta por entregar</span><b>${pc1(t.pendiente||0,n)}</b><small>${t.pendiente||0} de ${n} en el camión</small></div></div>
     <div class="bar2"><i style="width:${w(t.entregado,n)};background:var(--ok)"></i><i style="width:${w(t.parcial,n)};background:var(--par)"></i><i style="width:${w(t.noEntregado,n)};background:var(--no)"></i></div>
     <div class="k4"><div><b style="color:var(--ok)">${t.entregado||0}</b><span>Entregados</span><br><em style="background:#DCEFE3;color:var(--ok)">${pc1(t.entregado,n)}</em></div>
@@ -1057,6 +1064,12 @@ function avanceSeg(t){
     <div><span class="lb">Venta no entregada</span><b style="color:var(--no)">${pesos(t.vNo)}</b><small>${pc1(t.vNo,V)} · rechazos + parciales</small></div>
     <div><span class="lb">Venta por entregar</span><b>${pesos(t.vPen)}</b><small>${pc1(t.vPen,V)} · aún en ruta</small></div></div>
     <div class="bar2" style="height:8px"><i style="width:${w(t.vEnt,V)};background:var(--ok)"></i><i style="width:${w(t.vNo,V)};background:var(--no)"></i></div></div>`;
+}
+/* v24: lo mismo por camión: % entregado / rechazado / por entregar (suman 100) y la venta */
+function avanceCamion(v){
+  const n = v.total || 0, ent = (v.entregado||0) + (v.parcial||0), V = v.facturas || 0;
+  return `<div class="h3c mini3"><div class="bx g"><span class="lb">Entregado</span><b>${pc1(ent,n)}</b></div><div class="bx r"><span class="lb">Rechazado</span><b>${pc1(v.noEntregado||0,n)}</b></div><div class="bx"><span class="lb">Por entregar</span><b>${pc1(v.pendiente||0,n)}</b></div></div>
+    <div class="vcam"><span>Venta <b>${pesos(V)}</b></span><span style="color:var(--ok)">Entregada <b>${pesos(v.vEnt)}</b> · ${pc1(v.vEnt,V)}</span><span style="color:var(--no)">No entregada <b>${pesos(v.vNo)}</b> · ${pc1(v.vNo,V)}</span><span>Por entregar <b>${pesos(v.vPen)}</b> · ${pc1(v.vPen,V)}</span></div>`;
 }
 /* v22: autorizaciones de Parcial / No entregado fuera del local */
 function autBloque(L){
@@ -1116,6 +1129,7 @@ async function verSeguimiento(fecha){
         <div class="cab"><div><div class="cliente" style="font-size:18px;margin:0">Ruta ${v.vehiculo}${nomRuta(v.vehiculo) ? ' · ' + esc(nomRuta(v.vehiculo)) : ''}</div><div class="mini">${esc(v.rutas.join(', '))} · ${v.kg} kg${v.conductor ? ' · ' + esc(v.conductor) : ''}</div></div>
         <div style="text-align:right"><b style="font-size:20px">${v.entregado + v.parcial + v.noEntregado}/${v.total}</b></div></div>
         <div class="barra"><i style="width:${100*v.entregado/t}%;background:var(--ok)"></i><i style="width:${100*v.parcial/t}%;background:var(--par)"></i><i style="width:${100*v.noEntregado/t}%;background:var(--no)"></i></div>
+        ${avanceCamion(v)}
         <div class="mini">${v.entregado} entregadas · ${v.parcial} parciales · ${v.noEntregado} no entregadas · ${v.pendiente} pendientes${v.lejos ? ` · <b style="color:var(--no)">${v.lejos} registradas lejos del cliente</b>` : ''}</div>
         ${v.aCobrar || v.facturas ? `<div class="mini" style="margin-top:4px">A cobrar ${pesos(v.aCobrar)} · 💵 ${pesos(v.ef)} · 💸 ${pesos(v.tr)} · 🧾 ${pesos(v.ch)}</div>` : ''}
         <div class="mini" style="margin-top:4px">${u ? `Última: parada ${u.parada} a las ${esc(u.real)} (plan ${esc(u.plan)}) ${atr}` : 'Aún no registra entregas'}</div>
