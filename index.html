@@ -582,7 +582,7 @@ function abrirRegistro(n){
     </div></div>`;
   document.body.appendChild(m);
   m.querySelectorAll('[data-e]').forEach(b => b.onclick = () => {
-    R.estado = b.dataset.e; R.motivo = '';
+    R.estado = b.dataset.e; R.motivo = ''; R.modoAut = false; if ($('#rbloq')) $('#rbloq').innerHTML = '';
     m.querySelectorAll('[data-e]').forEach(x => x.classList.toggle('sel', x === b));
     const ops = MOTIVOS[R.estado];
     $('#rmotivo').innerHTML = ops ? `<label>Motivo</label><select id="rmot"><option value="">Elige un motivo…</option>${ops.map(o => `<option>${esc(o)}</option>`).join('')}</select>` : '';
@@ -781,11 +781,15 @@ function bloqueo(){
 }
 function pintarBloqueo(){
   const el = $('#rbloq'); if (!el || !R) return;
+  if (R.modoAut) return;   /* el formulario de autorización está abierto: el GPS no lo puede borrar */
   const b = bloqueo(), g = $('#rguardar');
   $('#rfotoreq').textContent = exigeLocal() ? '(obligatoria: foto del local)' : '(opcional)';
   if (!b) { el.innerHTML = ''; if (g) { g.disabled = false; g.style.opacity = ''; } return; }
   if (g) { g.disabled = true; g.style.opacity = '.45'; }
-  el.innerHTML = `<div class="bloq">🚫 <b>No puedes marcar ${R.estado === 'PARCIAL' ? 'Parcial' : 'No entregado'} desde aquí.</b><br>${esc(b)} Tienes que estar en el local (máximo ${S.radioR || 50} m) para registrarlo.
+  /* El GPS se actualiza cada segundo: si el aviso ya está, solo se cambia el texto (si se redibuja, el toque en el botón se pierde). */
+  const tit = 'No puedes marcar ' + (R.estado === 'PARCIAL' ? 'Parcial' : 'No entregado') + ' desde aquí.';
+  if ($('#rbloqtxt')) { $('#rbloqtit').textContent = tit; $('#rbloqtxt').textContent = b; return; }
+  el.innerHTML = `<div class="bloq">🚫 <b id="rbloqtit">${esc(tit)}</b><br><span id="rbloqtxt">${esc(b)}</span> Tienes que estar en el local (máximo ${S.radioR || 50} m) para registrarlo.
     <div class="fila" style="gap:8px;margin-top:10px"><button class="btn sec" id="rremedir" style="flex:1;margin:0">📍 Volver a medir</button><button class="btn" id="rpedir" style="flex:1;margin:0;background:#9B2A20">🙋 Pedir autorización</button></div></div>`;
   $('#rremedir').onclick = () => { $('#rgps').textContent = 'Midiendo…'; if (navigator.geolocation) navigator.geolocation.getCurrentPosition(
     q => { S.pos = { lat:q.coords.latitude, lng:q.coords.longitude, acc:q.coords.accuracy, t:Date.now() }; actualizarGPSModal(); },
@@ -793,21 +797,24 @@ function pintarBloqueo(){
   $('#rpedir').onclick = pedirAutorizacion;
 }
 const MOT_AUT = ['No alcancé a ir al cliente', 'Estoy en el local, pero el mapa marca otra ubicación', 'Sin señal de GPS en el local', 'Otro'];
+function errAut(t){ $('#rerr').textContent = t; $('#rerr').scrollIntoView({ behavior:'smooth', block:'center' }); toast(t, 3500); }
 function pedirAutorizacion(){
   if (!R.estado) return;
-  if (MOTIVOS[R.estado] && !R.motivo) return $('#rerr').textContent = 'Primero elige el motivo del ' + (R.estado === 'PARCIAL' ? 'parcial' : 'no entregado') + '.';
-  if (R.estado === 'PARCIAL' && (R.p.items||[]).length && !Object.keys(R.items).length) return $('#rerr').textContent = 'Toca el producto que no se entregó completo.';
+  if (MOTIVOS[R.estado] && !R.motivo) return errAut('Primero elige el motivo del ' + (R.estado === 'PARCIAL' ? 'parcial' : 'no entregado') + ' (arriba).');
+  if (R.estado === 'PARCIAL' && (R.p.items||[]).length && !Object.keys(R.items).length) return errAut('Primero toca arriba el producto que no se entregó completo.');
   $('#rerr').textContent = '';
+  R.modoAut = true;
   $('#rbloq').innerHTML = `<div class="bloq" style="background:#FFF6E5;border-color:#E9C27A;color:#5A3D00"><b>Pedir autorización al supervisor</b>
     <label>¿Por qué no puedes registrarlo en el local?</label><select id="ramot"><option value="">Elige…</option>${MOT_AUT.map(o => `<option>${esc(o)}</option>`).join('')}</select>
     <div class="mini" style="margin-top:8px">Explícalo en el comentario. Si estás en el local, saca la foto de la fachada.</div>
     <div class="fila" style="gap:8px;margin-top:10px"><button class="btn sec" id="racancel" style="flex:1;margin:0">Volver</button><button class="btn" id="raenviar" style="flex:1;margin:0">Enviar solicitud</button></div></div>`;
-  $('#racancel').onclick = pintarBloqueo;
+  $('#racancel').onclick = () => { R.modoAut = false; $('#rbloq').innerHTML = ''; pintarBloqueo(); };
+  $('#rbloq').scrollIntoView({ behavior:'smooth', block:'center' });
   $('#raenviar').onclick = () => {
     const ma = $('#ramot').value, com = $('#rcom').value.trim();
-    if (!ma) return $('#rerr').textContent = 'Elige por qué no puedes registrarlo en el local.';
-    if (!com) return $('#rerr').textContent = 'Explica en el comentario qué pasó.';
-    if (ma.indexOf('Estoy en el local') === 0 && !R.foto) return $('#rerr').textContent = 'Si estás en el local, saca la foto de la fachada.';
+    if (!ma) return errAut('Elige por qué no puedes registrarlo en el local.');
+    if (!com) return errAut('Explica en el comentario qué pasó (arriba).');
+    if (ma.indexOf('Estoy en el local') === 0 && !R.foto) return errAut('Si estás en el local, saca la foto de la fachada.');
     const it = armarItem(com); it.tipo = 'aut'; it.motivoAut = ma; it.id = 'S-' + it.id;
     setCola(cola().concat([it]));
     R.p.aut = { estado:'PENDIENTE' };
