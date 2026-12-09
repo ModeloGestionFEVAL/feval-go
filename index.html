@@ -162,6 +162,8 @@ label{display:block;font-weight:650;margin-top:14px;font-size:14px}
 .bloq label{color:inherit}.aut{border-left:4px solid #D98E04}.aut .ac{display:flex;gap:8px;margin-top:10px}.aut .ac .btn{margin:0;flex:1}
 
 .fotob{display:flex;gap:8px}.fotob .btn{flex:1;margin:4px 0;text-align:center;cursor:pointer}.fotoin{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}
+
+.dep{display:flex;justify-content:space-between;gap:8px;border-top:1px solid var(--linea);padding:10px 0;font-size:14px}.lnk{background:none;border:0;color:#9B2A20;font-weight:700;padding:4px 0;cursor:pointer}.depf{border-top:1px solid var(--linea);margin-top:8px;padding-top:4px}
 </style>
 </head>
 <body>
@@ -363,7 +365,7 @@ async function cargarRuta(){
   }
 }
 function recibirRuta(r, offline){
-  S.paradas = r.paradas; S.radio = r.radio || 300; S.radioR = r.radioRech || 50; S.fecha = r.fecha; S.vehiculo = r.vehiculo; S.cobranzas = r.cobranzas || S.cobranzas || '';
+  S.paradas = r.paradas; S.radio = r.radio || 300; S.radioR = r.radioRech || 50; S.deps = r.deps || []; S.fecha = r.fecha; S.vehiculo = r.vehiculo; S.cobranzas = r.cobranzas || S.cobranzas || '';
   // aplica lo que está en la cola local y aún no llegó al servidor
   cola().forEach(c => { const p = S.paradas.find(x => x.Parada == c.parada && c.fecha === S.fecha && c.vehiculo == S.vehiculo); if (p && c.tipo === 'aut') { p.aut = { estado:'PENDIENTE' }; return; } if (p) { p.estado = c.estado; p.motivo = c.motivo; p.horaReal = c.hora; p.pago = c.pagoLocal; } });
   if (!offline && !S.soloLectura) ls.set('rep_ruta', { fecha:r.fecha, vehiculo:r.vehiculo, radio:r.radio, paradas:r.paradas, cobranzas:r.cobranzas });
@@ -958,8 +960,54 @@ function liqLocal(){
     return f;
   });
   t.liq = t.ef + t.tr + t.ch + t.cred + t.ret + t.nul + t.ncr; t.dif = t.fact + t.red - t.liq;
+  t.dep = (S.deps || []).reduce((a, d) => a + (d.monto || 0), 0); t.efEnt = t.ef - t.dep;   // v23
   return { filas, t };
 }
+/* v23: depósitos del efectivo en Caja Vecina / Servipag */
+let D = null;
+function depCard(){
+  const L = S.deps || [];
+  return `<div class="card"><div class="fila" style="justify-content:space-between;align-items:center"><div class="cliente" style="font-size:17px;margin:0">🏦 Depósitos</div><span class="mini">${L.length ? L.length + ' · ' + pesos(L.reduce((a, d) => a + d.monto, 0)) : 'sin depósitos'}</span></div>
+    <div class="mini">Si depositaste efectivo en Caja Vecina o Servipag, regístralo aquí: se descuenta del efectivo a entregar.</div>
+    ${L.map(d => `<div class="dep"><div><b>${esc(d.tipo)}</b> · N° ${esc(d.nro)}<br><span class="mini">${esc(d.hora)}${d.foto ? ` · <a href="${esc(d.foto)}" target="_blank">ver voucher</a>` : ''}</span></div><div style="text-align:right"><b>${pesos(d.monto)}</b>${S.soloLectura ? '' : `<br><button class="lnk" data-depx="${esc(d.id)}">Quitar</button>`}</div></div>`).join('')}
+    ${S.soloLectura ? '' : (D ? depForm() : '<button class="btn sec" id="depnuevo">＋ Agregar depósito</button>')}</div>`;
+}
+function depForm(){
+  return `<div class="depf"><label>¿Dónde depositaste?</label><div class="estados">${['Caja Vecina','Servipag'].map(x => `<button data-dept="${x}" class="${D.tipo === x ? 'sel ENTREGADO' : ''}">${x === 'Caja Vecina' ? '🏪' : '🏦'}<br>${x}</button>`).join('')}</div>
+    <label>N° de transacción (sale en el voucher)</label><input id="depnro" inputmode="numeric" value="${esc(D.nro || '')}" placeholder="Ej: 004512378">
+    <label>Monto depositado</label><input id="depmonto" inputmode="numeric" value="${D.monto ? pesos(D.monto) : ''}" placeholder="$">
+    <label>Foto del voucher <span class="mini">(obligatoria)</span></label>${fotoBtns('depfoto')}<div id="depprev">${D.foto ? `<img src="${D.foto}" style="width:100%;border-radius:10px;margin-top:8px">` : ''}</div>
+    <div class="err" id="deperr"></div>
+    <div class="fila" style="gap:8px"><button class="btn sec" id="depcancel" style="flex:1">Cancelar</button><button class="btn" id="depguardar" style="flex:1">Guardar depósito</button></div></div>`;
+}
+function enlazarDep(){
+  const re = () => { const y = window.scrollY, ob = $('#lobs') ? $('#lobs').value : ''; pintarLiq(); if ($('#lobs')) $('#lobs').value = ob; window.scrollTo(0, y); };
+  if ($('#depnuevo')) $('#depnuevo').onclick = () => { D = { id: 'D-' + S.fecha + '-' + S.vehiculo + '-' + Date.now(), tipo:'', nro:'', monto:0, foto:'' }; re(); };
+  document.querySelectorAll('[data-dept]').forEach(b => b.onclick = () => { D.tipo = b.dataset.dept; re(); });
+  if ($('#depnro')) $('#depnro').oninput = e => D.nro = e.target.value.trim();
+  if ($('#depmonto')) $('#depmonto').oninput = e => D.monto = parseInt(String(e.target.value).replace(/\D/g, ''), 10) || 0;
+  ['#depfoto','#depfotog'].forEach(k => { if ($(k)) $(k).onchange = e => { const f = e.target.files[0]; if (!f) return; R = R || {}; comprimir(f, '_depfoto', '#depprev', () => { D.foto = R._depfoto; R = null; }); }; });
+  if ($('#depcancel')) $('#depcancel').onclick = () => { D = null; re(); };
+  if ($('#depguardar')) $('#depguardar').onclick = async () => {
+    const er = t => $('#deperr').textContent = t;
+    if (!D.tipo) return er('Elige Caja Vecina o Servipag.');
+    if (String(D.nro).replace(/\s/g, '').length < 4) return er('Escribe el N° de transacción del voucher.');
+    if (!D.monto) return er('Escribe el monto depositado.');
+    if (!D.foto) return er('Saca o elige la foto del voucher.');
+    $('#depguardar').disabled = true; $('#depguardar').textContent = 'Guardando…';
+    try {
+      const r = await api('apiDeposito', { id: D.id, pin: S.pin, fecha: S.fecha, vehiculo: S.vehiculo, conductor: S.conductor, tipo: D.tipo, nro: D.nro, monto: D.monto, foto: D.foto });
+      if (!r || !r.ok) { er((r && r.msg) || 'No se pudo guardar'); $('#depguardar').disabled = false; $('#depguardar').textContent = 'Guardar depósito'; return; }
+      S.deps = r.deps || []; D = null; guardarDepsLocal(); toast('Depósito guardado ✓'); re();
+    } catch (e) { er('Sin señal: el depósito no se guardó. Busca señal y vuelve a tocar Guardar.'); $('#depguardar').disabled = false; $('#depguardar').textContent = 'Guardar depósito'; }
+  };
+  document.querySelectorAll('[data-depx]').forEach(b => b.onclick = async () => {
+    if (!confirm('¿Quitar este depósito?')) return;
+    try { const r = await api('apiQuitarDeposito', S.pin, b.dataset.depx, S.fecha, S.vehiculo); if (r && r.ok) { S.deps = r.deps || []; guardarDepsLocal(); re(); } else toast((r && r.msg) || 'No se pudo'); }
+    catch (e) { toast('Sin señal: intenta de nuevo'); }
+  });
+}
+function guardarDepsLocal(){ const g = ls.get('rep_ruta', null); if (g && g.fecha === S.fecha && g.vehiculo === S.vehiculo) { g.deps = S.deps; ls.set('rep_ruta', g); } }
 function pintarLiq(){
   const { filas, t } = liqLocal(), $$ = n => n ? pesos(n) : '';
   const fila = (k, v, cls) => `<tr${cls ? ` class="${cls}"` : ''}><td>${k}</td><td>${pesos(v)}</td></tr>`;
@@ -970,13 +1018,16 @@ function pintarLiq(){
     ${fila('Total Retorno Parcial', t.ret)}${fila('Total Nulos', t.nul)}${fila('Total Pago NCR', t.ncr)}${t.red ? fila('<span class="mini">Redondeo legal efectivo</span>', t.red) : ''}
     ${fila('Total Valor Liquidados', t.liq, 'tot')}<tr><td><b>Diferencia</b></td><td><b style="color:${t.dif ? 'var(--no)' : 'var(--ok)'}">${pesos(t.dif)}</b></td></tr></table>
     <div class="val ${t.dif || t.pend ? 'mal' : 'ok'}">${t.pend ? t.pend + ' facturas sin registrar. ' : ''}${t.dif && !t.pend ? 'Revisa: hay diferencia de ' + pesos(t.dif) : (t.pend ? '' : 'Cuadra ✓')}</div>
-    <div class="mini" style="margin-top:8px">💵 Efectivo a rendir en la oficina: <b>${pesos(t.ef)}</b></div>
-    ${S.soloLectura ? '' : `<label>Observación <span class="mini">(opcional)</span></label><textarea id="lobs"></textarea><button class="btn" id="lcerrar">Cerrar liquidación y generar documento</button><div id="lpdf"></div>`}
+    <table class="tliq" style="margin-top:10px">${fila('Total Contado (efectivo)', t.ef)}${fila('− Depósitos Caja Vecina / Servipag', t.dep)}${fila('<b>💵 Efectivo a entregar en la oficina</b>', t.efEnt, 'tot')}</table>
+    ${t.efEnt < 0 ? '<div class="val mal">Los depósitos suman más que el efectivo cobrado. Revisa los montos.</div>' : ''}
   </div>
+  ${depCard()}
+  ${S.soloLectura ? '' : `<div class="card"><label style="margin-top:0">Observación <span class="mini">(opcional)</span></label><textarea id="lobs"></textarea><button class="btn" id="lcerrar">Cerrar liquidación y generar documento</button><div id="lpdf"></div></div>`}
   <div class="card" style="padding:8px 6px"><div style="overflow-x:auto"><table class="tliq" style="min-width:640px;font-size:12px">
   <tr><th>RUT · Nombre</th><th>Factura</th><th>Valor</th><th>Efect.</th><th>Transf.</th><th>Cheque</th><th>Fecha</th><th>Ret. parcial</th><th>Nula</th><th>NCR</th></tr>
-  ${filas.map(f => `<tr><td><span class="est ${claseEst(f.p.estado)}">${f.p.Parada}</span> ${esc((f.p.Fantasia||f.p.Cliente).slice(0,20))}<br><span class="mini">${esc(f.p.RUT||'')}</span></td><td>${esc(f.p.Pedido)}</td><td>${pesos(f.v)}</td><td>${$$(f.ef)}</td><td>${$$(f.tr)}</td><td>${$$(f.ch)}</td><td>${esc(f.fch)}</td><td>${$$(f.ret)}</td><td>${$$(f.nul)}</td><td>${$$(f.ncr)}</td></tr>`).join('')}
+  ${filas.map(f => `<tr><td><span class="est ${claseEst(f.p.estado)}">${f.p.Parada}</span> ${esc((f.p.Fantasia||f.p.Cliente).slice(0,20))}<br><span class="mini">${esc(f.p.RUT||'')}</span></td><td>${esc(f.p.fac || f.p.Pedido)}</td><td>${pesos(f.v)}</td><td>${$$(f.ef)}</td><td>${$$(f.tr)}</td><td>${$$(f.ch)}</td><td>${esc(f.fch)}</td><td>${$$(f.ret)}</td><td>${$$(f.nul)}</td><td>${$$(f.ncr)}</td></tr>`).join('')}
   </table></div></div>`;
+  enlazarDep();
   if ($('#lcerrar')) $('#lcerrar').onclick = async () => {
     if (t.pend && !confirm('Quedan ' + t.pend + ' facturas sin registrar. ¿Cerrar igual?')) return;
     $('#lcerrar').disabled = true;
