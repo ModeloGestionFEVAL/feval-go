@@ -780,7 +780,7 @@ function actualizarGPSModal(fallo){
   pintarBloqueo();
 }
 /* v22: Parcial y No entregado solo EN el local (máx. 50 m) y con foto. Si no, se pide autorización al supervisor. */
-function exigeLocal(){ return R && (R.estado === 'PARCIAL' || R.estado === 'NO_ENTREGADO'); }
+function exigeLocal(){ return R && R.estado === 'NO_ENTREGADO'; }   /* v27: el Parcial ya no exige estar en el local */
 function bloqueo(){
   if (!exigeLocal()) return '';
   const rr = S.radioR || 50, d = distRegistro();
@@ -872,7 +872,7 @@ function guardarRegistro(){
   if (lejos() && !com) return $('#rerr').textContent = 'Estás lejos del cliente: explica por qué en el comentario.';
   if (R.estado === 'PARCIAL' && (R.p.items||[]).length && !Object.keys(R.items).length) return $('#rerr').textContent = 'Toca el producto que no se entregó completo.';
   if (bloqueo()) return $('#rerr').textContent = 'No puedes marcarlo desde aquí: ve al local o pide autorización al supervisor.';
-  if (exigeLocal() && !R.foto) return $('#rerr').textContent = 'Saca la foto del local: es obligatoria para Parcial y No entregado.';
+  if (exigeLocal() && !R.foto) return $('#rerr').textContent = 'Saca la foto del local: es obligatoria para No entregado.';
   const pr = problemaPago(); if (pr) return $('#rerr').textContent = pr;
   const item = armarItem(com), hora = item.hora, pago = item.pago, noEnt = item.noEnt;
   setCola(cola().concat([item]));
