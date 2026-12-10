@@ -51,6 +51,13 @@ a{color:inherit;text-decoration:none}
 .fila-p:last-child{border:0}
 .fila-p .t{flex:1;min-width:0}
 .fila-p .n1{font-weight:650;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.multi{margin-top:10px;border:2px solid #D98E04;background:#FFF6E3;border-radius:12px;padding:10px 12px}
+.multi .mt{font-weight:800;color:#8A5A00;font-size:13px;margin-bottom:6px}
+.multi .ml{display:flex;justify-content:space-between;font-size:14px;padding:3px 0}
+.multi .ml.tot{border-top:1px solid #E8C98A;margin-top:4px;padding-top:6px;font-weight:800}
+.b2{background:#FFF1D6;color:#8A5A00;border-radius:6px;padding:0 5px;font-weight:700;font-size:11px}
+.tfac tr.dh td{background:#EEF2F8;font-weight:800;font-size:12px;padding-top:8px}
+.tfac tr.sub td{font-size:12px;color:var(--sub);border-bottom:2px solid #D8DEE8}
 .fila-p .n3{font-size:11px;color:var(--sub);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .fila-p .n2{font-size:13px;color:var(--sub);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .fila-p .h{font-size:13px;color:var(--sub);text-align:right;flex:none}
@@ -448,8 +455,9 @@ function tarjeta(p, conBoton){
     ${p.Referencia ? `<div class="ref">Referencia: ${esc(p.Referencia)}</div>` : ''}
     ${p.Obs ? `<div class="ref" style="color:#8A5A00">⚠ ${esc(p.Obs)}</div>` : ''}
     <div class="chips">${chips.join('')}</div>
-    <div class="mini" style="margin-top:8px">Pedido ${esc(p.Pedido)}${p.RUT ? ' · RUT ' + esc(p.RUT) : ''}${p.Vendedor ? ' · Vendedor ' + esc(p.Territorio) + ' ' + esc(p.Vendedor) : ''}</div>
-    ${p.cobro ? `<div class="monto"><span class="mini">${p.cobroApp ? 'Monto factura (corregido)' : 'Monto factura'}${p.items && p.items.length ? ' · ' + p.items.length + ' productos' : ''}</span><b>${pesos(p.cobro)}</b></div>` : ''}${p.items && p.items.length ? `<button class="vfac" data-fac="${p.Parada}">🧾 Ver factura completa</button>` : ''}
+    <div class="mini" style="margin-top:8px">${nDocs(p) > 1 ? (p.docs[0].tipo === 'Pedido' ? 'Pedidos ' : 'Facturas ') : (p.docs && p.docs[0] && p.docs[0].tipo === 'Factura' ? 'Factura ' : 'Pedido ')}${esc(p.Pedido)}${p.RUT ? ' · RUT ' + esc(p.RUT) : ''}${p.Vendedor ? ' · Vendedor ' + esc(p.Territorio) + ' ' + esc(p.Vendedor) : ''}</div>
+    ${docsHTML(p)}
+    ${p.cobro ? `<div class="monto"><span class="mini">${p.cobroApp ? 'Monto factura (corregido)' : (nDocs(p) > 1 ? 'Total ' + nDocs(p) + ' facturas' : 'Monto factura')}${p.items && p.items.length ? ' · ' + p.items.length + ' productos' : ''}</span><b>${pesos(p.cobro)}</b></div>` : ''}${p.items && p.items.length ? `<button class="vfac" data-fac="${p.Parada}">🧾 Ver factura completa</button>` : ''}
     ${est}
     <div class="acciones c5">
       <a class="acc" target="_blank" href="${linkWaze(p)}"><b>🚗</b>Waze</a>
@@ -483,7 +491,7 @@ function pintarSiguiente(){
 function filaParada(p){
   return `<div class="fila-p" data-ver="${p.Parada}">
     <span class="num ${claseEst(p.estado)}">${p.Parada}</span>
-    <div class="t"><div class="n1">${esc(p.Cliente || p.Fantasia)}</div>${p.Fantasia && p.Fantasia !== p.Cliente ? `<div class="n3">${esc(p.Fantasia)}</div>` : ''}<div class="n2">${esc(p.Direccion)} · ${esc(p.Comuna)}</div></div>
+    <div class="t"><div class="n1">${esc(p.Cliente || p.Fantasia)}</div>${p.Fantasia && p.Fantasia !== p.Cliente ? `<div class="n3">${esc(p.Fantasia)}</div>` : ''}<div class="n2">${nDocs(p) > 1 ? `<span class="b2">📄 ${nDocs(p)} fact.</span> ` : ''}${esc(p.Direccion)} · ${esc(p.Comuna)}</div></div>
     <div class="h">${p.estado === 'PENDIENTE' ? esc(p.Llega) : `<span class="est ${claseEst(p.estado)}">${ESTADOS[claseEst(p.estado)]}</span><br>${esc(p.horaReal||'')}`}</div>
   </div>`;
 }
@@ -497,19 +505,31 @@ function pintarLista(){
   enlazarFilas();
 }
 /* v11: la factura completa de la parada (productos, cantidades y totales) */
+/* v28: varias facturas en una misma parada */
+function docsHTML(p){
+  const D = p.docs || []; if (D.length < 2) return '';
+  const tipo = D[0].tipo === 'Pedido' ? 'PEDIDOS' : 'FACTURAS';
+  return `<div class="multi"><div class="mt">📄 ${D.length} ${tipo} EN ESTA PARADA · entrega y cobra ${D.length === 2 ? 'las dos' : 'todas'}</div>
+    ${D.map(d => `<div class="ml"><span>N° ${esc(d.n)}${d.ni ? ' · ' + d.ni + ' prod.' : ''}</span><b>${d.m ? pesos(d.m) : '—'}</b></div>`).join('')}
+    <div class="ml tot"><span>Total a cobrar</span><b>${pesos(p.cobro || D.reduce((a, d) => a + (d.m || 0), 0))}</b></div></div>`;
+}
+function nDocs(p){ return (p.docs || []).length; }
 function verFactura(n){
   const p = S.paradas.find(x => x.Parada === n); if (!p || !(p.items||[]).length) return;
   const tot = p.items.reduce((a, x) => a + (x.t||0), 0), neto = Math.round(tot / 1.19);
   const m = document.createElement('div'); m.className = 'modal'; m.style.zIndex = 60;
   m.innerHTML = `<div class="hoja"><div class="asa"></div>
-    <div class="card"><div class="mini">FACTURA · PARADA ${p.Parada}</div>
+    <div class="card"><div class="mini">${nDocs(p) > 1 ? nDocs(p) + ' FACTURAS' : 'FACTURA'} · PARADA ${p.Parada}</div>
     <div style="font-size:19px;font-weight:800;margin-top:2px">${esc(p.Cliente || '')}</div>
     ${p.Fantasia ? `<div class="mini">${esc(p.Fantasia)}</div>` : ''}
     <div class="mini" style="margin-top:4px">${esc(p.Direccion || '')}${p.Comuna ? ', ' + esc(p.Comuna) : ''}</div>
     <div class="mini">Pedido ${esc(p.Pedido || '')}${p.RUT ? ' · RUT ' + esc(p.RUT) : ''}${p.FormaPago ? ' · Paga: ' + esc(p.FormaPago) : ''}</div>
     <table class="tfac"><tr><th class="n">Cant.</th><th>Producto</th><th class="n">Total</th></tr>
-    ${p.items.map(it => `<tr><td class="n">${esc(it.q)}</td><td>${esc(it.n)}${it.c ? `<div class="mini">Cód. ${esc(it.c)}</div>` : ''}</td><td class="n">${pesos(it.t)}</td></tr>`).join('')}
-    <tr class="tot"><td></td><td>Total factura</td><td class="n">${pesos(tot)}</td></tr></table>
+    ${(nDocs(p) > 1 ? p.docs : [{ n: null }]).map(d => { const L = d.n == null ? p.items : p.items.filter(it => it.d === d.n), st = L.reduce((a, x) => a + (x.t||0), 0);
+      return (d.n == null ? '' : `<tr class="dh"><td colspan="3">${d.tipo === 'Pedido' ? 'Pedido' : 'Factura'} N° ${esc(d.n)}</td></tr>`) +
+        L.map(it => `<tr><td class="n">${esc(it.q)}</td><td>${esc(it.n)}${it.c ? `<div class="mini">Cód. ${esc(it.c)}</div>` : ''}</td><td class="n">${pesos(it.t)}</td></tr>`).join('') +
+        (d.n == null ? '' : `<tr class="sub"><td></td><td>Subtotal N° ${esc(d.n)}</td><td class="n">${pesos(st)}</td></tr>`); }).join('')}
+    <tr class="tot"><td></td><td>${nDocs(p) > 1 ? 'Total ' + nDocs(p) + ' facturas' : 'Total factura'}</td><td class="n">${pesos(tot)}</td></tr></table>
     <div class="mini" style="margin-top:6px">Neto ${pesos(neto)} · IVA 19 % ${pesos(tot - neto)} · ${p.items.length} ${p.items.length === 1 ? 'producto' : 'productos'}</div></div>
     <button class="btn sec" id="cerrarf">Cerrar</button></div>`;
   m.onclick = e => { if (e.target === m) m.remove(); };
@@ -566,10 +586,11 @@ function abrirRegistro(n){
   const m = document.createElement('div'); m.className = 'modal'; m.id = 'mreg';
   m.innerHTML = `<div class="hoja"><div class="asa"></div>
     <div class="card">
-      <div class="etq">Parada ${p.Parada} · Pedido ${esc(p.Pedido)}</div>
+      <div class="etq">Parada ${p.Parada} · ${nDocs(p) > 1 ? nDocs(p) + ' facturas: ' : 'Pedido '}${esc(p.Pedido)}</div>
       <div class="cliente" style="font-size:18px">${esc(p.Cliente || p.Fantasia)}</div>
       ${p.Fantasia && p.Fantasia !== p.Cliente ? `<div class="fant">${esc(p.Fantasia)}</div>` : ''}
       <div class="mini">${esc(p.Direccion)}, ${esc(p.Comuna)}</div>
+      ${docsHTML(p)}
       <label>¿Cómo quedó la entrega?</label>
       <div class="estados">
         <button data-e="ENTREGADO" class="ENTREGADO">✅<br>Entregado</button>
