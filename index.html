@@ -31,7 +31,7 @@ a{color:inherit;text-decoration:none}
 .card{background:var(--card);border-radius:14px;box-shadow:0 1px 3px rgba(16,30,60,.08);padding:14px;margin-bottom:12px}
 .etq{font-size:12px;color:var(--sub);text-transform:uppercase;letter-spacing:.4px;font-weight:600}
 .cliente{font-size:20px;font-weight:750;margin:4px 0 2px;line-height:1.25}
-.fant{color:var(--azul);font-weight:600;font-size:14px}
+.fant{color:var(--sub);font-weight:500;font-size:11px;margin-top:1px}
 .dir{font-size:16px;margin-top:8px}
 .ref{color:var(--sub);font-size:14px;margin-top:2px}
 .chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
@@ -51,6 +51,7 @@ a{color:inherit;text-decoration:none}
 .fila-p:last-child{border:0}
 .fila-p .t{flex:1;min-width:0}
 .fila-p .n1{font-weight:650;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.fila-p .n3{font-size:11px;color:var(--sub);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .fila-p .n2{font-size:13px;color:var(--sub);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .fila-p .h{font-size:13px;color:var(--sub);text-align:right;flex:none}
 .est{font-size:11.5px;font-weight:700}
@@ -442,7 +443,7 @@ function tarjeta(p, conBoton){
   <div class="card">${autc}
     <div class="cab"><span class="etq">Parada ${p.Parada} de ${S.paradas.length}${dist}</span><span class="num ${claseEst(p.estado)}">${p.Parada}</span></div>
     <div class="cliente">${esc(p.Cliente)}</div>
-    ${p.Fantasia ? `<div class="fant">${esc(p.Fantasia)}</div>` : ''}
+    ${p.Fantasia && p.Fantasia !== p.Cliente ? `<div class="fant">${esc(p.Fantasia)}</div>` : ''}
     <div class="dir">📍 ${esc(p.Direccion)}, ${esc(p.Comuna)}</div>
     ${p.Referencia ? `<div class="ref">Referencia: ${esc(p.Referencia)}</div>` : ''}
     ${p.Obs ? `<div class="ref" style="color:#8A5A00">⚠ ${esc(p.Obs)}</div>` : ''}
@@ -482,7 +483,7 @@ function pintarSiguiente(){
 function filaParada(p){
   return `<div class="fila-p" data-ver="${p.Parada}">
     <span class="num ${claseEst(p.estado)}">${p.Parada}</span>
-    <div class="t"><div class="n1">${esc(p.Fantasia || p.Cliente)}</div><div class="n2">${esc(p.Direccion)} · ${esc(p.Comuna)}</div></div>
+    <div class="t"><div class="n1">${esc(p.Cliente || p.Fantasia)}</div>${p.Fantasia && p.Fantasia !== p.Cliente ? `<div class="n3">${esc(p.Fantasia)}</div>` : ''}<div class="n2">${esc(p.Direccion)} · ${esc(p.Comuna)}</div></div>
     <div class="h">${p.estado === 'PENDIENTE' ? esc(p.Llega) : `<span class="est ${claseEst(p.estado)}">${ESTADOS[claseEst(p.estado)]}</span><br>${esc(p.horaReal||'')}`}</div>
   </div>`;
 }
@@ -566,7 +567,8 @@ function abrirRegistro(n){
   m.innerHTML = `<div class="hoja"><div class="asa"></div>
     <div class="card">
       <div class="etq">Parada ${p.Parada} · Pedido ${esc(p.Pedido)}</div>
-      <div class="cliente" style="font-size:18px">${esc(p.Fantasia || p.Cliente)}</div>
+      <div class="cliente" style="font-size:18px">${esc(p.Cliente || p.Fantasia)}</div>
+      ${p.Fantasia && p.Fantasia !== p.Cliente ? `<div class="fant">${esc(p.Fantasia)}</div>` : ''}
       <div class="mini">${esc(p.Direccion)}, ${esc(p.Comuna)}</div>
       <label>¿Cómo quedó la entrega?</label>
       <div class="estados">
@@ -1031,7 +1033,7 @@ function pintarLiq(){
   ${S.soloLectura ? '' : `<div class="card"><label style="margin-top:0">Observación <span class="mini">(opcional)</span></label><textarea id="lobs"></textarea><button class="btn" id="lcerrar">Cerrar liquidación y generar documento</button><div id="lpdf"></div></div>`}
   <div class="card" style="padding:8px 6px"><div style="overflow-x:auto"><table class="tliq" style="min-width:640px;font-size:12px">
   <tr><th>RUT · Nombre</th><th>Factura</th><th>Valor</th><th>Efect.</th><th>Transf.</th><th>Cheque</th><th>Fecha</th><th>Ret. parcial</th><th>Nula</th><th>NCR</th></tr>
-  ${filas.map(f => `<tr><td><span class="est ${claseEst(f.p.estado)}">${f.p.Parada}</span> ${esc((f.p.Fantasia||f.p.Cliente).slice(0,20))}<br><span class="mini">${esc(f.p.RUT||'')}</span></td><td>${esc(f.p.fac || f.p.Pedido)}</td><td>${pesos(f.v)}</td><td>${$$(f.ef)}</td><td>${$$(f.tr)}</td><td>${$$(f.ch)}</td><td>${esc(f.fch)}</td><td>${$$(f.ret)}</td><td>${$$(f.nul)}</td><td>${$$(f.ncr)}</td></tr>`).join('')}
+  ${filas.map(f => `<tr><td><span class="est ${claseEst(f.p.estado)}">${f.p.Parada}</span> ${esc((f.p.Cliente||f.p.Fantasia||'').slice(0,24))}<br><span class="mini">${esc(f.p.RUT||'')}</span></td><td>${esc(f.p.fac || f.p.Pedido)}</td><td>${pesos(f.v)}</td><td>${$$(f.ef)}</td><td>${$$(f.tr)}</td><td>${$$(f.ch)}</td><td>${esc(f.fch)}</td><td>${$$(f.ret)}</td><td>${$$(f.nul)}</td><td>${$$(f.ncr)}</td></tr>`).join('')}
   </table></div></div>`;
   enlazarDep();
   if ($('#lcerrar')) $('#lcerrar').onclick = async () => {
