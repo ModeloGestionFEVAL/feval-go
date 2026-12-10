@@ -708,6 +708,12 @@ function compsDe(it){
     const tot = out.reduce((a, c) => a + c.u, 0);
     if (!out.length || tot < 2 || tot > 300) out = [];
   }
+  /* v31: una CAJA se puede abrir en lo que trae (ej. "NESCAFE CAPPUCCINO 6(8x14g) · CAJA" = 6 displays;
+     "Galletas McKay 30 x 120 GRM · CAJA" = 30 paquetes), para un parcial de "llevé 1 display de la caja" */
+  if (!out.length && /·\s*CAJA\s*$/i.test(t)) {
+    const m = t.match(/(\d+)\s*(?:\(|[xX]\s*\d)/);
+    if (m && +m[1] >= 2 && +m[1] <= 200) out = [{ n: /\(/.test(t.slice(m.index, m.index + m[0].length + 1)) ? 'displays' : 'unidades', u: +m[1] }];
+  }
   if (!out.length) out = [{ n: '', u: 1 }];
   COMPS[t] = out; return out;
 }
