@@ -843,6 +843,7 @@ function pintarPago(){
     <div id="rmonto"></div>
     <label>¿Cómo pagó? <span class="mini">· cliente ${R.p.condicion === 'CHEQUE' ? 'con cheque' + (R.p.chequeAFecha ? ' a fecha' : ' al día') : 'de efectivo'}</span></label>
     <div class="pagos" style="grid-template-columns:repeat(${formasPago().length},1fr)">${formasPago().map(f => `<button data-f="${f}" class="${R.forma===f?'sel':''}">${{Efectivo:'💵',Transferencia:'💸',Cheque:'🧾',Mixto:'💵+💸'}[f]}<br>${f}</button>`).join('')}</div>
+    <div class="pagos" style="grid-template-columns:1fr;margin-top:6px"><button data-f="Vendedor" class="${R.forma==='Vendedor'?'sel':''}">🧑‍💼 No cobro yo · <u>Cheque cobro vendedor</u></button></div>
     <div id="rpagodet"></div>`;
   alMf(); pintarMonto();
   $('#rncr').onchange = e => { R.ncr = Math.min(numIn(e.target.value), montoBase() || numIn(e.target.value)); pintarPago(); };
@@ -855,6 +856,10 @@ function pintarPago(){
   if (f === 'Cheque') h += `<div class="mini" style="margin-top:8px">El cheque va por el total: <b id="rchtot">${pesos(aCobrar())}</b></div>
     <label>Fecha del cheque <span class="mini">(obligatoria${R.p.chequeAFecha ? ': cheque a fecha' : '; al día = hoy'})</span></label><input id="rfch" type="date" value="${R.fechaCheque || (R.p.chequeAFecha ? '' : S.fecha)}">
     <label>N° de cheque <span class="mini">(obligatorio)</span></label><input id="rnch" inputmode="numeric" value="${esc(R.nroCheque)}">`;
+  if (f === 'Vendedor') h += `<div class="val" style="background:#FFF6E0;color:#7A4B00;margin-top:8px">No cobras nada: la condición de pago es <b>cheque cobro vendedor</b> y el cheque lo retira el vendedor.
+    Queda en tu liquidación como <b>Crédito</b> (${pesos(aCobrar())}) y se avisa a Cobranzas.</div>
+    <label>📷 Foto de la factura donde se lea la condición de pago <span class="mini">(obligatoria)</span></label>
+    ${fotoBtns('rfpago')}<div id="rprevpago">${R.fotoPago ? `<img src="${R.fotoPago}" style="width:100%;border-radius:10px;margin-top:8px">` : ''}</div>`;
   if (f === 'Transferencia' || f === 'Cheque' || f === 'Mixto') h += `<label>📷 Foto del ${f === 'Cheque' ? 'cheque' : 'comprobante de transferencia'} <span class="mini">(obligatoria)</span></label>
     ${fotoBtns('rfpago')}<div id="rprevpago">${R.fotoPago ? `<img src="${R.fotoPago}" style="width:100%;border-radius:10px;margin-top:8px">` : ''}</div>`;
   h += '<div id="rval"></div>';
@@ -872,6 +877,7 @@ function problemaPago(){
   if (!R.estado || R.estado === 'NO_ENTREGADO') return '';
   if (!R.forma) return 'Elige cómo pagó el cliente.';
   const ac = aCobrar(), f = R.forma;
+  if (f === 'Vendedor') return R.fotoPago ? '' : 'Falta la foto de la factura (donde diga la condición de pago).';
   if (f === 'Cheque') {
     if (!R.fotoPago) return 'Falta la foto del cheque.';
     if (!R.fechaCheque) return 'Falta la fecha del cheque.';
@@ -1007,7 +1013,7 @@ function guardarRegistro(){
   const mfNuevo = (R.mf && R.mf !== R.p.cobro) ? R.mf : 0;   // lo que cambia en pantalla al guardar
   if (mfNuevo) { if (!R.p.cobroApp) R.p.cobroApp = R.p.cobro || 0; R.p.cobro = mfNuevo; }
   R.p.estado = R.estado; R.p.motivo = R.motivo; R.p.horaReal = hora; R.p.pago = item.pagoLocal; R.p.aut = null;
-  const avisar = (pago.tr || pago.ch) ? { p: R.p, pago: pago, hora: hora, id: item.id, foto: R.fotoPago } : null;
+  const avisar = (pago.tr || pago.ch || /vendedor/i.test(pago.forma || '')) ? { p: R.p, pago: pago, hora: hora, id: item.id, foto: R.fotoPago, ac: item.pagoLocal.aCobrar } : null;
   const g = ls.get('rep_ruta', null);
   if (g && g.fecha === S.fecha && g.vehiculo === S.vehiculo) { const q = g.paradas.find(x => x.Parada === R.p.Parada); if (q) { q.estado = R.estado; q.motivo = R.motivo; q.horaReal = hora; q.aut = null; if (mfNuevo) { q.cobroApp = R.p.cobroApp; q.cobro = mfNuevo; } } ls.set('rep_ruta', g); }
   $('#mreg').remove(); R = null;
@@ -1018,7 +1024,7 @@ function guardarRegistro(){
 function armarItem(com){
   const hora = horaAhora();
   const ac = aCobrar(), f = R.forma, noEnt = noEntregado();
-  const pago = R.estado === 'NO_ENTREGADO' ? {} : { forma: f, ef: f === 'Efectivo' || f === 'Mixto' ? R.ef : 0,
+  const pago = R.estado === 'NO_ENTREGADO' ? {} : { forma: f === 'Vendedor' ? 'Cheque cobro vendedor' : f, ef: f === 'Efectivo' || f === 'Mixto' ? R.ef : 0,
     tr: f === 'Transferencia' ? ac : (f === 'Mixto' ? R.tr : 0), ch: f === 'Cheque' ? ac : 0, nroCheque: f === 'Cheque' ? R.nroCheque : '',
     ncr: R.ncr || 0, fechaCheque: f === 'Cheque' ? R.fechaCheque : '' };
   const items = (R.p.items||[]).map((it, i) => { if (!R.items[i]) return null;
@@ -1061,6 +1067,7 @@ async function avisarCobranzas(a){
   if (g.tr) partes.push('💸 TRANSFERENCIA ' + pesos(g.tr));
   if (g.ch) partes.push('🧾 CHEQUE ' + pesos(g.ch) + (g.nroCheque ? ' (N° ' + g.nroCheque + ')' : ''));
   if (g.ef) partes.push('💵 Efectivo ' + pesos(g.ef));
+  if (/vendedor/i.test(g.forma || '')) partes.push('🧑‍💼 CHEQUE COBRO VENDEDOR ' + pesos(+a.ac || 0) + ' (el transportista NO cobró; foto de la factura)');
   const txt = partes.join(' + ') + '\nCliente: ' + (p.RUT||'') + ' · ' + (p.Cliente||'') + '\nPedido/Factura: ' + p.Pedido +
     '\nVendedor: ' + (p.Territorio||'') + ' ' + (p.Vendedor||'') + '\nTransporte: Ruta ' + S.vehiculo + ' · ' + S.conductor + ' · ' + S.fecha + ' ' + a.hora +
     '\nComprobante: ' + (url || 'guardado en FEVAL GO, se sube apenas haya señal');
@@ -1091,8 +1098,9 @@ function liqLocal(){
     t.fact += v; if (p.RUT) t.cli[p.RUT] = 1; if (p.estado === 'PENDIENTE') t.pend++;
     if (g) { f.ef = g.ef||0; f.tr = g.tr||0; f.ch = g.ch||0; f.fch = g.fch||''; f.ncr = g.ncr||0;
       if (p.estado === 'NO_ENTREGADO') f.nul = v; else f.ret = g.noEnt||0;
+      if (p.estado !== 'NO_ENTREGADO' && /vendedor/i.test(g.forma || '')) f.cred = +g.aCobrar||0;   // v34: cheque cobro vendedor = crédito
       const ac = +g.aCobrar||0, pag = f.ef + f.tr + f.ch; if (f.ef && pag !== ac && pag === redondeo(ac)) t.red += pag - ac; }
-    t.ef += f.ef; t.tr += f.tr; t.ch += f.ch; t.ret += f.ret; t.nul += f.nul; t.ncr += f.ncr;
+    t.ef += f.ef; t.tr += f.tr; t.ch += f.ch; t.cred += f.cred||0; t.ret += f.ret; t.nul += f.nul; t.ncr += f.ncr;
     return f;
   });
   t.liq = t.ef + t.tr + t.ch + t.cred + t.ret + t.nul + t.ncr; t.dif = t.fact + t.red - t.liq;
