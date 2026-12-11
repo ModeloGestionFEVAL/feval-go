@@ -1565,14 +1565,87 @@ function pintarMotivos(){
   document.querySelectorAll('[data-mt]').forEach(b => b.onclick = () => { M.tipo = b.dataset.mt; M.mot = ''; M.abierto = {}; pintarMotivos(); });
   document.querySelectorAll('[data-mm]').forEach(b => b.onclick = () => { M.mot = b.dataset.mm; M.abierto = {}; pintarMotivos(); });
   document.querySelectorAll('[data-mv]').forEach(b => b.onclick = () => { const v = b.dataset.mv; if (M.abierto[v]) delete M.abierto[v]; else M.abierto[v] = 1; pintarMotivos(); });
-  $('#mocsv').onclick = () => {
-    const q = x => '"' + String(x == null ? '' : x).replace(/"/g, '""') + '"';
-    const filas = [['Fecha', 'Tipo', 'Motivo', 'Vendedor', 'Territorio', 'Cliente', 'RUT', 'Pedido/Factura', 'Ruta', 'Parada', 'Transportista', 'Monto no entregado', 'Comentario']]
-      .concat(fil.map(f => [f.f, f.est === 'PARCIAL' ? 'Parcial' : 'Rechazo', f.mot, f.vend, f.terr, f.cli, f.rut, f.ped, f.veh, f.par, f.cond, f.monto, f.com]));
-    const csv = '\ufeff' + filas.map(r => r.map(q).join(';')).join('\r\n');
-    const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
-    a.download = 'Rechazos_' + M.desde + (M.hasta !== M.desde ? '_al_' + M.hasta : '') + (M.mot ? '_' + M.mot.replace(/[^\w]+/g, '_') : '') + '.csv'; a.click();
+  $('#mocsv').onclick = async () => { const b = $('#mocsv'); b.disabled = true; b.textContent = 'Armando planilla…';
+    try { await planillaMotivos(base, fil); } catch (e) { toast('No se pudo armar la planilla: ' + (e && e.message || e), 4000); }
+    b.disabled = false; b.textContent = '⬇️ Descargar planilla (Excel)'; };
+}
+/* v41: planilla Excel con formato (encabezado azul FEVAL, filtros, montos, totales) */
+function cargarExcelJS(){ return window.ExcelJS ? Promise.resolve() : new Promise((ok, no) => { const sc = document.createElement('script');
+  sc.src = 'https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js'; sc.onload = ok; sc.onerror = () => no(new Error('sin conexión para descargar el generador de Excel')); document.head.appendChild(sc); }); }
+async function planillaMotivos(base, fil){
+  await cargarExcelJS();
+  const M = S.mo, AZ = 'FF0B2A55', AZ2 = 'FF184F95', ORO = 'FFC49A4A', ZEB = 'FFF3F6FB', LIN = 'FFDDE3EC';
+  const wb = new ExcelJS.Workbook(); wb.creator = 'FEVAL GO'; wb.created = new Date();
+  const periodo = M.desde === M.hasta ? fechaLarga(M.desde) : fechaCorta(M.desde) + ' al ' + fechaCorta(M.hasta);
+  const tipo = { NO_ENTREGADO: 'Rechazos', PARCIAL: 'Parciales', TODOS: 'Rechazos y parciales' }[M.tipo];
+  const CLP = '"$"#,##0', borde = { top: { style: 'thin', color: { argb: LIN } }, bottom: { style: 'thin', color: { argb: LIN } }, left: { style: 'thin', color: { argb: LIN } }, right: { style: 'thin', color: { argb: LIN } } };
+  const titulo = (ws, cols, sub) => {
+    ws.mergeCells(1, 1, 1, cols); ws.mergeCells(2, 1, 2, cols); ws.mergeCells(3, 1, 3, cols);
+    const t = ws.getCell(1, 1); t.value = 'FEVAL GO · ' + tipo; t.font = { name: 'Arial', size: 16, bold: true, color: { argb: 'FFFFFFFF' } };
+    const s2 = ws.getCell(2, 1); s2.value = sub; s2.font = { name: 'Arial', size: 10.5, color: { argb: 'FFE9D7A8' } };
+    const s3 = ws.getCell(3, 1); s3.value = 'Generado ' + new Date().toLocaleString('es-CL') + ' · Contiene datos de clientes de FEVAL: no reenviar fuera de FEVAL.'; s3.font = { name: 'Arial', size: 9, italic: true, color: { argb: 'FFB9C8E3' } };
+    [1, 2, 3].forEach(r => { for (let c = 1; c <= cols; c++) ws.getCell(r, c).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: AZ } }; });
+    ws.getRow(1).height = 28; ws.getRow(2).height = 18; ws.getRow(3).height = 16;
+    for (let c = 1; c <= cols; c++) ws.getCell(4, c).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: ORO } }; ws.getRow(4).height = 4;
   };
+  const tabla = (ws, fila, cab, datos, fmt, totales) => {
+    const hr = ws.getRow(fila); cab.forEach((h, k) => { const c = hr.getCell(k + 1); c.value = h; c.font = { name: 'Arial', bold: true, size: 10, color: { argb: 'FFFFFFFF' } };
+      c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: AZ2 } }; c.alignment = { vertical: 'middle', horizontal: fmt[k] ? 'right' : 'left', wrapText: true }; c.border = borde; }); hr.height = 22;
+    datos.forEach((d, n) => { const r = ws.getRow(fila + 1 + n); d.forEach((v, k) => { const c = r.getCell(k + 1); c.value = v; c.font = { name: 'Arial', size: 10 }; c.border = borde;
+      if (fmt[k] === 'clp') c.numFmt = CLP; if (fmt[k] === 'pct') c.numFmt = '0.0%'; c.alignment = { vertical: 'top', horizontal: fmt[k] ? 'right' : 'left', wrapText: k === d.length - 1 && !fmt[k] };
+      if (n % 2) c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: ZEB } }; }); });
+    let ult = fila + datos.length;
+    if (totales) { const r = ws.getRow(ult + 1); totales.forEach((v, k) => { const c = r.getCell(k + 1); c.value = v; c.font = { name: 'Arial', bold: true, size: 10.5, color: { argb: AZ } };
+      c.border = { top: { style: 'medium', color: { argb: AZ } } }; if (fmt[k] === 'clp') c.numFmt = CLP; if (fmt[k] === 'pct') c.numFmt = '0.0%'; c.alignment = { horizontal: fmt[k] ? 'right' : 'left' }; }); ult++; }
+    return ult;
+  };
+  const subtit = (ws, fila, txt, cols) => { const c = ws.getCell(fila, 1); c.value = txt; c.font = { name: 'Arial', bold: true, size: 12, color: { argb: AZ } };
+    for (let k = 1; k <= cols; k++) ws.getCell(fila, k).border = { bottom: { style: 'medium', color: { argb: ORO } } }; ws.getRow(fila).height = 20; };
+  const sum = a => a.reduce((x, f) => x + f.monto, 0);
+  // ---------- Resumen
+  const R1 = wb.addWorksheet('Resumen', { pageSetup: { paperSize: 9, orientation: 'landscape', fitToPage: true, fitToWidth: 1, fitToHeight: 0, margins: { left: .4, right: .4, top: .5, bottom: .5, header: .2, footer: .2 } }, views: [{ showGridLines: false }] });
+  R1.columns = [{ width: 34 }, { width: 14 }, { width: 12 }, { width: 16 }, { width: 12 }, { width: 30 }];
+  titulo(R1, 6, periodo + (M.mot ? ' · Motivo: ' + M.mot : ''));
+  const kp = [['Pedidos', fil.length], ['Monto no entregado', sum(fil)], ['Clientes', new Set(fil.map(f => f.rut || f.cli)).size], ['Vendedores', new Set(fil.map(f => f.vend)).size]];
+  kp.forEach((k, n) => { const r = 6 + n; const a = R1.getCell(r, 1), b = R1.getCell(r, 2); a.value = k[0]; b.value = k[1];
+    a.font = { name: 'Arial', size: 10, color: { argb: 'FF5B6578' } }; b.font = { name: 'Arial', bold: true, size: 12, color: { argb: AZ } }; if (n === 1) b.numFmt = CLP; b.alignment = { horizontal: 'right' }; });
+  let y = 11; subtit(R1, y, 'Por motivo', 4);
+  const pm = {}; base.forEach(f => { const o = pm[f.mot] = pm[f.mot] || { n: 0, m: 0 }; o.n++; o.m += f.monto; });
+  const mots = Object.keys(pm).sort((a, b) => pm[b].n - pm[a].n);
+  y = tabla(R1, y + 1, ['Motivo', 'Pedidos', '% pedidos', 'Monto'], mots.map(m => [m, pm[m].n, base.length ? pm[m].n / base.length : 0, pm[m].m]), ['', 'n', 'pct', 'clp'], ['Total', base.length, base.length ? 1 : 0, sum(base)]);
+  y += 2; subtit(R1, y, 'Por vendedor' + (M.mot ? ' · ' + M.mot : ''), 6);
+  const pv = {}; fil.forEach(f => { const o = pv[f.vend] = pv[f.vend] || { n: 0, m: 0, terr: f.terr, mm: {} }; o.n++; o.m += f.monto; o.mm[f.mot] = (o.mm[f.mot] || 0) + 1; });
+  const vs = Object.keys(pv).sort((a, b) => pv[b].n - pv[a].n || pv[b].m - pv[a].m);
+  y = tabla(R1, y + 1, ['Vendedor', 'Territorio', 'Pedidos', 'Monto', '% del total', 'Motivo principal'],
+    vs.map(v => { const o = pv[v], top = Object.keys(o.mm).sort((a, b) => o.mm[b] - o.mm[a])[0]; return [v, o.terr, o.n, o.m, fil.length ? o.n / fil.length : 0, top + ' (' + o.mm[top] + ')']; }),
+    ['', '', 'n', 'clp', 'pct', ''], ['Total', '', fil.length, sum(fil), fil.length ? 1 : 0, '']);
+  const pd = {}; fil.forEach(f => { const o = pd[f.f] = pd[f.f] || { n: 0, m: 0 }; o.n++; o.m += f.monto; });
+  const ds = Object.keys(pd).sort();
+  if (ds.length > 1) { y += 2; subtit(R1, y, 'Por día', 3); y = tabla(R1, y + 1, ['Día', 'Pedidos', 'Monto'], ds.map(d => [fechaCorta(d), pd[d].n, pd[d].m]), ['', 'n', 'clp'], ['Total', fil.length, sum(fil)]); }
+  // ---------- Vendedor x motivo
+  const R2 = wb.addWorksheet('Vendedor x motivo', { pageSetup: { paperSize: 9, orientation: 'landscape', fitToPage: true, fitToWidth: 1, fitToHeight: 0, margins: { left: .4, right: .4, top: .5, bottom: .5, header: .2, footer: .2 } }, views: [{ state: 'frozen', xSplit: 2, ySplit: 5, showGridLines: false }] });
+  const pv2 = {}; base.forEach(f => { const o = pv2[f.vend] = pv2[f.vend] || { terr: f.terr, n: 0, m: 0, mm: {} }; o.n++; o.m += f.monto; o.mm[f.mot] = (o.mm[f.mot] || 0) + 1; });
+  const vs2 = Object.keys(pv2).sort((a, b) => pv2[b].n - pv2[a].n);
+  R2.columns = [{ width: 28 }, { width: 11 }].concat(mots.map(() => ({ width: 14 }))).concat([{ width: 10 }, { width: 15 }]);
+  titulo(R2, mots.length + 4, periodo + ' · cantidad de pedidos por vendedor y motivo');
+  tabla(R2, 5, ['Vendedor', 'Territorio'].concat(mots).concat(['Total', 'Monto']),
+    vs2.map(v => [v, pv2[v].terr].concat(mots.map(m => pv2[v].mm[m] || null)).concat([pv2[v].n, pv2[v].m])),
+    ['', ''].concat(mots.map(() => 'n')).concat(['n', 'clp']),
+    ['Total', ''].concat(mots.map(m => pm[m].n)).concat([base.length, sum(base)]));
+  R2.getRow(5).height = 34;
+  // ---------- Detalle
+  const R3 = wb.addWorksheet('Detalle', { pageSetup: { paperSize: 9, orientation: 'landscape', fitToPage: true, fitToWidth: 1, fitToHeight: 0, margins: { left: .4, right: .4, top: .5, bottom: .5, header: .2, footer: .2 } }, views: [{ state: 'frozen', ySplit: 5, showGridLines: false }] });
+  R3.columns = [{ width: 11 }, { width: 10 }, { width: 24 }, { width: 24 }, { width: 10 }, { width: 32 }, { width: 13 }, { width: 13 }, { width: 7 }, { width: 8 }, { width: 22 }, { width: 14 }, { width: 44 }];
+  titulo(R3, 13, periodo + (M.mot ? ' · Motivo: ' + M.mot : '') + ' · ' + fil.length + ' pedidos');
+  const fin = tabla(R3, 5, ['Fecha', 'Tipo', 'Motivo', 'Vendedor', 'Territorio', 'Cliente', 'RUT', 'Pedido / Factura', 'Ruta', 'Parada', 'Transportista', 'Monto no entregado', 'Comentario'],
+    fil.map(f => [f.f.split('-').reverse().join('-'), f.est === 'PARCIAL' ? 'Parcial' : 'Rechazo', f.mot, f.vend, f.terr, f.cli, f.rut, f.ped, f.veh, f.par, f.cond, f.monto, f.com]),
+    ['', '', '', '', '', '', '', '', 'n', 'n', '', 'clp', ''], ['Total', '', '', '', '', '', '', '', '', '', '', sum(fil), '']);
+  R3.autoFilter = { from: { row: 5, column: 1 }, to: { row: 5 + fil.length, column: 13 } };
+  R3.getRow(5).height = 30;
+  const buf = await wb.xlsx.writeBuffer();
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([buf], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }));
+  a.download = 'FEVAL GO ' + tipo + ' ' + M.desde + (M.hasta !== M.desde ? ' al ' + M.hasta : '') + (M.mot ? ' ' + M.mot.replace(/[^\w áéíóúñÁÉÍÓÚÑ]+/g, ' ').trim() : '') + '.xlsx';
+  document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 4000);
 }
 function ponerBarra(act){
   const v = document.getElementById('barrasup'); if (v) v.remove();
