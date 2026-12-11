@@ -58,6 +58,10 @@ a{color:inherit;text-decoration:none}
 .b2{background:#FFF1D6;color:#8A5A00;border-radius:6px;padding:0 5px;font-weight:700;font-size:11px}
 .tfac tr.dh td{background:#EEF2F8;font-weight:800;font-size:12px;padding-top:8px}
 .tfac tr.sub td{font-size:12px;color:var(--sub);border-bottom:2px solid #D8DEE8}
+.dpres{display:flex;flex-direction:column;gap:6px;margin-top:8px}
+.dpres button{text-align:left;border:1px solid #D8DEE8;background:#F6F8FB;border-radius:10px;padding:8px 10px;font:inherit;font-size:14px}
+.dpres button span{display:block;font-size:12px;color:var(--sub);margin-top:2px}
+.dpflash{box-shadow:0 0 0 3px #D98E04 !important;transition:box-shadow .3s}
 .fila-p .n3{font-size:11px;color:var(--sub);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .fila-p .n2{font-size:13px;color:var(--sub);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .fila-p .h{font-size:13px;color:var(--sub);text-align:right;flex:none}
@@ -1301,7 +1305,9 @@ function pintarDevProd(){
     <div class="card"><label style="margin-top:0">¿De qué día es la devolución?</label>
       <select id="dpfecha">${((S.inicio && S.inicio.fechas) || [r.fecha]).slice().sort().reverse().map(f => `<option value="${f}" ${f===r.fecha?'selected':''}>${esc(fechaLarga(f))}${f===((S.inicio&&S.inicio.hoy)||'') ? ' (hoy)' : ''}</option>`).join('')}</select>
       <div class="mini" style="margin-top:4px">Lo normal es auditar a la mañana siguiente lo que volvió del reparto anterior.</div>
-      <label>¿Quién audita en bodega?</label><input id="dpquien" value="${esc(quien)}" placeholder="Tu nombre"></div>
+      <label>¿Quién audita en bodega?</label><input id="dpquien" value="${esc(quien)}" placeholder="Tu nombre">
+      <label>🔎 Buscar factura</label><input id="dpbusca" type="search" inputmode="search" autocomplete="off" value="${esc(S.dpBusca||'')}" placeholder="N° de factura, pedido o nombre del cliente">
+      <div id="dpres"></div></div>
     ${r.rutas.length ? `<div class="dprutas">${r.rutas.map(x => { const c = dpCuenta(x), cls = !c.pen ? (c.conNo ? 'bad' : 'good') : '';
       return `<button data-dpv="${x.veh}" class="${x.veh===S.dpVeh?'on':''} ${cls}"><b>Ruta ${x.veh}</b><span>${esc(nomRuta(x.veh) || x.conductor || '')}</span><span>${c.hechas}/${c.t} facturas${c.conNo ? ' · ✗' + c.conNo : ''}</span></button>`; }).join('')}</div>`
       : '<div class="vacio">Este día no hay rechazos ni entregas parciales registradas.</div>'}
@@ -1310,6 +1316,11 @@ function pintarDevProd(){
   window.scrollTo(0, y);
   ponerBarra('dev');
   $('#dpquien').onchange = e => ls.set('rep_bodega', e.target.value.trim());
+  const bu = $('#dpbusca'); bu.oninput = () => { S.dpBusca = bu.value; dpBuscar(); };
+  bu.onkeydown = e => { if (e.key === 'Enter') { const h = dpHallar(bu.value); if (h.length) dpIr(h[0]); bu.blur(); } };
+  dpBuscar();
+  if (S.dpIr) { const el = document.getElementById(S.dpIr); S.dpIr = '';
+    if (el) { el.scrollIntoView({ behavior: 'smooth', block: 'start' }); el.classList.add('dpflash'); setTimeout(() => el.classList.remove('dpflash'), 2500); } }
   $('#dprefr').onclick = verDevoluciones;
   const bc = $('#dpcerrar'); if (bc) bc.onclick = () => dpCerrar(R);
   $('#dpfecha').onchange = e => { S.dpFecha = e.target.value; S.dpVeh = 0; S.dp = null; verDevoluciones(); };
@@ -1321,6 +1332,28 @@ function pintarDevProd(){
     f.prods.filter(x => !x.marca && !x.nv).forEach(p => dpMarcar(p.k, 'ESTA', 0, true, true)); pintarDevProd(); dpProgramar();
   });
 }
+/* v31: buscar una factura en todas las rutas del día */
+function dpNorm(x){ return String(x||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,''); }
+function dpHallar(t){
+  const q = dpNorm(String(t || '').trim()); if (q.length < 2) return [];
+  const dig = q.replace(/\D/g, ''), out = [];
+  (S.dp ? S.dp.rutas : []).forEach(R => R.facs.forEach((f, i) => {
+    const num = dig && (String(f.fac || '').replace(/\D/g, '') === dig || String(f.ped || '').replace(/\D/g, '') === dig
+      || (dig.length >= 3 && (String(f.fac || '') + ' ' + String(f.ped || '')).replace(/[^\d ]/g, '').split(' ').some(x => x.indexOf(dig) >= 0)));
+    if (num || (!/^\d+$/.test(q) && dpNorm(f.cli || '').indexOf(q) >= 0)) out.push({ R, f, i, exacto: String(f.fac || '').replace(/\D/g, '') === dig });
+  }));
+  return out.sort((a, b) => b.exacto - a.exacto).slice(0, 8);
+}
+function dpBuscar(){
+  const el = $('#dpres'); if (!el) return;
+  const t = S.dpBusca || '', h = dpHallar(t);
+  if (dpNorm(t.trim()).length < 2) { el.innerHTML = ''; return; }
+  el.innerHTML = h.length ? `<div class="dpres">${h.map((z, j) => { const e = dpFacEst(z.f);
+      return `<button data-dpr="${j}"><b>${z.f.fac ? 'Factura ' + esc(z.f.fac) : 'Pedido ' + esc(z.f.ped)}</b> · Ruta ${z.R.veh}<span>${esc(z.f.cli)} · ${z.f.tipo==='R'?'Nula completa':'Parcial'} · ${!e.pen ? (e.no ? '✗ con faltante' : '✓ auditada') : 'por auditar'}</span></button>`; }).join('')}</div>`
+    : `<div class="mini" style="margin-top:6px">No hay devolución con "${esc(t)}" este día. Si el cliente rechazó o recibió parcial, revisa que el transportista lo haya registrado.</div>`;
+  el.querySelectorAll('[data-dpr]').forEach(b => b.onclick = () => dpIr(h[+b.dataset.dpr]));
+}
+function dpIr(z){ S.dpVeh = z.R.veh; S.dpIr = 'dpf-' + z.R.veh + '-' + z.i; pintarDevProd(); }
 function dpRuta(R){
   const c = dpCuenta(R), nNul = R.facs.filter(f => f.tipo === 'R').length, nPar = R.facs.length - nNul;
   const faltan = R.facs.map(f => ({ f, p: f.prods.filter(x => x.marca && x.marca.est === 'NO_ESTA') })).filter(z => z.p.length);
@@ -1332,7 +1365,7 @@ function dpRuta(R){
     <div class="mini"><b>${c.hechas} de ${c.t}</b> facturas auditadas${c.conNo ? ' · <span style="color:var(--no);font-weight:700">' + c.conNo + ' con faltante</span>' : ''}</div>
   </div>
   ${R.facs.map((f, i) => { const e = dpFacEst(f);
-    return `<div class="card dpfac ${!e.pen ? (e.no ? 'no' : 'ok') : ''}" style="margin-top:12px;padding:0;overflow:hidden">
+    return `<div class="card dpfac ${!e.pen ? (e.no ? 'no' : 'ok') : ''}" id="dpf-${R.veh}-${i}" style="margin-top:12px;padding:0;overflow:hidden">
       <div style="padding:12px 14px 8px">
         <div class="cab" style="align-items:flex-start"><div style="min-width:0">
           <div class="cliente" style="font-size:18px;margin:0">${f.fac ? 'Factura ' + esc(f.fac) : 'Pedido ' + esc(f.ped)}</div>
