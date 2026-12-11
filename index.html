@@ -108,6 +108,7 @@ label{display:block;font-weight:650;margin-top:14px;font-size:14px}
 .fin b{font-size:40px;display:block}
 .acciones.c5{grid-template-columns:repeat(5,1fr);gap:6px}.acciones.c5 .acc{font-size:11.5px;padding:9px 2px}
 .vfac{display:block;width:100%;margin-top:8px;padding:11px;border:1px solid var(--linea);border-radius:12px;background:#fff;color:var(--azul);font-weight:700;font-size:15px;font-family:inherit;cursor:pointer}
+.dpver{display:block;width:100%;margin-top:8px;border:1.5px dashed var(--linea);background:#F7F9FC;color:var(--azul);border-radius:10px;padding:9px;font-weight:700;font-size:14px}.tfac tr.vuelve td{background:#FFF4E5}.tfac .tg{display:inline-block;font-size:11px;font-weight:800;color:#9B5A00;background:#FFE3B8;border-radius:6px;padding:1px 6px;margin-left:4px}
 .tfac{width:100%;table-layout:fixed;border-collapse:collapse;background:#fff;border-radius:12px;overflow:hidden;margin-top:10px}.tfac th:first-child{width:46px}.tfac th:last-child{width:86px}.tfac td{overflow-wrap:anywhere}.tfac th{font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:var(--sub);text-align:left;padding:8px;border-bottom:2px solid var(--linea)}.tfac td{padding:9px 8px;border-bottom:1px solid var(--linea);font-size:14px;vertical-align:top}.tfac td.n,.tfac th.n{text-align:right;white-space:nowrap}.tfac tr.tot td{font-weight:800;font-size:16px;border-bottom:0}
 .monto{display:flex;justify-content:space-between;align-items:center;margin-top:10px;padding:10px 12px;border-radius:12px;background:#EEF2F8}
 .monto b{font-size:20px;color:var(--azul2)}
@@ -204,7 +205,7 @@ const ls = { get(k,d){ try{ const v = localStorage.getItem(k); return v ? JSON.p
 const API_URL = 'https://script.google.com/macros/s/AKfycbwRushmNbu6oPFWqRffoAuewFarycMm_WQgrsBh0p40H7bdObWJPDII4PubSQRXKTAoMQ/exec';
 function api(fn, ...args){
   /* v19: si Google deja una consulta pegada en su fila, se corta y (solo las de lectura) se repite una vez sola. */
-  const leer = ['apiInicio','apiRuta','apiSeguimiento','apiLiquidacion','apiDevoluciones','apiDevProductos'].indexOf(fn) >= 0;
+  const leer = ['apiInicio','apiRuta','apiSeguimiento','apiLiquidacion','apiDevoluciones','apiDevProductos','apiVerFactura'].indexOf(fn) >= 0;
   const intento = ms => { const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), ms);
     return fetch(API_URL, { method:'POST', body: JSON.stringify({ fn, args }), headers:{ 'Content-Type':'text/plain;charset=utf-8' }, signal: ctl.signal, redirect:'follow' })
       .then(r => r.json()).then(j => { clearTimeout(t); if (!j.ok) { const er = new Error(j.err || 'Error del servidor'); er.srv = true; throw er; } return j.r; })
@@ -1369,6 +1370,7 @@ function ponerBarra(act){
   b.querySelector('[data-bs="dev"]').onclick = () => { if (act !== 'dev') { clearInterval(timerSeg); verDevoluciones(); } };
 }
 S.dpCola = ls.get('rep_dpcola', {}) || {};
+S.dpVer = {};
 let dpTimer = null, dpEnviando = false, dpEstado = '';
 async function verDevoluciones(){
   clearInterval(timerSeg);
@@ -1420,6 +1422,7 @@ function pintarDevProd(){
   $('#dprefr').onclick = verDevoluciones;
   const bc = $('#dpcerrar'); if (bc) bc.onclick = () => dpCerrar(R);
   $('#dpfecha').onchange = e => { S.dpFecha = e.target.value; S.dpVeh = 0; S.dp = null; verDevoluciones(); };
+  document.querySelectorAll('[data-dpver]').forEach(b => b.onclick = () => { const k = b.dataset.dpver; if (S.dpVer[k]) delete S.dpVer[k]; else S.dpVer[k] = 1; pintarDevProd(); });
   document.querySelectorAll('[data-dpv]').forEach(b => b.onclick = () => { S.dpVeh = +b.dataset.dpv; window.scrollTo(0,0); pintarDevProd(); });
   document.querySelectorAll('[data-dpm]').forEach(b => b.onclick = () => dpMarcar(b.dataset.k, b.dataset.dpm));
   document.querySelectorAll('[data-dplle]').forEach(i => i.onchange = () => { const p = dpProds(R).find(x => x.k === i.dataset.dplle); if (p && p.marca) dpMarcar(p.k, 'NO_ESTA', Math.max(0, Math.min(p.q, Math.round(+i.value || 0))), true); });
@@ -1427,6 +1430,33 @@ function pintarDevProd(){
     const f = R.facs[+b.dataset.dpfall]; if (!f || !dpQuien()) return;
     f.prods.filter(x => !x.marca && !x.nv).forEach(p => dpMarcar(p.k, 'ESTA', 0, true, true)); pintarDevProd(); dpProgramar();
   });
+}
+/* v32: factura completa (todo lo que iba en la factura). En un parcial se marca lo que vuelve. */
+function tablaFull(full, prods){
+  const nn = x => dpNorm(x).replace(/\s*·\s*[a-z]{2,8}\s*$/, '').replace(/\s+/g, ' ').trim();
+  const vuelve = it => (prods || []).some(p => { if (p.sin) return false; if (p.c && it.c && String(p.c) === String(it.c)) return true;
+    const a = nn(p.n), b = nn(it.n); return a && b && (a.indexOf(b) === 0 || b.indexOf(a) === 0 || a.indexOf('(del ' + b) >= 0); });
+  const tot = full.reduce((a, x) => a + (x.t || 0), 0), neto = Math.round(tot / 1.19);
+  return `<table class="tfac"><tr><th class="n">Cant.</th><th>Producto</th><th class="n">Total</th></tr>
+    ${full.map(it => { const v = prods && vuelve(it);
+      return `<tr class="${v ? 'vuelve' : ''}"><td class="n">${esc(it.q)}</td><td>${esc(it.n)}${v ? '<span class="tg">vuelve</span>' : ''}${it.c ? `<div class="mini">Cód. ${esc(it.c)}</div>` : ''}</td><td class="n">${pesos(it.t)}</td></tr>`; }).join('')}
+    <tr class="tot"><td></td><td>Total factura</td><td class="n">${pesos(tot)}</td></tr></table>
+    <div class="mini" style="margin-top:4px">Neto ${pesos(neto)} · IVA 19 % ${pesos(tot - neto)}${prods ? ' · en naranjo lo que vuelve a bodega' : ''}</div>`;
+}
+const DP_EST = { ENTREGADO: 'Entregada completa', PENDIENTE: 'Sin registrar', PARCIAL: 'Parcial', NO_ENTREGADO: 'Nula completa' };
+async function dpVerTodas(t){
+  const m = document.createElement('div'); m.className = 'modal'; m.style.zIndex = 60;
+  const cab = `<div class="mini">FACTURA · RUTA ${t.veh} · PARADA ${t.par}</div>
+    <div style="font-size:19px;font-weight:800;margin-top:2px">${t.fac ? 'Factura ' + esc(t.fac) : 'Pedido ' + esc(t.ped)}</div>
+    <div class="mini"><b>${esc(t.cli)}</b>${t.fac && t.ped ? ' · Pedido ' + esc(t.ped) : ''}</div>
+    <div style="margin-top:6px"><span class="chip ${t.est === 'ENTREGADO' ? 'good' : ''}">${esc(DP_EST[t.est] || t.est)}</span></div>`;
+  m.innerHTML = `<div class="hoja"><div class="asa"></div><div class="card">${cab}<div id="dpvt" class="mini" style="margin-top:10px">Cargando productos…</div></div><button class="btn sec" id="dpvtx">Cerrar</button></div>`;
+  m.onclick = e => { if (e.target === m) m.remove(); };
+  document.body.appendChild(m); m.querySelector('#dpvtx').onclick = () => m.remove();
+  let r; try { r = await api('apiVerFactura', S.pin, S.dp.fecha, t.pk); } catch (e) { r = { ok: false, msg: 'Sin conexión' }; }
+  const el = m.querySelector('#dpvt'); if (!el) return;
+  el.outerHTML = !r.ok ? `<div class="mini" style="margin-top:10px;color:var(--no)">${esc(r.msg || 'No se pudo cargar')}</div>`
+    : (r.det.length ? tablaFull(r.det, null) : `<div class="mini" style="margin-top:10px">Esta factura no tiene el detalle de productos cargado${r.monto ? ' · total ' + pesos(r.monto) : ''}.</div>`);
 }
 /* v31: buscar una factura en todas las rutas del día */
 function dpNorm(x){ return String(x||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,''); }
@@ -1438,16 +1468,27 @@ function dpHallar(t){
       || (dig.length >= 3 && (String(f.fac || '') + ' ' + String(f.ped || '')).replace(/[^\d ]/g, '').split(' ').some(x => x.indexOf(dig) >= 0)));
     if (num || (!/^\d+$/.test(q) && dpNorm(f.cli || '').indexOf(q) >= 0)) out.push({ R, f, i, exacto: String(f.fac || '').replace(/\D/g, '') === dig });
   }));
+  /* v32: también las facturas que no vuelven (entregadas completas o sin registrar) */
+  const ya = {}; out.forEach(z => { ya[z.R.veh + '|' + z.f.par] = 1; });
+  const dev = {}; (S.dp ? S.dp.rutas : []).forEach(R => R.facs.forEach(f => { dev[R.veh + '|' + f.par] = 1; }));
+  ((S.dp && S.dp.todas) || []).forEach(t => {
+    if (dev[t.veh + '|' + t.par]) return;
+    const num = dig && (String(t.fac || '').replace(/\D/g, '') === dig || String(t.ped || '').replace(/\D/g, '') === dig
+      || (dig.length >= 3 && (String(t.fac || '') + ' ' + String(t.ped || '')).replace(/[^\d ]/g, '').split(' ').some(x => x.indexOf(dig) >= 0)));
+    if (num || (!/^\d+$/.test(q) && dpNorm(t.cli).indexOf(q) >= 0)) out.push({ T: t, exacto: String(t.fac || '').replace(/\D/g, '') === dig });
+  });
   return out.sort((a, b) => b.exacto - a.exacto).slice(0, 8);
 }
 function dpBuscar(){
   const el = $('#dpres'); if (!el) return;
   const t = S.dpBusca || '', h = dpHallar(t);
   if (dpNorm(t.trim()).length < 2) { el.innerHTML = ''; return; }
-  el.innerHTML = h.length ? `<div class="dpres">${h.map((z, j) => { const e = dpFacEst(z.f);
+  el.innerHTML = h.length ? `<div class="dpres">${h.map((z, j) => { if (z.T) { const t = z.T;
+      return `<button data-dpr="${j}"><b>${t.fac ? 'Factura ' + esc(t.fac) : 'Pedido ' + esc(t.ped)}</b> · Ruta ${t.veh}<span>${esc(t.cli)} · ${esc(DP_EST[t.est] || t.est)} · ver productos</span></button>`; }
+      const e = dpFacEst(z.f);
       return `<button data-dpr="${j}"><b>${z.f.fac ? 'Factura ' + esc(z.f.fac) : 'Pedido ' + esc(z.f.ped)}</b> · Ruta ${z.R.veh}<span>${esc(z.f.cli)} · ${z.f.tipo==='R'?'Nula completa':'Parcial'} · ${!e.pen ? (e.no ? '✗ con faltante' : '✓ auditada') : 'por auditar'}</span></button>`; }).join('')}</div>`
-    : `<div class="mini" style="margin-top:6px">No hay devolución con "${esc(t)}" este día. Si el cliente rechazó o recibió parcial, revisa que el transportista lo haya registrado.</div>`;
-  el.querySelectorAll('[data-dpr]').forEach(b => b.onclick = () => dpIr(h[+b.dataset.dpr]));
+    : `<div class="mini" style="margin-top:6px">No hay ninguna factura con "${esc(t)}" este día. Si el cliente rechazó o recibió parcial, revisa que el transportista lo haya registrado.</div>`;
+  el.querySelectorAll('[data-dpr]').forEach(b => b.onclick = () => { const z = h[+b.dataset.dpr]; if (z.T) dpVerTodas(z.T); else dpIr(z); });
 }
 function dpIr(z){ S.dpVeh = z.R.veh; S.dpIr = 'dpf-' + z.R.veh + '-' + z.i; pintarDevProd(); }
 function dpRuta(R){
@@ -1468,6 +1509,8 @@ function dpRuta(R){
           <div class="mini"><b>${esc(f.cli)}</b> · Parada ${f.par}${f.fac && f.ped ? ' · Pedido ' + esc(f.ped) : ''}</div></div>
           <div style="text-align:right;flex:none"><span class="chip ${f.tipo==='R'?'bad':'warn'}" style="white-space:nowrap">${f.tipo==='R'?'Nula completa':'Parcial'}</span>${f.monto ? `<div style="font-weight:800;margin-top:4px">${pesos(f.monto)}</div>` : ''}</div></div>
         <div class="mini" style="margin-top:4px">${f.tipo==='R' ? 'Vuelve la factura completa.' : 'Vuelve solo lo que no se entregó.'}${f.motivo ? ' Motivo: ' + esc(f.motivo) + '.' : ''}</div>
+        ${(f.full || []).length ? `<button class="dpver" data-dpver="${R.veh}-${i}">📄 ${S.dpVer[R.veh + '-' + i] ? 'Ocultar' : 'Ver'} factura completa · ${f.full.length} ${f.full.length === 1 ? 'producto' : 'productos'} ${S.dpVer[R.veh + '-' + i] ? '▴' : '▾'}</button>
+          ${S.dpVer[R.veh + '-' + i] ? tablaFull(f.full, f.tipo === 'R' ? null : f.prods) : ''}` : ''}
       </div>
       <div class="dplista">${f.prods.map(p => { const m = p.marca, est = m ? m.est : '';
         if (p.nv) return `<div class="dpit nv"><div class="dpq">${esc(p.q)}</div><div class="dpn"><div class="dpnom">${esc(p.n)}</div><div class="mini">Faltó en la carga: no salió de bodega, no vuelve.</div></div></div>`;
