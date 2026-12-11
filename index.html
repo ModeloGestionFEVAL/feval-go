@@ -238,6 +238,19 @@ label{display:block;font-weight:650;margin-top:14px;font-size:14px}
 .vtab td{padding:9px 4px;border-bottom:1px solid var(--linea);vertical-align:top}.vtab .n{text-align:right;white-space:nowrap}
 .vtab tr.vh{cursor:pointer}.vtab tr.vh td:first-child b{color:var(--azul2)}
 .vtab tr.det td{background:#F7F9FC;font-size:12.5px;color:#33405A}
+/* v43: se nota al tocar y al cargar */
+button.tocado,.btn.tocado{animation:toque .28s ease}
+@keyframes toque{40%{transform:scale(.95);filter:brightness(.9)}}
+button.cargando,.btn.cargando{position:relative;pointer-events:none;opacity:.9}
+button.cargando::after,.btn.cargando::after{content:"";position:absolute;right:12px;top:50%;width:18px;height:18px;margin-top:-9px;border:3px solid currentColor;border-right-color:transparent;border-radius:50%;animation:gira .7s linear infinite}
+button.cargando.chico{color:transparent!important}button.cargando.chico::after{right:50%;margin-right:-9px;border-color:#184F95;border-right-color:transparent}
+.top button.cargando.chico::after{border-color:#fff;border-right-color:transparent}
+@keyframes gira{to{transform:rotate(360deg)}}
+#cargabar{position:fixed;top:0;left:0;right:0;height:4px;z-index:300;overflow:hidden;opacity:0;transition:opacity .2s;pointer-events:none}
+#cargabar.on{opacity:1}#cargabar i{position:absolute;top:0;height:100%;width:40%;background:#E2C27E;animation:cbar 1s ease-in-out infinite}
+@keyframes cbar{0%{left:-40%}100%{left:100%}}
+.icono.refr{font-size:24px;line-height:1;padding:5px 12px;min-width:46px}
+.icono.atras{font-weight:800;padding:7px 12px}
 /* ===== v37: piel unificada (misma línea que la portada). Solo estilos: no cambia ninguna función. ===== */
 :root{--azul:#184F95;--azul2:#0B2A55;--oro:#C49A4A;--fondo:#F3F5F9;--linea:#E3E8F0;--sub:#5B6578;--txt:#1A2233;--sombra:0 6px 18px rgba(11,42,85,.07)}
 .top{background:repeating-linear-gradient(135deg,rgba(255,255,255,.035) 0 2px,transparent 2px 22px),linear-gradient(160deg,#0B2A55 0%,#123F7A 62%,#184F95 100%);padding:12px 14px 10px;box-shadow:0 4px 14px rgba(11,42,85,.18)}
@@ -311,7 +324,7 @@ const ls = { get(k,d){ try{ const v = localStorage.getItem(k); return v ? JSON.p
              set(k,v){ try{ localStorage.setItem(k, JSON.stringify(v)); }catch(e){} } };
 // Dirección del servidor (Apps Script → Implementar → URL que termina en /exec). Se cambia solo aquí.
 const API_URL = 'https://script.google.com/macros/s/AKfycbwRushmNbu6oPFWqRffoAuewFarycMm_WQgrsBh0p40H7bdObWJPDII4PubSQRXKTAoMQ/exec';
-function api(fn, ...args){
+function apiBase(fn, ...args){
   /* v19: si Google deja una consulta pegada en su fila, se corta y (solo las de lectura) se repite una vez sola. */
   const leer = ['apiInicio','apiRuta','apiSeguimiento','apiLiquidacion','apiDevoluciones','apiDevProductos','apiVerFactura','apiMotivos'].indexOf(fn) >= 0;
   const intento = ms => { const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), ms);
@@ -320,6 +333,31 @@ function api(fn, ...args){
       .catch(e => { clearTimeout(t); throw (e.name === 'AbortError' ? new Error('El servidor no respondió (' + fn + ')') : e); }); };
   return leer ? intento(20000).catch(e => { if (e.srv) throw e; return intento(30000); }) : intento(30000);
 }
+/* v43: se ve que está cargando: barra dorada arriba y el botón que tocaste con su ruedita, sin poder tocarlo dos veces */
+let apiPend = 0, ultBoton = null, ultToque = 0;
+document.addEventListener('click', e => { const b = e.target.closest('button, .btn, a.btn'); if (!b) return;
+  ultBoton = b; ultToque = Date.now(); b.classList.remove('tocado'); void b.offsetWidth; b.classList.add('tocado'); setTimeout(() => b.classList.remove('tocado'), 300); }, true);
+function cargaBar(on){ let d = document.getElementById('cargabar'); if (!d) { d = document.createElement('div'); d.id = 'cargabar'; d.innerHTML = '<i></i>'; document.body.appendChild(d); } d.classList.toggle('on', on); }
+function api(fn, ...args){
+  const b = (ultBoton && Date.now() - ultToque < 900 && document.body.contains(ultBoton)) ? ultBoton : null;
+  apiPend++; cargaBar(true);
+  if (b) { b.dataset.pend = (+b.dataset.pend || 0) + 1; b.classList.add('cargando'); if (b.offsetWidth < 90) b.classList.add('chico'); }
+  const fin = () => { apiPend = Math.max(0, apiPend - 1); if (!apiPend) cargaBar(false);
+    if (b) { b.dataset.pend = Math.max(0, (+b.dataset.pend || 1) - 1); if (!+b.dataset.pend) b.classList.remove('cargando', 'chico'); } };
+  return apiBase(fn, ...args).then(r => { fin(); return r; }, e => { fin(); throw e; });
+}
+/* v43: el botón "atrás" del teléfono cierra la ventana abierta (o vuelve al seguimiento) en vez de salir de la app */
+try { history.replaceState({ fg: 1 }, ''); } catch (e) {}
+let modHist = 0;
+new MutationObserver(() => { const n = document.querySelectorAll('.modal').length; for (let i = modHist; i < n; i++) { try { history.pushState({ fg: 'm' }, ''); } catch (e) {} } modHist = n; })
+  .observe(document.body, { childList: true });
+window.addEventListener('popstate', () => {
+  const ms = document.querySelectorAll('.modal');
+  if (ms.length) { const top = ms[ms.length - 1]; if (top.dataset.oblig) { try { history.pushState({ fg: 'm' }, ''); } catch (e) {} toast('Primero envía el comprobante al grupo'); return; } modHist = ms.length - 1; top.remove(); return; }
+  const v = document.getElementById('volver') || document.getElementById('dvolver');
+  if (v) v.click();
+  try { history.pushState({ fg: 1 }, ''); } catch (e) {}
+});
 function mostrarError(txt){
   const d = document.getElementById('errapp') || document.body.appendChild(Object.assign(document.createElement('div'), { id:'errapp' }));
   d.style.cssText = 'position:fixed;left:8px;right:8px;bottom:8px;background:#FDE4E1;color:#9B2A20;padding:10px;border-radius:10px;font:13px monospace;z-index:999;white-space:pre-wrap';
@@ -548,9 +586,9 @@ function pintarRuta(){
   $('#app').innerHTML = `
   <div class="top">
     <div class="fila">
-      ${S.soloLectura ? '<button class="icono" id="volver">←</button>' : ''}
+      ${S.soloLectura ? '<button class="icono atras" id="volver">← Volver</button>' : ''}
       <div style="flex:1"><div class="marca" style="display:flex;align-items:center;gap:6px"><svg viewBox="0 0 200 250" width="22" height="28"><path d="M100 0C45 0 0 44 0 99c0 72 100 151 100 151s100-79 100-151C200 44 155 0 100 0z" fill="#fff"/><g transform="translate(3.5,-4.7) scale(.38)"><polygon points="75,133 215,185 215,370 75,433" fill="#0B3266"/><polygon points="133,124 236,76 426,152 323,198" fill="#C49A4A"/><polygon points="333,220 433,180 433,425 333,377" fill="#0B3266"/></g></svg>FEVAL <span style="color:#E2C27E">GO</span></div><div class="titulo">Ruta ${S.vehiculo} · ${esc(fechaCorta(S.fecha))}</div>${nomRuta(S.vehiculo) ? `<div style="font-size:13px;font-weight:600;opacity:.9;margin-top:1px">${esc(nomRuta(S.vehiculo))}</div>` : ''}</div>
-      <button class="icono" id="refrescar" title="Actualizar">⟳</button>
+      <button class="icono refr" id="refrescar" title="Actualizar" aria-label="Actualizar">⟳</button>
       ${S.soloLectura ? '' : '<button class="icono" id="bsalir">Salir</button>'}
     </div>
     <div class="prog"><i class="ok" style="width:${100*k.c.ENTREGADO/t}%"></i><i class="par" style="width:${100*k.c.PARCIAL/t}%"></i><i class="no" style="width:${100*k.c.NO_ENTREGADO/t}%"></i></div>
@@ -1187,7 +1225,7 @@ function armarItem(com){
 }
 /* ---------- Transferencia / cheque → WhatsApp de Cobranzas ---------- */
 async function avisarCobranzas(a){
-  const m = document.createElement('div'); m.className = 'modal';
+  const m = document.createElement('div'); m.className = 'modal'; m.dataset.oblig = '1';
   m.innerHTML = `<div class="hoja"><div class="asa"></div><div class="card"><div class="cliente" style="font-size:18px">Enviar comprobante al grupo Transporte FEVAL</div>
     <div class="mini" id="wamsg">Subiendo la foto…</div>
     <button class="btn wa" id="washare" style="display:none">📤 Enviar foto y datos al grupo Transporte FEVAL</button>
@@ -1420,7 +1458,7 @@ async function verSeguimiento(fecha){
   const pct = tot.total ? Math.round(100 * (tot.entregado + tot.parcial) / tot.total) : 0;
   $('#app').innerHTML = `
   <div class="top"><div class="fila"><div style="flex:1"><div class="marca" style="display:flex;align-items:center;gap:6px"><svg viewBox="0 0 200 250" width="22" height="28"><path d="M100 0C45 0 0 44 0 99c0 72 100 151 100 151s100-79 100-151C200 44 155 0 100 0z" fill="#fff"/><g transform="translate(3.5,-4.7) scale(.38)"><polygon points="75,133 215,185 215,370 75,433" fill="#0B3266"/><polygon points="133,124 236,76 426,152 323,198" fill="#C49A4A"/><polygon points="333,220 433,180 433,425 333,377" fill="#0B3266"/></g></svg>FEVAL <span style="color:#E2C27E">GO</span></div><div class="titulo">${S.modo === 'adm' ? 'Auditoría · Rutas y liquidación' : 'Torre de control'}</div></div>
-    <button class="icono" id="srefr">⟳</button><button class="icono" id="ssalir">Salir</button></div>
+    <button class="icono refr" id="srefr" aria-label="Actualizar">⟳</button><button class="icono" id="ssalir">Salir</button></div>
     <div class="resumen"><span>${pct}% entregado · ${tot.pendiente||0} paradas sin registro</span><span>Act. ${esc(r.actualizado)}</span></div></div>
   <div class="cont">
     <select id="sfecha">${fechas.slice().reverse().map(f => `<option value="${f}" ${f===S.fecha?'selected':''}>${esc(fechaLarga(f))}</option>`).join('')}</select>
@@ -1469,7 +1507,7 @@ function pintarDev(){
   const tot = D.reduce((a,x) => a + (x.monto||0), 0);
   $('#app').innerHTML = `
   <div class="top"><div class="fila"><div style="flex:1"><div class="marca" style="display:flex;align-items:center;gap:6px"><svg viewBox="0 0 200 250" width="22" height="28"><path d="M100 0C45 0 0 44 0 99c0 72 100 151 100 151s100-79 100-151C200 44 155 0 100 0z" fill="#fff"/><g transform="translate(3.5,-4.7) scale(.38)"><polygon points="75,133 215,185 215,370 75,433" fill="#0B3266"/><polygon points="133,124 236,76 426,152 323,198" fill="#C49A4A"/><polygon points="333,220 433,180 433,425 333,377" fill="#0B3266"/></g></svg>FEVAL <span style="color:#E2C27E">GO</span></div><div class="titulo">Devoluciones · ${esc(fechaCorta(r.fecha))}</div></div>
-    <button class="icono" id="drefr">⟳</button><button class="icono" id="dvolver">Volver</button></div>
+    <button class="icono refr" id="drefr" aria-label="Actualizar">⟳</button><button class="icono atras" id="dvolver">← Volver</button></div>
     <div class="resumen"><span>${D.length} pedidos vuelven · ${pesos(tot)}</span><span>${pend} por validar</span></div></div>
   <div class="cont">
     <div class="card"><label style="margin-top:0">¿Quién recibe en bodega?</label><input id="dquien" value="${esc(quien)}" placeholder="Tu nombre"></div>
@@ -1539,7 +1577,7 @@ function pintarMotivos(){
   const nomT = { NO_ENTREGADO: 'Rechazos', PARCIAL: 'Parciales', TODOS: 'Todos' };
   $('#app').innerHTML = `
   <div class="top"><div class="fila"><div style="flex:1">${MARCA_GO}<div class="titulo">Rechazos y parciales</div></div>
-    <button class="icono" id="morefr">⟳</button><button class="icono" id="mosalir">Salir</button></div>
+    <button class="icono refr" id="morefr" aria-label="Actualizar">⟳</button><button class="icono" id="mosalir">Salir</button></div>
     <div class="resumen"><span>${M.desde === M.hasta ? esc(fechaLarga(M.desde)) : esc(fechaCorta(M.desde)) + ' al ' + esc(fechaCorta(M.hasta))}</span><span>${fil.length} pedidos</span></div></div>
   <div class="cont">
     <div class="card">
@@ -1688,7 +1726,7 @@ function pintarDevProd(){
   const nCola = Object.keys(S.dpCola).length;
   $('#app').innerHTML = `
   <div class="top"><div class="fila"><div style="flex:1"><div class="marca" style="display:flex;align-items:center;gap:6px"><svg viewBox="0 0 200 250" width="22" height="28"><path d="M100 0C45 0 0 44 0 99c0 72 100 151 100 151s100-79 100-151C200 44 155 0 100 0z" fill="#fff"/><g transform="translate(3.5,-4.7) scale(.38)"><polygon points="75,133 215,185 215,370 75,433" fill="#0B3266"/><polygon points="133,124 236,76 426,152 323,198" fill="#C49A4A"/><polygon points="333,220 433,180 433,425 333,377" fill="#0B3266"/></g></svg>FEVAL <span style="color:#E2C27E">GO</span></div><div class="titulo">Auditoría de devoluciones</div></div>
-    <button class="icono" id="dprefr">⟳</button><button class="icono" id="dpsalir">Salir</button></div>
+    <button class="icono refr" id="dprefr" aria-label="Actualizar">⟳</button><button class="icono" id="dpsalir">Salir</button></div>
     <div class="resumen"><span>${r.rutas.length} ${r.rutas.length===1?'ruta trae':'rutas traen'} devolución</span><span>${nCola ? '⏳ ' + nCola + ' por guardar' : (dpEstado || 'Act. ' + esc(r.actualizado))}</span></div></div>
   <div class="cont" style="padding-bottom:90px">
     <div class="card"><label style="margin-top:0">¿De qué día es la devolución?</label>
