@@ -216,6 +216,24 @@ label{display:block;font-weight:650;margin-top:14px;font-size:14px}
 .h3c.mini3{margin:10px 0 6px}.h3c.mini3 .bx{padding:7px 8px}.h3c.mini3 .bx b{font-size:18px}
 .vcam{display:flex;flex-wrap:wrap;gap:2px 12px;font-size:12px;color:var(--sub);margin-bottom:6px}.vcam b{font-variant-numeric:tabular-nums}
 
+/* v38: reporte de rechazos */
+.mofil{display:grid;grid-template-columns:1fr 1fr;gap:8px}.mofil label{margin-top:8px}
+.seg3{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:10px}
+.seg3 button{border:1.5px solid var(--linea);background:#fff;border-radius:12px;padding:9px 4px;font-weight:700;font-size:13px;color:var(--sub)}
+.seg3 button.on{border-color:var(--azul);background:#E8F0FB;color:var(--azul)}
+.kpis{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:12px}
+.kpis div{background:#fff;border:1px solid var(--linea);border-radius:14px;padding:10px 12px;box-shadow:0 2px 6px rgba(11,42,85,.04)}
+.kpis b{display:block;font-size:20px;color:var(--azul2)}.kpis span{font-size:11.5px;color:var(--sub);font-weight:700;text-transform:uppercase;letter-spacing:.4px}
+.motop{display:flex;flex-direction:column;gap:6px}
+.motop button{display:flex;align-items:center;gap:8px;width:100%;text-align:left;border:1px solid var(--linea);background:#fff;border-radius:12px;padding:9px 10px;font-size:14px}
+.motop button.on{border-color:var(--azul);background:#EEF4FC}
+.motop .bar{flex:1;min-width:0}.motop .bar i{display:block;height:6px;border-radius:4px;background:#C8372D;margin-top:4px}
+.motop .c{font-weight:800;color:var(--azul2);white-space:nowrap}
+.vtab{width:100%;border-collapse:collapse;font-size:14px}
+.vtab th{font-size:11.5px;text-transform:uppercase;letter-spacing:.4px;color:var(--sub);text-align:left;padding:6px 4px;border-bottom:2px solid var(--linea)}
+.vtab td{padding:9px 4px;border-bottom:1px solid var(--linea);vertical-align:top}.vtab .n{text-align:right;white-space:nowrap}
+.vtab tr.vh{cursor:pointer}.vtab tr.vh td:first-child b{color:var(--azul2)}
+.vtab tr.det td{background:#F7F9FC;font-size:12.5px;color:#33405A}
 /* ===== v37: piel unificada (misma línea que la portada). Solo estilos: no cambia ninguna función. ===== */
 :root{--azul:#184F95;--azul2:#0B2A55;--oro:#C49A4A;--fondo:#F3F5F9;--linea:#E3E8F0;--sub:#5B6578;--txt:#1A2233;--sombra:0 6px 18px rgba(11,42,85,.07)}
 .top{background:repeating-linear-gradient(135deg,rgba(255,255,255,.035) 0 2px,transparent 2px 22px),linear-gradient(160deg,#0B2A55 0%,#123F7A 62%,#184F95 100%);padding:12px 14px 10px;box-shadow:0 4px 14px rgba(11,42,85,.18)}
@@ -291,7 +309,7 @@ const ls = { get(k,d){ try{ const v = localStorage.getItem(k); return v ? JSON.p
 const API_URL = 'https://script.google.com/macros/s/AKfycbwRushmNbu6oPFWqRffoAuewFarycMm_WQgrsBh0p40H7bdObWJPDII4PubSQRXKTAoMQ/exec';
 function api(fn, ...args){
   /* v19: si Google deja una consulta pegada en su fila, se corta y (solo las de lectura) se repite una vez sola. */
-  const leer = ['apiInicio','apiRuta','apiSeguimiento','apiLiquidacion','apiDevoluciones','apiDevProductos','apiVerFactura'].indexOf(fn) >= 0;
+  const leer = ['apiInicio','apiRuta','apiSeguimiento','apiLiquidacion','apiDevoluciones','apiDevProductos','apiVerFactura','apiMotivos'].indexOf(fn) >= 0;
   const intento = ms => { const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), ms);
     return fetch(API_URL, { method:'POST', body: JSON.stringify({ fn, args }), headers:{ 'Content-Type':'text/plain;charset=utf-8' }, signal: ctl.signal, redirect:'follow' })
       .then(r => r.json()).then(j => { clearTimeout(t); if (!j.ok) { const er = new Error(j.err || 'Error del servidor'); er.srv = true; throw er; } return j.r; })
@@ -1491,13 +1509,79 @@ function pintarDev(){
 }
 
 /* ======================= v13: Devoluciones por ruta y producto (✓ está / ✗ no está) ======================= */
+/* ======================= v38: Rechazos y parciales por motivo y vendedor (Auditoría) ======================= */
+const MARCA_GO = '<div class="marca" style="display:flex;align-items:center;gap:6px"><svg viewBox="0 0 200 250" width="22" height="28"><path d="M100 0C45 0 0 44 0 99c0 72 100 151 100 151s100-79 100-151C200 44 155 0 100 0z" fill="#fff"/><g transform="translate(3.5,-4.7) scale(.38)"><polygon points="75,133 215,185 215,370 75,433" fill="#0B3266"/><polygon points="133,124 236,76 426,152 323,198" fill="#C49A4A"/><polygon points="333,220 433,180 433,425 333,377" fill="#0B3266"/></g></svg>FEVAL <span style="color:#E2C27E">GO</span></div>';
+S.mo = { desde: '', hasta: '', tipo: 'NO_ENTREGADO', mot: '', abierto: {}, data: null };
+async function verMotivos(recargar){
+  const M = S.mo; if (!M.desde) { M.desde = S.fecha; M.hasta = S.fecha; }
+  if (!M.data || recargar) {
+    $('#app').innerHTML = `<div class="top"><div class="fila"><div style="flex:1"><div class="titulo">Rechazos y parciales</div></div></div></div><div class="vacio">Cargando…</div>`; ponerBarra('mot');
+    let r; try { r = await api('apiMotivos', S.pin, M.desde, M.hasta); } catch (e) { r = { ok: false, msg: (e && e.message) || 'Sin conexión' }; }
+    if (!r.ok) { $('#app').querySelector('.vacio').textContent = r.msg === 'Función no permitida' || /no permitid/i.test(r.msg || '') ? 'Falta subir el Apps Script v38 para ver este reporte.' : (r.msg || 'No se pudo cargar'); return; }
+    M.data = r; M.abierto = {};
+  }
+  pintarMotivos();
+}
+function moFiltradas(){ const M = S.mo; return (M.data ? M.data.filas : []).filter(f => (M.tipo === 'TODOS' || f.est === M.tipo)); }
+function pintarMotivos(){
+  const M = S.mo, base = moFiltradas(), fil = base.filter(f => !M.mot || f.mot === M.mot);
+  const porMot = {}; base.forEach(f => { const o = porMot[f.mot] = porMot[f.mot] || { n: 0, m: 0 }; o.n++; o.m += f.monto; });
+  const mots = Object.keys(porMot).sort((a, b) => porMot[b].n - porMot[a].n), maxN = mots.length ? porMot[mots[0]].n : 1;
+  const porV = {}; fil.forEach(f => { const o = porV[f.vend] = porV[f.vend] || { n: 0, m: 0, terr: f.terr, filas: [] }; o.n++; o.m += f.monto; o.filas.push(f); });
+  const vends = Object.keys(porV).sort((a, b) => porV[b].n - porV[a].n || porV[b].m - porV[a].m);
+  const porD = {}; fil.forEach(f => { const o = porD[f.f] = porD[f.f] || { n: 0, m: 0 }; o.n++; o.m += f.monto; });
+  const dias = Object.keys(porD).sort(), tot = fil.reduce((a, f) => a + f.monto, 0);
+  const clientes = new Set(fil.map(f => f.rut || f.cli)).size;
+  const nomT = { NO_ENTREGADO: 'Rechazos', PARCIAL: 'Parciales', TODOS: 'Todos' };
+  $('#app').innerHTML = `
+  <div class="top"><div class="fila"><div style="flex:1">${MARCA_GO}<div class="titulo">Rechazos y parciales</div></div>
+    <button class="icono" id="morefr">⟳</button><button class="icono" id="mosalir">Salir</button></div>
+    <div class="resumen"><span>${M.desde === M.hasta ? esc(fechaLarga(M.desde)) : esc(fechaCorta(M.desde)) + ' al ' + esc(fechaCorta(M.hasta))}</span><span>${fil.length} pedidos</span></div></div>
+  <div class="cont">
+    <div class="card">
+      <div class="mofil"><div><label>Desde</label><input type="date" id="modes" value="${M.desde}"></div><div><label>Hasta</label><input type="date" id="mohas" value="${M.hasta}"></div></div>
+      <div class="seg3">${['NO_ENTREGADO', 'PARCIAL', 'TODOS'].map(t => `<button data-mt="${t}" class="${M.tipo === t ? 'on' : ''}">${nomT[t]}</button>`).join('')}</div>
+    </div>
+    <div class="kpis"><div><span>Pedidos</span><b>${fil.length}</b></div><div><span>Monto</span><b>${pesos(tot)}</b></div><div><span>Clientes</span><b>${clientes}</b></div></div>
+    <div class="grupo">Motivos${M.mot ? ' · tocando uno se filtra' : ''}</div>
+    <div class="card motop">
+      <button data-mm="" class="${!M.mot ? 'on' : ''}"><span class="bar"><b>Todos los motivos</b></span><span class="c">${base.length}</span></button>
+      ${mots.map(m => `<button data-mm="${esc(m)}" class="${M.mot === m ? 'on' : ''}"><span class="bar">${esc(m)}<i style="width:${Math.max(4, 100 * porMot[m].n / maxN)}%"></i></span><span class="c">${porMot[m].n} · ${pesos(porMot[m].m)}</span></button>`).join('') || '<div class="mini">No hay registros en estas fechas.</div>'}
+    </div>
+    <div class="grupo">Por vendedor${M.mot ? ' · ' + esc(M.mot) : ''}</div>
+    <div class="card" style="padding:6px 12px">${vends.length ? `<table class="vtab"><tr><th>Vendedor</th><th class="n">Pedidos</th><th class="n">Monto</th></tr>
+      ${vends.map((v, i) => { const o = porV[v], ab = M.abierto[v];
+        return `<tr class="vh" data-mv="${esc(v)}"><td><b>${ab ? '▾' : '▸'} ${esc(v)}</b>${o.terr ? `<div class="mini">${esc(o.terr)}</div>` : ''}</td><td class="n"><b>${o.n}</b></td><td class="n">${pesos(o.m)}</td></tr>`
+          + (ab ? o.filas.map(f => `<tr class="det"><td colspan="3"><b>${esc(f.cli)}</b> · ${esc(fechaCorta(f.f))} · Ruta ${f.veh}, parada ${f.par}${f.ped ? ' · ' + esc(f.ped) : ''}<br>${f.est === 'PARCIAL' ? '⚠️ Parcial' : '❌ Rechazo'} · ${esc(f.mot)} · <b>${pesos(f.monto)}</b>${f.com ? '<br><i>“' + esc(f.com) + '”</i>' : ''}${f.cond ? '<br>Transportista: ' + esc(f.cond) : ''}</td></tr>`).join('') : ''); }).join('')}</table>` : '<div class="vacio" style="padding:18px">Sin pedidos para este filtro.</div>'}</div>
+    ${dias.length > 1 ? `<div class="grupo">Por día</div><div class="card" style="padding:6px 12px"><table class="vtab"><tr><th>Día</th><th class="n">Pedidos</th><th class="n">Monto</th></tr>${dias.map(d => `<tr><td>${esc(fechaCorta(d))}</td><td class="n"><b>${porD[d].n}</b></td><td class="n">${pesos(porD[d].m)}</td></tr>`).join('')}</table></div>` : ''}
+    <button class="btn sec" id="mocsv">⬇️ Descargar planilla (Excel)</button>
+    <div class="mini" style="text-align:center;margin-top:8px">Contiene datos de clientes de FEVAL: no reenviar fuera de FEVAL.</div>
+  </div>`;
+  ponerBarra('mot');
+  $('#morefr').onclick = () => verMotivos(true);
+  $('#mosalir').onclick = salir;
+  const cambioF = () => { const d = $('#modes').value, h = $('#mohas').value || d; if (!d) return; M.desde = d <= h ? d : h; M.hasta = d <= h ? h : d; M.mot = ''; verMotivos(true); };
+  $('#modes').onchange = cambioF; $('#mohas').onchange = cambioF;
+  document.querySelectorAll('[data-mt]').forEach(b => b.onclick = () => { M.tipo = b.dataset.mt; M.mot = ''; M.abierto = {}; pintarMotivos(); });
+  document.querySelectorAll('[data-mm]').forEach(b => b.onclick = () => { M.mot = b.dataset.mm; M.abierto = {}; pintarMotivos(); });
+  document.querySelectorAll('[data-mv]').forEach(b => b.onclick = () => { const v = b.dataset.mv; if (M.abierto[v]) delete M.abierto[v]; else M.abierto[v] = 1; pintarMotivos(); });
+  $('#mocsv').onclick = () => {
+    const q = x => '"' + String(x == null ? '' : x).replace(/"/g, '""') + '"';
+    const filas = [['Fecha', 'Tipo', 'Motivo', 'Vendedor', 'Territorio', 'Cliente', 'RUT', 'Pedido/Factura', 'Ruta', 'Parada', 'Transportista', 'Monto no entregado', 'Comentario']]
+      .concat(fil.map(f => [f.f, f.est === 'PARCIAL' ? 'Parcial' : 'Rechazo', f.mot, f.vend, f.terr, f.cli, f.rut, f.ped, f.veh, f.par, f.cond, f.monto, f.com]));
+    const csv = '\ufeff' + filas.map(r => r.map(q).join(';')).join('\r\n');
+    const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
+    a.download = 'Rechazos_' + M.desde + (M.hasta !== M.desde ? '_al_' + M.hasta : '') + (M.mot ? '_' + M.mot.replace(/[^\w]+/g, '_') : '') + '.csv'; a.click();
+  };
+}
 function ponerBarra(act){
   const v = document.getElementById('barrasup'); if (v) v.remove();
   const b = document.createElement('nav'); b.id = 'barrasup'; b.className = 'barrasup';
-  b.innerHTML = `<button data-bs="dev" class="${act==='dev'?'on':''}">📦<span>Devoluciones</span></button><button data-bs="seg" class="${act==='seg'?'on':''}">🧾<span>Rutas y liquidación</span></button>`;
+  b.innerHTML = `<button data-bs="dev" class="${act==='dev'?'on':''}">📦<span>Devoluciones</span></button><button data-bs="mot" class="${act==='mot'?'on':''}">📊<span>Rechazos</span></button><button data-bs="seg" class="${act==='seg'?'on':''}">🧾<span>Rutas y liquidación</span></button>`;
   document.getElementById('app').appendChild(b);
   b.querySelector('[data-bs="seg"]').onclick = () => { if (act !== 'seg') verSeguimiento(); };
   b.querySelector('[data-bs="dev"]').onclick = () => { if (act !== 'dev') { clearInterval(timerSeg); verDevoluciones(); } };
+  b.querySelector('[data-bs="mot"]').onclick = () => { if (act !== 'mot') { clearInterval(timerSeg); clearInterval(dpTimer); verMotivos(); } };
 }
 S.dpCola = ls.get('rep_dpcola', {}) || {};
 S.dpVer = {};
