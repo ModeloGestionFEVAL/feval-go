@@ -96,13 +96,38 @@ label{display:block;font-weight:650;margin-top:14px;font-size:14px}
 .vehs.lista .vd{font-size:12px;font-weight:700}
 .vehs.lista button.sel{background:#EAF2FF;border-color:var(--azul);color:var(--sub)}.vehs.lista button.sel .vc b{color:var(--azul)}
 .login{max-width:420px;margin:0 auto;padding:28px 18px}
-.puertas{display:grid;gap:12px;margin-top:22px}
-.puertas button{display:flex;align-items:center;gap:14px;text-align:left;border:2px solid var(--linea);background:#fff;border-radius:16px;padding:16px;font:inherit;color:var(--txt)}
-.puertas button .ic{flex:none;width:52px;height:52px;border-radius:14px;display:flex;align-items:center;justify-content:center;font-size:26px}
-.puertas button b{display:block;font-size:18px}
-.puertas button span.d{font-size:13px;color:var(--sub)}
-.puertas .p1 .ic{background:#E6EEFA}.puertas .p2 .ic{background:#E7F5EC}.puertas .p3 .ic{background:#FFF2DC}
-.volver{background:none;border:0;color:var(--azul);font-weight:700;font-size:15px;padding:6px 0;margin-top:14px}
+.portada{min-height:100vh;display:flex;flex-direction:column;background:var(--fondo)}
+.hero{position:relative;overflow:hidden;background:linear-gradient(160deg,#0B2A55 0%,#123F7A 62%,#184F95 100%);color:#fff;padding:34px 22px 74px;text-align:center}
+.hero:before{content:"";position:absolute;inset:0;background:repeating-linear-gradient(135deg,rgba(255,255,255,.035) 0 2px,transparent 2px 22px)}
+.hero:after{content:"";position:absolute;right:-90px;top:-90px;width:260px;height:260px;border-radius:50%;background:radial-gradient(circle,rgba(196,154,74,.28),rgba(196,154,74,0) 70%)}
+.hero>*{position:relative;z-index:1}
+.hero .wm{font-style:italic;font-weight:900;font-size:30px;letter-spacing:.5px;margin-top:8px}
+.hero .wm span{color:#D9B26A}
+.hero .tag{font-size:11.5px;letter-spacing:3.5px;color:rgba(255,255,255,.72);margin-top:2px}
+.hero .fch{display:inline-flex;align-items:center;gap:6px;margin-top:16px;border:1px solid rgba(217,178,106,.55);color:#F1DDB3;border-radius:999px;padding:5px 12px;font-size:12.5px;font-weight:600}
+.hero.hcomp{padding:22px 20px 64px;text-align:left}
+.hero.hcomp .modo{display:flex;align-items:center;gap:12px}
+.hero.hcomp .modo .ic{background:rgba(255,255,255,.12);color:#fff;border:1px solid rgba(255,255,255,.18)}
+.hero.hcomp h1{margin:0;font-size:21px;font-weight:800}
+.hero.hcomp .sb{font-size:13px;color:rgba(255,255,255,.75);margin-top:2px}
+.hero.hcomp .top2{display:flex;align-items:center;justify-content:space-between;margin-bottom:18px}
+.hero.hcomp .top2 .wm{font-size:17px;margin:0}
+.panel{max-width:440px;width:100%;margin:-50px auto 0;padding:0 16px 24px;box-sizing:border-box;position:relative;z-index:2;flex:1}
+.puertas{display:grid;gap:12px}
+.puerta{display:flex;align-items:center;gap:14px;width:100%;text-align:left;border:1px solid #E3E8F0;background:#fff;border-radius:18px;padding:16px 14px 16px 16px;font:inherit;color:var(--txt);box-shadow:0 8px 24px rgba(11,42,85,.08);position:relative;overflow:hidden;transition:transform .12s,box-shadow .12s}
+.puerta:active{transform:scale(.985);box-shadow:0 3px 10px rgba(11,42,85,.10)}
+.puerta:before{content:"";position:absolute;left:0;top:14px;bottom:14px;width:4px;border-radius:0 4px 4px 0;background:var(--acc)}
+.ic{flex:none;width:50px;height:50px;border-radius:14px;display:flex;align-items:center;justify-content:center;background:var(--accbg);color:var(--acc)}
+.ic svg{width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.puerta .tx{flex:1;min-width:0}
+.puerta b{display:block;font-size:17px;letter-spacing:-.2px}
+.puerta .d{display:block;font-size:13px;color:var(--sub);margin-top:2px;line-height:1.35}
+.puerta .who{display:inline-block;font-size:10.5px;font-weight:800;letter-spacing:.8px;text-transform:uppercase;color:var(--acc);margin-bottom:3px}
+.puerta .chev{flex:none;width:20px;height:20px;fill:none;stroke:#A9B3C4;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+.m-tra{--acc:#184F95;--accbg:#E8F0FB}.m-sup{--acc:#13795B;--accbg:#E4F4EC}.m-adm{--acc:#B07A1E;--accbg:#FBF1DE}
+.form{background:#fff;border:1px solid #E3E8F0;border-radius:18px;padding:6px 16px 18px;box-shadow:0 8px 24px rgba(11,42,85,.08)}
+.pie{text-align:center;font-size:11.5px;color:#98A2B3;padding:18px 0 6px;letter-spacing:.3px}
+.volver{display:block;margin:14px auto 0;background:none;border:0;color:var(--azul);font-weight:700;font-size:15px;padding:6px 10px}
 .logo{font-size:30px;font-weight:900;color:var(--azul);letter-spacing:1px}
 .err{color:var(--no);font-weight:650;margin-top:10px;min-height:20px}
 .toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:#1D2433;color:#fff;padding:11px 16px;border-radius:12px;font-size:14px;z-index:90;max-width:90%;text-align:center}
@@ -333,32 +358,44 @@ async function inicio(){
   pintarLogin();
 }
 /* v35: tres entradas separadas: Transportistas · Torre de control (supervisores) · Auditoría (administración) */
-const MODOS = { tra: { ic: '🚚', t: 'Transportistas', d: 'Mi ruta · entregas · cobro' },
-  sup: { ic: '🧭', t: 'Torre de control', d: 'Supervisores · seguimiento de la flota en vivo' },
-  adm: { ic: '📋', t: 'Auditoría', d: 'Administración · devoluciones y liquidaciones' } };
+const MODOS = { tra: { ic: '🚚', t: 'Transportistas', d: 'Mi ruta, entregas y cobro' },
+  sup: { ic: '🧭', t: 'Torre de control', d: 'Flota en vivo, autorizaciones y cierres' },
+  adm: { ic: '📋', t: 'Auditoría', d: 'Devoluciones en bodega, facturas y liquidaciones' } };
 const APOYO = /^(supervisor|administrativ)/i;
+const ICO = {
+  tra: '<svg viewBox="0 0 24 24"><path d="M2.5 6.5h11v10h-11z"/><path d="M13.5 9.5h4.2l3.3 3.4v3.6h-7.5"/><circle cx="6.5" cy="17.5" r="1.9"/><circle cx="17" cy="17.5" r="1.9"/></svg>',
+  sup: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><path d="M12 12l5.5-5.5"/><circle cx="12" cy="12" r="1" fill="currentColor"/></svg>',
+  adm: '<svg viewBox="0 0 24 24"><rect x="4.5" y="4" width="15" height="17" rx="2.2"/><path d="M9 4h6v3H9z"/><path d="M8.5 13.2l2.3 2.3 4.7-4.8"/></svg>' };
+const PIN_SVG = '<svg viewBox="0 0 200 250" width="56" height="70"><path d="M100 0C45 0 0 44 0 99c0 72 100 151 100 151s100-79 100-151C200 44 155 0 100 0z" fill="#fff"/><g transform="translate(3.5,-4.7) scale(.38)"><polygon points="75,133 215,185 215,370 75,433" fill="#0B2A55"/><polygon points="133,124 236,76 426,152 323,198" fill="#C49A4A"/><polygon points="333,220 433,180 433,425 333,377" fill="#0B2A55"/></g></svg>';
+const fechaCap = f => { const t = fechaLarga(f); return t.charAt(0).toUpperCase() + t.slice(1); };
+const QUIEN = { tra: 'Choferes', sup: 'Supervisores', adm: 'Administración' };
 function pintarLogin(msg){
   const I = S.inicio, M = S.modoLogin;
-  const marca = `<div style="text-align:center"><svg viewBox="0 0 200 250" width="${M ? 60 : 84}" height="${M ? 76 : 106}"><path d="M100 0C45 0 0 44 0 99c0 72 100 151 100 151s100-79 100-151C200 44 155 0 100 0z" fill="#0B3266"/><g transform="translate(3.5,-4.7) scale(.38)"><polygon points="75,133 215,185 215,370 75,433" fill="#fff"/><polygon points="133,124 236,76 426,152 323,198" fill="#C49A4A"/><polygon points="333,220 433,180 433,425 333,377" fill="#fff"/></g></svg><div class="logo" style="font-style:italic;font-weight:900;margin-top:6px">FEVAL <span style="color:#C49A4A">GO</span></div><div class="mini" style="letter-spacing:3px">RUTA · ENTREGA · COBRO</div></div>`;
   if (!M) {
-    $('#app').innerHTML = `<div class="login">${marca}<div class="etq" style="margin-top:2px;text-align:center">${esc(fechaLarga(I.fecha))}</div>
-      <div class="puertas">${['tra','sup','adm'].map((k, i) => `<button class="p${i+1}" data-modo="${k}"><span class="ic">${MODOS[k].ic}</span><span><b>${MODOS[k].t}</b><span class="d">${MODOS[k].d}</span></span></button>`).join('')}</div>
-      <div class="err">${esc(msg||'')}</div></div>`;
+    $('#app').innerHTML = `<div class="portada"><div class="hero">${PIN_SVG}<div class="wm">FEVAL <span>GO</span></div><div class="tag">RUTA · ENTREGA · COBRO</div>
+      <div class="fch">📅 ${esc(fechaCap(I.fecha))}</div></div>
+      <div class="panel"><div class="puertas">${['tra','sup','adm'].map(k => `<button class="puerta m-${k}" data-modo="${k}"><span class="ic">${ICO[k]}</span>
+        <span class="tx"><span class="who">${QUIEN[k]}</span><b>${MODOS[k].t}</b><span class="d">${MODOS[k].d}</span></span>
+        <svg class="chev" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button>`).join('')}</div>
+        <div class="err" style="text-align:center">${esc(msg||'')}</div>
+        <div class="pie">Distribuidora FEVAL · uso interno</div></div></div>`;
     document.querySelectorAll('[data-modo]').forEach(b => b.onclick = () => { S.modoLogin = b.dataset.modo; ls.set('rep_modo', S.modoLogin); pintarLogin(); });
     return;
   }
-  const cab = `<div class="etq" style="margin-top:14px">${MODOS[M].ic} ${MODOS[M].t} · ${esc(fechaLarga(I.fecha))}</div>`;
+  const cab = `<div class="hero hcomp m-${M}"><div class="top2"><div class="wm">FEVAL <span>GO</span></div><div class="fch" style="margin:0">📅 ${esc(fechaCap(I.fecha))}</div></div>
+    <div class="modo"><span class="ic">${ICO[M]}</span><div><h1>${MODOS[M].t}</h1><div class="sb">${MODOS[M].d}</div></div></div></div>`;
   if (M === 'sup' || M === 'adm') {
-    $('#app').innerHTML = `<div class="login">${marca}${cab}
-      <div class="mini" style="margin-top:6px">${M === 'sup' ? 'Seguimiento de todas las rutas, autorizaciones y cierre de liquidación.' : 'Auditoría de devoluciones en bodega, facturas y liquidaciones de cada ruta.'}</div>
-      <label>PIN</label><input id="lpin" type="password" inputmode="numeric" placeholder="••••">
+    $('#app').innerHTML = `<div class="portada">${cab}<div class="panel"><div class="form">
+      <div class="mini" style="margin-top:12px">${M === 'sup' ? 'Seguimiento de todas las rutas en vivo, autorizaciones y cierre de liquidación.' : 'Auditoría de devoluciones en bodega, facturas completas y liquidaciones de cada ruta.'}</div>
+      <label>PIN de ${M === 'sup' ? 'supervisor' : 'administración'}</label><input id="lpin" type="password" inputmode="numeric" placeholder="••••" autofocus>
       <div class="err" id="lerr">${esc(msg||'')}</div>
-      <button class="btn" id="lbtn">Entrar</button>
-      <button class="volver" id="lvolver">← Volver</button></div>`;
+      <button class="btn" id="lbtn">Entrar</button></div>
+      <button class="volver" id="lvolver">← Cambiar de entrada</button>
+      <div class="pie">Distribuidora FEVAL · uso interno</div></div></div>`;
   } else {
     const nombres = I.choferes || [], prin = nombres.filter(n => !APOYO.test(n)), apoyo = nombres.filter(n => APOYO.test(n));
     $('#app').innerHTML = `
-  <div class="login">${marca}${cab}
+  <div class="portada">${cab}<div class="panel"><div class="form">
     <label>¿Quién maneja?</label>
     ${nombres.length ? `<select id="lnombre"><option value="">Elige tu nombre…</option>${prin.map(n => `<option ${n===S.conductor?'selected':''}>${esc(n)}</option>`).join('')}${apoyo.length ? `<optgroup label="Apoyo en ruta">${apoyo.map(n => `<option ${n===S.conductor?'selected':''}>${esc(n)}</option>`).join('')}</optgroup>` : ''}</select>` : `<input id="lnombre" value="${esc(S.conductor)}" placeholder="Nombre y apellido" autocomplete="name">`}
     <label>¿Qué ruta te toca hoy?</label>
@@ -370,9 +407,9 @@ function pintarLogin(msg){
     <label>PIN</label>
     <input id="lpin" type="password" inputmode="numeric" placeholder="••••">
     <div class="err" id="lerr">${esc(msg||'')}</div>
-    <button class="btn" id="lbtn">Entrar</button>
-    <button class="volver" id="lvolver">← Volver</button>
-  </div>`;
+    <button class="btn" id="lbtn">Entrar</button></div>
+    <button class="volver" id="lvolver">← Cambiar de entrada</button>
+    <div class="pie">Distribuidora FEVAL · uso interno</div></div></div>`;
     document.querySelectorAll('.vehs button').forEach(b => b.onclick = () => {
       S.vehiculo = +b.dataset.v; document.querySelectorAll('.vehs button').forEach(x => x.classList.toggle('sel', x === b));
     });
