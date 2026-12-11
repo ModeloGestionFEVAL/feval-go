@@ -298,8 +298,8 @@ const S = { pin:'', rol:'', fecha:'', vehiculo:0, conductor:'', paradas:[], radi
             pos:null, soloLectura:false, inicio:null, seg:null, mapa:null, capaPins:null, yo:null };
 const ESTADOS = { ENTREGADO:'Entregado', PARCIAL:'Parcial', NO_ENTREGADO:'No entregado', PENDIENTE:'Pendiente' };
 const MOTIVOS = {
-  PARCIAL: ['Quiebre de stock (faltó producto)','Cliente rechazó parte','Producto dañado','Sin dinero para todo','Otro'],
-  NO_ENTREGADO: ['Local cerrado','Cliente rechazó el pedido','Sin dinero / sin cheque','No encontré la dirección','Fuera de horario de recepción','No alcancé (fin de jornada)','Otro']
+  PARCIAL: ['Quiebre de stock (faltó producto)','Producto no solicitado','Cliente rechazó parte','Precio no corresponde','Producto dañado','Sin dinero para todo','Otro'],
+  NO_ENTREGADO: ['Pedido no solicitado','Local cerrado','Sin dinero / sin cheque','Cliente rechazó el pedido','Precio no corresponde','Pedido duplicado','No encontré la dirección','Fuera de horario de recepción','No alcancé (fin de jornada)','Otro']
 };
 const $ = s => document.querySelector(s);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
