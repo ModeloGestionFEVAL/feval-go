@@ -177,6 +177,10 @@ label{display:block;font-weight:650;margin-top:14px;font-size:14px}
 .dpq{min-width:38px;font-size:20px;font-weight:800;text-align:center}.dpn{flex:1;min-width:0}.dpnom{font-weight:650;line-height:1.25}
 .dpbtns{display:flex;gap:6px;flex:none}.dpbtns button{width:48px;height:48px;border-radius:12px;border:2px solid #C9D0DC;background:#fff;font-size:22px;font-weight:900;color:#9AA3B2}
 .dpbtns .si.on{background:var(--ok);border-color:var(--ok);color:#fff}.dpbtns .no.on{background:var(--no);border-color:var(--no);color:#fff}
+.dpmodo{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:12px}.dpmodo button{border:1.5px solid var(--linea);background:#fff;border-radius:12px;padding:10px 4px;font-weight:800;font-size:14px;color:var(--sub)}.dpmodo button.on{border-color:var(--azul);background:#E8F0FB;color:var(--azul)}
+.dpcons .dpq{font-size:22px}.dpcons .dpn small{display:block;color:var(--sub);font-size:12px}.dpcons .dpdet{background:#F7F9FC;border-bottom:1px solid var(--linea);padding:6px 10px 10px 18px}
+.dpcons .dpdet .dpit{border-bottom:1px dashed var(--linea);padding:8px 4px}.dpcons .dpdet .dpq{font-size:16px;min-width:30px}.dpcons .dpdet .dpbtns button{width:40px;height:40px;font-size:18px}
+.dpcnt{display:flex;align-items:center;gap:6px;margin-top:6px;font-size:13px;color:var(--sub)}.dpcnt input{width:70px;padding:6px;margin:0}.dpcnt button{border:0;background:var(--azul);color:#fff;border-radius:10px;padding:7px 10px;font-weight:700}
 .dplle{margin-top:6px;font-size:13px;color:var(--sub)}.dplle input{width:64px;padding:6px;margin:0 4px;display:inline-block}
 .it.px{background:#FFF6E3}.it.px .bx{background:var(--par);border-color:var(--par)}
 .pq{flex-basis:100%;margin:8px 0 2px 36px;font-size:13.5px}
@@ -1713,6 +1717,15 @@ function pintarDevProd(){
   document.querySelectorAll('[data-dpver]').forEach(b => b.onclick = () => { const k = b.dataset.dpver; if (S.dpVer[k]) delete S.dpVer[k]; else S.dpVer[k] = 1; pintarDevProd(); });
   document.querySelectorAll('[data-dpv]').forEach(b => b.onclick = () => { S.dpVeh = +b.dataset.dpv; window.scrollTo(0,0); pintarDevProd(); });
   document.querySelectorAll('[data-dpm]').forEach(b => b.onclick = () => dpMarcar(b.dataset.k, b.dataset.dpm));
+  document.querySelectorAll('[data-dpmodo]').forEach(b => b.onclick = () => { S.dpModo = b.dataset.dpmodo; pintarDevProd(); });
+  if (R && S.dpModo === 'cons') { const G = dpGrupos(R); if (!S.dpAb) S.dpAb = {};
+    document.querySelectorAll('[data-dpcg]').forEach(b => b.onclick = () => { const g = G[+b.dataset.dpcg]; if (!g || !dpQuien()) return; const kk = R.veh + '|' + g.k;
+      if (b.dataset.est === 'ESTA') { delete S.dpAb[kk]; g.L.forEach(x => dpMarcar(x.p.k, 'ESTA', 0, true, true)); pintarDevProd(); dpProgramar(); }
+      else { S.dpAb[kk] = 1; pintarDevProd(); const i = document.querySelector('[data-dpcq="' + b.dataset.dpcg + '"]'); if (i) i.focus(); } });
+    document.querySelectorAll('[data-dpcok]').forEach(b => b.onclick = () => { const j = +b.dataset.dpcok, g = G[j], i = document.querySelector('[data-dpcq="' + j + '"]'); if (!g || !i || i.value === '' || !dpQuien()) return; dpRepartir(R, g, i.value); });
+    document.querySelectorAll('[data-dpcq]').forEach(i => i.onkeydown = e => { if (e.key === 'Enter') { const g = G[+i.dataset.dpcq]; if (g && i.value !== '' && dpQuien()) dpRepartir(R, g, i.value); } });
+    const all = document.querySelector('[data-dpcall]'); if (all) all.onclick = () => { if (!dpQuien()) return; G.forEach(g => g.L.forEach(x => { if (!x.p.marca) dpMarcar(x.p.k, 'ESTA', 0, true, true); })); pintarDevProd(); dpProgramar(); };
+  }
   document.querySelectorAll('[data-dplle]').forEach(i => i.onchange = () => { const p = dpProds(R).find(x => x.k === i.dataset.dplle); if (p && p.marca) dpMarcar(p.k, 'NO_ESTA', Math.max(0, Math.min(p.q, Math.round(+i.value || 0))), true); });
   document.querySelectorAll('[data-dpfall]').forEach(b => b.onclick = () => {
     const f = R.facs[+b.dataset.dpfall]; if (!f || !dpQuien()) return;
@@ -1779,6 +1792,46 @@ function dpBuscar(){
   el.querySelectorAll('[data-dpr]').forEach(b => b.onclick = () => { const z = h[+b.dataset.dpr]; if (z.T) dpVerTodas(z.T); else dpIr(z); });
 }
 function dpIr(z){ S.dpVeh = z.R.veh; S.dpIr = 'dpf-' + z.R.veh + '-' + z.i; pintarDevProd(); }
+/* v42: consolidado de productos de la ruta (suma de parciales y nulas), para auditar una ruta larga producto por producto.
+   Cada fila agrupa las líneas de todas las facturas; marcar ✓ marca todas, y "llegaron N" reparte lo contado entre las facturas. */
+function dpGrupos(R){
+  const G = {}, ord = [];
+  R.facs.forEach(f => f.prods.forEach(p => { if (p.nv) return;
+    const k = p.c ? 'c:' + p.c : 'n:' + dpNorm(p.n).replace(/\s*·\s*[a-z]{2,8}\s*$/, '').replace(/\s+/g, ' ').trim();
+    if (!G[k]) { G[k] = { k, n: p.n, c: p.c, q: 0, sin: false, L: [] }; ord.push(k); }
+    const g = G[k]; g.L.push({ p, f }); if (p.sin) g.sin = true; else g.q += +p.q || 0; }));
+  return ord.map(k => G[k]).sort((a, b) => b.q - a.q || String(a.n).localeCompare(b.n));
+}
+function dpGEst(g){ const ok = g.L.filter(x => x.p.marca && x.p.marca.est === 'ESTA').length, no = g.L.filter(x => x.p.marca && x.p.marca.est === 'NO_ESTA').length;
+  const lle = g.L.reduce((a, x) => a + (x.p.marca ? (x.p.marca.est === 'ESTA' ? (+x.p.q || 0) : (x.p.marca.lle || 0)) : 0), 0);
+  return { ok, no, pen: g.L.length - ok - no, lle }; }
+function dpConsolidado(R){
+  const G = dpGrupos(R), uni = G.reduce((a, g) => a + g.q, 0), hechos = G.filter(g => !dpGEst(g).pen).length;
+  if (!S.dpAb) S.dpAb = {};
+  return `<div class="card dpcons" style="margin-top:12px;padding:0;overflow:hidden">
+    <div style="padding:12px 14px 8px"><div class="cliente" style="font-size:17px;margin:0">Consolidado de productos</div>
+      <div class="mini">${G.length} productos · ${uni} unidades vuelven a bodega (parciales y nulas) · <b>${hechos} de ${G.length}</b> revisados</div>
+      <div class="mini" style="margin-top:4px">Cuenta lo que llegó de cada producto. ✓ si está todo; si falta, toca ✗ y anota cuántos llegaron.</div></div>
+    <div class="dplista">${G.map((g, j) => { const e = dpGEst(g), est = !e.pen ? (e.no ? 'no' : 'ok') : '', ab = S.dpAb[R.veh + '|' + g.k];
+      return `<div class="dpit ${est}">
+        <div class="dpq">${g.sin && !g.q ? '—' : g.q}</div>
+        <div class="dpn"><div class="dpnom">${esc(g.n)}</div><small>${g.c ? 'Cód. ' + esc(g.c) + ' · ' : ''}${g.L.length} ${g.L.length === 1 ? 'factura' : 'facturas'}${e.no ? ' · llegaron ' + e.lle + ' de ' + g.q : ''}${e.pen && (e.ok || e.no) ? ' · faltan ' + e.pen + ' por revisar' : ''}</small>
+          ${ab ? `<div class="dpcnt">¿Cuántas llegaron? <input type="number" inputmode="numeric" min="0" max="${g.q}" value="${e.no ? e.lle : ''}" data-dpcq="${j}"> de ${g.q} <button data-dpcok="${j}">Listo</button></div>` : ''}</div>
+        <div class="dpbtns"><button class="si ${est==='ok'?'on':''}" data-dpcg="${j}" data-est="ESTA" aria-label="Está todo">✓</button><button class="no ${est==='no'?'on':''}" data-dpcg="${j}" data-est="NO_ESTA" aria-label="Falta">✗</button></div>
+      </div>${ab ? `<div class="dpdet">${g.L.map(x => { const m = x.p.marca, es = m ? m.est : '';
+        return `<div class="dpit ${es==='ESTA'?'ok':es==='NO_ESTA'?'no':''}"><div class="dpq">${x.p.sin ? '—' : esc(x.p.q)}</div><div class="dpn"><div class="mini"><b>${x.f.fac ? 'Fact. ' + esc(x.f.fac) : 'Ped. ' + esc(x.f.ped)}</b> · ${esc(x.f.cli)}</div>${es==='NO_ESTA' && x.p.q > 1 ? `<div class="mini">llegaron ${m.lle || 0}</div>` : ''}</div>
+          <div class="dpbtns"><button class="si ${es==='ESTA'?'on':''}" data-dpm="ESTA" data-k="${esc(x.p.k)}" aria-label="Está">✓</button><button class="no ${es==='NO_ESTA'?'on':''}" data-dpm="NO_ESTA" data-k="${esc(x.p.k)}" aria-label="No está">✗</button></div></div>`; }).join('')}</div>` : ''}`; }).join('') || '<div class="vacio" style="padding:18px">Esta ruta no trae productos de vuelta.</div>'}</div>
+    <div style="padding:10px 14px">${G.some(g => dpGEst(g).pen) ? `<button class="btn sec" data-dpcall="1" style="padding:10px;margin:0">✓ Todo lo que falta revisar está</button>` : '<span class="chip good">Consolidado revisado</span>'}</div>
+  </div>`;
+}
+/** Reparte lo que llegó de un producto entre sus facturas: completa las líneas en orden; la que queda corta va con "llegaron N". */
+function dpRepartir(R, g, llegaron){
+  let r = Math.max(0, Math.min(g.q, Math.round(+llegaron || 0)));
+  g.L.forEach(x => { const q = +x.p.q || 0;
+    if (x.p.sin) { dpMarcar(x.p.k, r > 0 || llegaron >= g.q ? 'ESTA' : 'NO_ESTA', 0, true, true); return; }
+    if (r >= q) { dpMarcar(x.p.k, 'ESTA', 0, true, true); r -= q; } else { dpMarcar(x.p.k, 'NO_ESTA', r, true, true); r = 0; } });
+  pintarDevProd(); dpProgramar();
+}
 function dpRuta(R){
   const c = dpCuenta(R), nNul = R.facs.filter(f => f.tipo === 'R').length, nPar = R.facs.length - nNul;
   const faltan = R.facs.map(f => ({ f, p: f.prods.filter(x => x.marca && x.marca.est === 'NO_ESTA') })).filter(z => z.p.length);
@@ -1788,8 +1841,9 @@ function dpRuta(R){
     <div class="chips"><span class="chip bad">${nNul} ${nNul===1?'nula completa':'nulas completas'}</span><span class="chip warn">${nPar} ${nPar===1?'parcial':'parciales'}</span></div>
     <div class="dpbar"><i style="width:${c.t ? Math.round(c.hechas*100/c.t) : 0}%"></i></div>
     <div class="mini"><b>${c.hechas} de ${c.t}</b> facturas auditadas${c.conNo ? ' · <span style="color:var(--no);font-weight:700">' + c.conNo + ' con faltante</span>' : ''}</div>
+    <div class="dpmodo"><button data-dpmodo="fac" class="${S.dpModo !== 'cons' ? 'on' : ''}">🧾 Por factura</button><button data-dpmodo="cons" class="${S.dpModo === 'cons' ? 'on' : ''}">📦 Consolidado</button></div>
   </div>
-  ${R.facs.map((f, i) => { const e = dpFacEst(f);
+  ${S.dpModo === 'cons' ? dpConsolidado(R) : R.facs.map((f, i) => { const e = dpFacEst(f);
     return `<div class="card dpfac ${!e.pen ? (e.no ? 'no' : 'ok') : ''}" id="dpf-${R.veh}-${i}" style="margin-top:12px;padding:0;overflow:hidden">
       <div style="padding:12px 14px 8px">
         <div class="cab" style="align-items:flex-start"><div style="min-width:0">
