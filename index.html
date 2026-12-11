@@ -730,8 +730,104 @@ function pintarMonto(){
   const el = $('#rmonto'); if (!el) return;
   const ac = aCobrar(), ne = noEntregado(), dif = R.mf && montoPedido() && R.mf !== montoPedido();
   const det = (dif ? '<span style="color:#9B2A20">el pedido decía ' + pesos(montoPedido()) + '</span><br>' : '') + (R.estado === 'PARCIAL' && ne ? '− no entregado ' + pesos(ne) + '<br>' : '') + (R.ncr ? '− nota de crédito ' + pesos(R.ncr) + '<br>' : '');
-  el.innerHTML = !montoBase() ? '' : `<div class="monto"><span>${det ? 'Factura ' + pesos(montoBase()) + '<br>' + det : ''}<b style="font-size:13px;color:var(--sub)">A COBRAR</b></span><b>${pesos(ac)}</b></div>`;
+  el.innerHTML = !montoBase() ? '' : `<div class="monto"><span>${det ? 'Factura ' + pesos(montoBase()) + '<br>' + det : ''}<b style="font-size:13px;color:var(--sub)">A COBRAR</b></span><b>${pesos(ac)}</b></div>`
+    + (R.estado === 'PARCIAL' && ne ? `<button class="btn sec" id="rcalc" style="margin-top:8px">🧾 Mostrar el cálculo al cliente</button>` : '');
+  const bc = $('#rcalc'); if (bc) bc.onclick = mostrarCalculo;
   const c = $('#rchtot'); if (c) c.textContent = pesos(ac);
+}
+/* v32: imagen para el cliente con el cálculo del parcial (factura − lo no entregado con su IVA = a pagar).
+   Se arma sola con lo que el transportista marcó; se muestra en pantalla y se puede mandar por WhatsApp. */
+function lineasNoEnt(){
+  const its = R.p.items || [], out = [];
+  if (!its.length) { if (R.noEntManual) out.push({ n: 'Productos no entregados', det: '', t: R.noEntManual }); return out; }
+  its.forEach((it, i) => { const q = R.items[i]; if (!q) return;
+    const t = Math.round(it.t * Math.min(q, it.q) / it.q);
+    const cs = compsDe(it), esPack = cs.length > 1 || cs[0].u > 1;
+    const nf = ((R.cm || {})[i] || []).reduce((a, x) => a + (x || 0), 0), U = cs.reduce((a, c) => a + c.u, 0) * it.q;
+    const det = esPack ? (nf || Math.round(q * U / it.q)) + ' de ' + U + ' unidades no entregadas'
+      : Math.min(q, it.q) + ' × ' + pesos(it.q ? Math.round(it.t / it.q / 1.19) : 0) + ' neto';
+    out.push({ n: String(it.n || '').replace(/\s*·\s*[A-ZÁÉÍÓÚÑ]{2,8}\s*$/, ''), det, t }); });
+  return out;
+}
+function peds(t){ return (R && R.p.docs && R.p.docs.length ? R.p.docs.map(d => String(d.n)) : String(t || '').split(/[,;\/·]+/).map(x => x.trim()).filter(Boolean)); }
+let LOGO_IMG = null;
+function logoFeval(){ return new Promise(ok => { if (LOGO_IMG) return ok(LOGO_IMG); const im = new Image(); im.onload = () => { LOGO_IMG = im; ok(im); }; im.onerror = () => ok(null); im.src = 'logo-feval.png'; }); }
+async function dibujarCalculo(){
+  const W = 1080, P = 64, L = lineasNoEnt(), fac = montoBase(), ncr = R.ncr || 0, ne = noEntregado(), ac = aCobrar();
+  const neto = L.reduce((a, x) => a + Math.round(x.t / 1.19), 0), iva = ne - neto;
+  const docs = peds(R.p.Pedido);
+  const cv = document.createElement('canvas'), g = cv.getContext('2d');
+  const F = (w, s) => `${w} ${s}px system-ui, -apple-system, Roboto, 'Segoe UI', Arial, sans-serif`;
+  const wrap = (txt, maxW, font) => { g.font = font; const ws = String(txt).split(' '), ls = []; let l = '';
+    ws.forEach(w => { const t = l ? l + ' ' + w : w; if (g.measureText(t).width > maxW && l) { ls.push(l); l = w; } else l = t; }); if (l) ls.push(l); return ls; };
+  // alto según cantidad de productos
+  let hProd = 0; L.forEach(x => { hProd += wrap(x.n, W - 2 * P - 330, F(600, 27)).length * 34 + (x.det ? 30 : 0) + 18; });
+  const H = 372 + 172 + (80 + hProd + 170) + 22 + (ncr ? 50 : 0) + 216 + 150;
+  cv.width = W; cv.height = H;
+  g.fillStyle = '#0B3266'; g.fillRect(0, 0, W, H);
+  const rr = (x, y, w, h, r, c) => { g.fillStyle = c; g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.fill(); };
+  rr(24, 24, W - 48, H - 48, 32, '#fff');
+  const txt = (t, x, y, font, c, al) => { g.font = font; g.fillStyle = c; g.textAlign = al || 'left'; g.fillText(t, x, y); };
+  const logo = await logoFeval();
+  if (logo) g.drawImage(logo, P, 70, 300, 300 * logo.height / logo.width); else txt('FEVAL', P, 130, F(900, 60), '#0B3266');
+  txt(docs.length > 1 ? 'Facturas' : 'Factura electrónica', W - P, 100, F(500, 24), '#5a6272', 'right');
+  txt('N° ' + docs.join(', '), W - P, 142, F(800, docs.length > 2 ? 28 : 36), '#0B3266', 'right');
+  txt(new Date(S.fecha + 'T12:00').toLocaleDateString('es-CL', { day: 'numeric', month: 'long', year: 'numeric' }), W - P, 178, F(500, 22), '#5a6272', 'right');
+  txt('¿Cuánto debe pagar?', P, 270, F(800, 48), '#0B3266');
+  const sub = (R.p.Cliente || R.p.Fantasia || '') + (R.p.Direccion ? ' · ' + R.p.Direccion + (R.p.Comuna ? ', ' + R.p.Comuna : '') : '');
+  wrap(sub, W - 2 * P, F(500, 24)).slice(0, 2).forEach((l, k) => txt(l, P, 315 + k * 32, F(500, 24), '#5a6272'));
+  let y = 372;
+  const fila = (a, b, yy, font, c) => { txt(a, P + 100, yy, font, c); txt(b, W - P - 30, yy, font, c, 'right'); };
+  const num = (n, yy, c) => { g.fillStyle = c; g.beginPath(); g.arc(P + 50, yy, 27, 0, 7); g.fill(); txt(String(n), P + 50, yy + 10, F(800, 28), '#fff', 'center'); };
+  // 1) factura
+  rr(P, y, W - 2 * P, 150, 22, '#EEF2F8'); num(1, y + 48, '#0B3266');
+  txt(docs.length > 1 ? 'Total de sus facturas' : 'Total de su factura', P + 100, y + 58, F(700, 29), '#1d2433');
+  fila((docs.length > 1 ? 'Total facturas' : 'Total factura') + ' (IVA incluido)', pesos(fac), y + 115, F(800, 30), '#1d2433');
+  y += 172;
+  // 2) no entregado
+  const h2 = 80 + hProd + 170;
+  rr(P, y, W - 2 * P, h2, 22, '#FDEDED'); num(2, y + 48, '#C0392B');
+  txt('Lo que no se le entregó', P + 100, y + 58, F(700, 29), '#1d2433');
+  let yy = y + 108;
+  L.forEach(x => { const ls = wrap(x.n, W - 2 * P - 330, F(600, 27));
+    ls.forEach((l, k) => txt(l, P + 100, yy + k * 34, F(600, 27), '#3a3f4b'));
+    txt(pesos(Math.round(x.t / 1.19)), W - P - 30, yy, F(600, 27), '#3a3f4b', 'right');
+    yy += ls.length * 34;
+    if (x.det) { txt(x.det, P + 100, yy, F(500, 22), '#8a5a5a'); yy += 30; }
+    yy += 18; });
+  g.strokeStyle = 'rgba(0,0,0,.15)'; g.lineWidth = 2; g.beginPath(); g.moveTo(P + 100, yy - 10); g.lineTo(W - P - 30, yy - 10); g.stroke();
+  fila('Neto no entregado', pesos(neto), yy + 24, F(500, 26), '#3a3f4b');
+  fila('IVA 19%', pesos(iva), yy + 62, F(500, 26), '#3a3f4b');
+  fila('Se descuenta', '− ' + pesos(ne), yy + 110, F(800, 30), '#C0392B');
+  y += h2 + 22;
+  if (ncr) { fila('Nota de crédito', '− ' + pesos(ncr), y + 20, F(700, 28), '#C0392B'); y += 50; }
+  // 3) total
+  txt(pesos(fac) + '  −  ' + pesos(ne + ncr) + '  =', W / 2, y + 40, F(700, 28), '#1d2433', 'center');
+  rr(P, y + 66, W - 2 * P, 150, 24, '#1E8449');
+  txt('Total a pagar', P + 36, y + 156, F(700, 32), '#fff');
+  txt(pesos(ac), W - P - 36, y + 170, F(800, 76), '#fff', 'right');
+  txt('El descuento incluye el IVA de los productos no entregados.', W / 2, H - 100, F(500, 21), '#7a8190', 'center');
+  txt('Ante cualquier duda, contacte a su vendedor de Distribuidora FEVAL.', W / 2, H - 70, F(500, 21), '#7a8190', 'center');
+  return cv;
+}
+async function mostrarCalculo(){
+  const cv = await dibujarCalculo(), url = cv.toDataURL('image/jpeg', 0.92);
+  const m = document.createElement('div'); m.className = 'modal'; m.style.zIndex = 70; m.style.alignItems = 'center';
+  m.innerHTML = `<div class="hoja" style="border-radius:18px;max-height:96vh">
+    <img src="${url}" style="width:100%;border-radius:12px;display:block">
+    <button class="btn" id="calcsh">📤 Enviar al cliente por WhatsApp</button>
+    <a class="btn sec" id="calcdl" download="calculo_${esc(peds(R.p.Pedido).join('_'))}.jpg" href="${url}" style="text-align:center;text-decoration:none">⬇️ Guardar imagen</a>
+    <button class="btn sec" id="calcx">Cerrar</button></div>`;
+  document.body.appendChild(m);
+  m.querySelector('#calcx').onclick = () => m.remove();
+  m.onclick = e => { if (e.target === m) m.remove(); };
+  const sh = m.querySelector('#calcsh');
+  try {
+    const blob = await new Promise(ok => cv.toBlob(ok, 'image/jpeg', 0.92));
+    const file = new File([blob], 'calculo_' + peds(R.p.Pedido).join('_') + '.jpg', { type: 'image/jpeg' });
+    if (navigator.canShare && navigator.canShare({ files: [file] })) sh.onclick = async () => { try { await navigator.share({ files: [file] }); } catch (e) {} };
+    else sh.style.display = 'none';
+  } catch (e) { sh.style.display = 'none'; }
 }
 function pintarPago(){
   const el = $('#rpago'); if (!el) return;
