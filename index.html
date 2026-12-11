@@ -96,6 +96,13 @@ label{display:block;font-weight:650;margin-top:14px;font-size:14px}
 .vehs.lista .vd{font-size:12px;font-weight:700}
 .vehs.lista button.sel{background:#EAF2FF;border-color:var(--azul);color:var(--sub)}.vehs.lista button.sel .vc b{color:var(--azul)}
 .login{max-width:420px;margin:0 auto;padding:28px 18px}
+.puertas{display:grid;gap:12px;margin-top:22px}
+.puertas button{display:flex;align-items:center;gap:14px;text-align:left;border:2px solid var(--linea);background:#fff;border-radius:16px;padding:16px;font:inherit;color:var(--txt)}
+.puertas button .ic{flex:none;width:52px;height:52px;border-radius:14px;display:flex;align-items:center;justify-content:center;font-size:26px}
+.puertas button b{display:block;font-size:18px}
+.puertas button span.d{font-size:13px;color:var(--sub)}
+.puertas .p1 .ic{background:#E6EEFA}.puertas .p2 .ic{background:#E7F5EC}.puertas .p3 .ic{background:#FFF2DC}
+.volver{background:none;border:0;color:var(--azul);font-weight:700;font-size:15px;padding:6px 0;margin-top:14px}
 .logo{font-size:30px;font-weight:900;color:var(--azul);letter-spacing:1px}
 .err{color:var(--no);font-weight:650;margin-top:10px;min-height:20px}
 .toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:#1D2433;color:#fff;padding:11px 16px;border-radius:12px;font-size:14px;z-index:90;max-width:90%;text-align:center}
@@ -314,25 +321,46 @@ window.addEventListener('online', vaciarCola);
 /* ======================= Entrada ======================= */
 async function inicio(){
   const ses = ls.get('rep_ses', null);
-  S.conductor = ls.get('rep_conductor', '');
+  S.conductor = ls.get('rep_conductor', ''); S.modoLogin = ls.get('rep_modo', '') || '';
   try { S.inicio = await api('apiInicio'); }
   catch(e){ $('#app').innerHTML = '<div class="vacio">No pude conectar. Revisa la señal y vuelve a abrir.<br><br><small>' + esc(e && e.message ? e.message : e) + '</small></div>'; return; }
   if (ses && ses.fecha === S.inicio.fecha && ses.pin) {
     S.pin = ses.pin; S.fecha = ses.fecha;
-    if (ses.rol === 'sup') { S.rol = 'sup'; return verSeguimiento(); }
+    if (ses.rol === 'sup') { S.rol = 'sup'; S.modo = ses.modo || 'sup'; return S.modo === 'adm' ? verDevoluciones() : verSeguimiento(); }
     S.vehiculo = ses.vehiculo; S.rol = 'tra';
     return cargarRuta();
   }
   pintarLogin();
 }
+/* v35: tres entradas separadas: Transportistas · Torre de control (supervisores) · Auditoría (administración) */
+const MODOS = { tra: { ic: '🚚', t: 'Transportistas', d: 'Mi ruta · entregas · cobro' },
+  sup: { ic: '🧭', t: 'Torre de control', d: 'Supervisores · seguimiento de la flota en vivo' },
+  adm: { ic: '📋', t: 'Auditoría', d: 'Administración · devoluciones y liquidaciones' } };
+const APOYO = /^(supervisor|administrativ)/i;
 function pintarLogin(msg){
-  const I = S.inicio;
-  $('#app').innerHTML = `
-  <div class="login">
-    <div style="text-align:center"><svg viewBox="0 0 200 250" width="84" height="106"><path d="M100 0C45 0 0 44 0 99c0 72 100 151 100 151s100-79 100-151C200 44 155 0 100 0z" fill="#0B3266"/><g transform="translate(3.5,-4.7) scale(.38)"><polygon points="75,133 215,185 215,370 75,433" fill="#fff"/><polygon points="133,124 236,76 426,152 323,198" fill="#C49A4A"/><polygon points="333,220 433,180 433,425 333,377" fill="#fff"/></g></svg><div class="logo" style="font-style:italic;font-weight:900;margin-top:6px">FEVAL <span style="color:#C49A4A">GO</span></div><div class="mini" style="letter-spacing:3px">RUTA · ENTREGA · COBRO</div></div>
-    <div class="etq" style="margin-top:2px">${esc(fechaLarga(I.fecha))}</div>
+  const I = S.inicio, M = S.modoLogin;
+  const marca = `<div style="text-align:center"><svg viewBox="0 0 200 250" width="${M ? 60 : 84}" height="${M ? 76 : 106}"><path d="M100 0C45 0 0 44 0 99c0 72 100 151 100 151s100-79 100-151C200 44 155 0 100 0z" fill="#0B3266"/><g transform="translate(3.5,-4.7) scale(.38)"><polygon points="75,133 215,185 215,370 75,433" fill="#fff"/><polygon points="133,124 236,76 426,152 323,198" fill="#C49A4A"/><polygon points="333,220 433,180 433,425 333,377" fill="#fff"/></g></svg><div class="logo" style="font-style:italic;font-weight:900;margin-top:6px">FEVAL <span style="color:#C49A4A">GO</span></div><div class="mini" style="letter-spacing:3px">RUTA · ENTREGA · COBRO</div></div>`;
+  if (!M) {
+    $('#app').innerHTML = `<div class="login">${marca}<div class="etq" style="margin-top:2px;text-align:center">${esc(fechaLarga(I.fecha))}</div>
+      <div class="puertas">${['tra','sup','adm'].map((k, i) => `<button class="p${i+1}" data-modo="${k}"><span class="ic">${MODOS[k].ic}</span><span><b>${MODOS[k].t}</b><span class="d">${MODOS[k].d}</span></span></button>`).join('')}</div>
+      <div class="err">${esc(msg||'')}</div></div>`;
+    document.querySelectorAll('[data-modo]').forEach(b => b.onclick = () => { S.modoLogin = b.dataset.modo; ls.set('rep_modo', S.modoLogin); pintarLogin(); });
+    return;
+  }
+  const cab = `<div class="etq" style="margin-top:14px">${MODOS[M].ic} ${MODOS[M].t} · ${esc(fechaLarga(I.fecha))}</div>`;
+  if (M === 'sup' || M === 'adm') {
+    $('#app').innerHTML = `<div class="login">${marca}${cab}
+      <div class="mini" style="margin-top:6px">${M === 'sup' ? 'Seguimiento de todas las rutas, autorizaciones y cierre de liquidación.' : 'Auditoría de devoluciones en bodega, facturas y liquidaciones de cada ruta.'}</div>
+      <label>PIN</label><input id="lpin" type="password" inputmode="numeric" placeholder="••••">
+      <div class="err" id="lerr">${esc(msg||'')}</div>
+      <button class="btn" id="lbtn">Entrar</button>
+      <button class="volver" id="lvolver">← Volver</button></div>`;
+  } else {
+    const nombres = I.choferes || [], prin = nombres.filter(n => !APOYO.test(n)), apoyo = nombres.filter(n => APOYO.test(n));
+    $('#app').innerHTML = `
+  <div class="login">${marca}${cab}
     <label>¿Quién maneja?</label>
-    ${(I.choferes||[]).length ? `<select id="lnombre"><option value="">Elige tu nombre…</option>${I.choferes.map(n => `<option ${n===S.conductor?'selected':''}>${esc(n)}</option>`).join('')}</select>` : `<input id="lnombre" value="${esc(S.conductor)}" placeholder="Nombre y apellido" autocomplete="name">`}
+    ${nombres.length ? `<select id="lnombre"><option value="">Elige tu nombre…</option>${prin.map(n => `<option ${n===S.conductor?'selected':''}>${esc(n)}</option>`).join('')}${apoyo.length ? `<optgroup label="Apoyo en ruta">${apoyo.map(n => `<option ${n===S.conductor?'selected':''}>${esc(n)}</option>`).join('')}</optgroup>` : ''}</select>` : `<input id="lnombre" value="${esc(S.conductor)}" placeholder="Nombre y apellido" autocomplete="name">`}
     <label>¿Qué ruta te toca hoy?</label>
     ${I.flota && I.flota.length ? `<div class="vehs lista">${I.flota.map(f => `<button data-v="${f.v}" class="${f.v==S.vehiculo?'sel':''}">
       <span class="vc"><b>Ruta ${f.v}</b>${f.patente ? `<i class="pat">${esc(f.patente)}</i>` : ''}</span>
@@ -343,32 +371,35 @@ function pintarLogin(msg){
     <input id="lpin" type="password" inputmode="numeric" placeholder="••••">
     <div class="err" id="lerr">${esc(msg||'')}</div>
     <button class="btn" id="lbtn">Entrar</button>
-    <div class="mini" style="margin-top:16px;text-align:center">Supervisor: ingresa tu PIN sin elegir vehículo.</div>
+    <button class="volver" id="lvolver">← Volver</button>
   </div>`;
-  document.querySelectorAll('.vehs button').forEach(b => b.onclick = () => {
-    S.vehiculo = +b.dataset.v; document.querySelectorAll('.vehs button').forEach(x => x.classList.toggle('sel', x === b));
-  });
-  /* v8: si el chofer tiene camión asignado en REP_VEHICULOS, queda elegido al escoger su nombre */
-  $('#lnombre').onchange = e => { const f = (I.flota||[]).find(x => x.conductor && x.conductor === e.target.value.trim());
-    if (f) { S.vehiculo = f.v; document.querySelectorAll('.vehs button').forEach(x => x.classList.toggle('sel', +x.dataset.v === f.v)); } };
+    document.querySelectorAll('.vehs button').forEach(b => b.onclick = () => {
+      S.vehiculo = +b.dataset.v; document.querySelectorAll('.vehs button').forEach(x => x.classList.toggle('sel', x === b));
+    });
+    /* v8: si el chofer tiene camión asignado en REP_VEHICULOS, queda elegido al escoger su nombre */
+    $('#lnombre').onchange = e => { const f = (I.flota||[]).find(x => x.conductor && x.conductor === e.target.value.trim());
+      if (f) { S.vehiculo = f.v; document.querySelectorAll('.vehs button').forEach(x => x.classList.toggle('sel', +x.dataset.v === f.v)); } };
+  }
+  $('#lvolver').onclick = () => { S.modoLogin = ''; ls.set('rep_modo', ''); pintarLogin(); };
   $('#lbtn').onclick = entrar;
   $('#lpin').onkeydown = e => { if (e.key === 'Enter') entrar(); };
 }
 async function entrar(){
-  const pin = $('#lpin').value.trim(), nom = $('#lnombre').value.trim();
+  const pin = $('#lpin').value.trim(), M = S.modoLogin || 'tra', nom = $('#lnombre') ? $('#lnombre').value.trim() : '';
   $('#lbtn').disabled = true; $('#lerr').textContent = '';
   try {
-    const r = await api('apiEntrar', pin, S.vehiculo || '', S.inicio.fecha);
+    const r = await api('apiEntrar', pin, M === 'tra' ? (S.vehiculo || '') : '', S.inicio.fecha);
     if (!r.ok) { $('#lerr').textContent = r.msg; $('#lbtn').disabled = false; return; }
     S.pin = pin; S.rol = r.rol; S.fecha = r.fecha || S.inicio.fecha;
-    if (r.rol === 'sup') { ls.set('rep_ses', { pin, rol:'sup', fecha:S.fecha }); return verSeguimiento(); }
+    if (M !== 'tra' && r.rol !== 'sup') { $('#lerr').textContent = 'Ese PIN no es de ' + (M === 'sup' ? 'supervisor' : 'administración') + '.'; $('#lbtn').disabled = false; return; }
+    if (r.rol === 'sup') { S.modo = M === 'adm' ? 'adm' : 'sup'; ls.set('rep_ses', { pin, rol:'sup', fecha:S.fecha, modo:S.modo }); return S.modo === 'adm' ? verDevoluciones() : verSeguimiento(); }
     if (!nom) { $('#lerr').textContent = 'Elige tu nombre'; $('#lbtn').disabled = false; return; }
     S.conductor = nom; ls.set('rep_conductor', nom);
     ls.set('rep_ses', { pin, rol:'tra', fecha:S.fecha, vehiculo:S.vehiculo });
     recibirRuta(r);
   } catch(e) { $('#lerr').textContent = 'Sin conexión. Intenta de nuevo.'; $('#lbtn').disabled = false; }
 }
-function salir(){ ls.set('rep_ses', null); S.pin=''; S.rol=''; S.paradas=[]; S.mapa=null; S.soloLectura=false; pintarLogin(); }
+function salir(){ ls.set('rep_ses', null); S.pin=''; S.rol=''; S.modo=''; S.modoLogin=''; ls.set('rep_modo', ''); S.paradas=[]; S.mapa=null; S.soloLectura=false; pintarLogin(); }
 
 /* ======================= Ruta del transportista ======================= */
 async function cargarRuta(){
@@ -1275,11 +1306,11 @@ async function verSeguimiento(fecha){
   const tot = r.vehiculos.reduce((a,v) => { ['total','entregado','parcial','noEntregado','pendiente','facturas','vEnt','vNo','vPen'].forEach(k => a[k] = (a[k]||0) + (v[k]||0)); return a; }, {});
   const pct = tot.total ? Math.round(100 * (tot.entregado + tot.parcial) / tot.total) : 0;
   $('#app').innerHTML = `
-  <div class="top"><div class="fila"><div style="flex:1"><div class="marca" style="display:flex;align-items:center;gap:6px"><svg viewBox="0 0 200 250" width="22" height="28"><path d="M100 0C45 0 0 44 0 99c0 72 100 151 100 151s100-79 100-151C200 44 155 0 100 0z" fill="#fff"/><g transform="translate(3.5,-4.7) scale(.38)"><polygon points="75,133 215,185 215,370 75,433" fill="#0B3266"/><polygon points="133,124 236,76 426,152 323,198" fill="#C49A4A"/><polygon points="333,220 433,180 433,425 333,377" fill="#0B3266"/></g></svg>FEVAL <span style="color:#E2C27E">GO</span></div><div class="titulo">Seguimiento</div></div>
+  <div class="top"><div class="fila"><div style="flex:1"><div class="marca" style="display:flex;align-items:center;gap:6px"><svg viewBox="0 0 200 250" width="22" height="28"><path d="M100 0C45 0 0 44 0 99c0 72 100 151 100 151s100-79 100-151C200 44 155 0 100 0z" fill="#fff"/><g transform="translate(3.5,-4.7) scale(.38)"><polygon points="75,133 215,185 215,370 75,433" fill="#0B3266"/><polygon points="133,124 236,76 426,152 323,198" fill="#C49A4A"/><polygon points="333,220 433,180 433,425 333,377" fill="#0B3266"/></g></svg>FEVAL <span style="color:#E2C27E">GO</span></div><div class="titulo">${S.modo === 'adm' ? 'Auditoría · Rutas y liquidación' : 'Torre de control'}</div></div>
     <button class="icono" id="srefr">⟳</button><button class="icono" id="ssalir">Salir</button></div>
     <div class="resumen"><span>${pct}% entregado · ${tot.pendiente||0} paradas sin registro</span><span>Act. ${esc(r.actualizado)}</span></div></div>
   <div class="cont">
-    <button class="btn" id="sdev" style="margin-bottom:12px">📦 Devoluciones por ruta: revisar productos</button>
+    ${S.modo === 'adm' ? '<button class="btn" id="sdev" style="margin-bottom:12px">📦 Devoluciones por ruta: revisar productos</button>' : ''}
     <select id="sfecha">${fechas.slice().reverse().map(f => `<option value="${f}" ${f===S.fecha?'selected':''}>${esc(fechaLarga(f))}</option>`).join('')}</select>
     <div style="height:10px"></div>
     ${autBloque(r.aut || [])}
@@ -1302,7 +1333,8 @@ async function verSeguimiento(fecha){
       <div class="t"><div class="n1">V${i.vehiculo} · ${esc(i.cliente)}</div><div class="n2">${esc(i.motivo||'')}${i.comentario ? ' · ' + esc(i.comentario) : ''}</div></div>
       <div class="h">${esc(i.hora)}${i.foto && /^http/.test(i.foto) ? `<br><a target="_blank" href="${esc(i.foto)}" style="color:var(--azul);font-weight:700">foto</a>` : ''}</div></div>`).join('')}</div>` : ''}
   </div>`;
-  $('#sdev').onclick = () => { clearInterval(timerSeg); verDevoluciones(); }; ponerBarra('seg');
+  if ($('#sdev')) $('#sdev').onclick = () => { clearInterval(timerSeg); verDevoluciones(); };
+  if (S.modo === 'adm') ponerBarra('seg');
   $('#srefr').onclick = () => verSeguimiento();
   $('#ssalir').onclick = () => { clearInterval(timerSeg); salir(); };
   $('#sfecha').onchange = e => verSeguimiento(e.target.value);
@@ -1372,7 +1404,7 @@ function pintarDev(){
 function ponerBarra(act){
   const v = document.getElementById('barrasup'); if (v) v.remove();
   const b = document.createElement('nav'); b.id = 'barrasup'; b.className = 'barrasup';
-  b.innerHTML = `<button data-bs="seg" class="${act==='seg'?'on':''}">📍<span>Seguimiento</span></button><button data-bs="dev" class="${act==='dev'?'on':''}">📦<span>Devoluciones</span></button>`;
+  b.innerHTML = `<button data-bs="dev" class="${act==='dev'?'on':''}">📦<span>Devoluciones</span></button><button data-bs="seg" class="${act==='seg'?'on':''}">🧾<span>Rutas y liquidación</span></button>`;
   document.getElementById('app').appendChild(b);
   b.querySelector('[data-bs="seg"]').onclick = () => { if (act !== 'seg') verSeguimiento(); };
   b.querySelector('[data-bs="dev"]').onclick = () => { if (act !== 'dev') { clearInterval(timerSeg); verDevoluciones(); } };
@@ -1404,8 +1436,8 @@ function pintarDevProd(){
   const y = window.scrollY;
   const nCola = Object.keys(S.dpCola).length;
   $('#app').innerHTML = `
-  <div class="top"><div class="fila"><div style="flex:1"><div class="marca">FEVAL GO · Devoluciones</div><div class="titulo">${esc(fechaLarga(r.fecha))}</div></div>
-    <button class="icono" id="dprefr">⟳</button></div>
+  <div class="top"><div class="fila"><div style="flex:1"><div class="marca">FEVAL GO · Auditoría de devoluciones</div><div class="titulo">${esc(fechaLarga(r.fecha))}</div></div>
+    <button class="icono" id="dprefr">⟳</button><button class="icono" id="dpsalir">Salir</button></div>
     <div class="resumen"><span>${r.rutas.length} ${r.rutas.length===1?'ruta trae':'rutas traen'} devolución</span><span>${nCola ? '⏳ ' + nCola + ' por guardar' : (dpEstado || 'Act. ' + esc(r.actualizado))}</span></div></div>
   <div class="cont" style="padding-bottom:90px">
     <div class="card"><label style="margin-top:0">¿De qué día es la devolución?</label>
@@ -1428,6 +1460,7 @@ function pintarDevProd(){
   if (S.dpIr) { const el = document.getElementById(S.dpIr); S.dpIr = '';
     if (el) { el.scrollIntoView({ behavior: 'smooth', block: 'start' }); el.classList.add('dpflash'); setTimeout(() => el.classList.remove('dpflash'), 2500); } }
   $('#dprefr').onclick = verDevoluciones;
+  $('#dpsalir').onclick = () => { clearInterval(dpTimer); salir(); };
   const bc = $('#dpcerrar'); if (bc) bc.onclick = () => dpCerrar(R);
   $('#dpfecha').onchange = e => { S.dpFecha = e.target.value; S.dpVeh = 0; S.dp = null; verDevoluciones(); };
   document.querySelectorAll('[data-dpver]').forEach(b => b.onclick = () => { const k = b.dataset.dpver; if (S.dpVer[k]) delete S.dpVer[k]; else S.dpVer[k] = 1; pintarDevProd(); });
