@@ -391,6 +391,8 @@ function distM(a1,o1,a2,o2){
   return Math.round(2*R*Math.asin(Math.sqrt(h)));
 }
 function fmtDist(m){ return m==null ? '' : (m < 1000 ? m + ' m' : (m/1000).toFixed(1).replace('.',',') + ' km'); }
+function porCobrar(p){ return !!(p && p.pago && p.estado !== 'NO_ENTREGADO' && p.estado !== 'PENDIENTE' && /pendiente/i.test(p.pago.forma || '')); }   /* v44 */
+function pendientesCobro(){ return (S.paradas || []).filter(porCobrar); }
 function claseEst(e){ return String(e||'PENDIENTE').replace(' ','_'); }
 function pesos(n){ return '$' + Math.round(n||0).toString().replace(/\B(?=(\d{3})+(?!\d))/g,'.'); }
 function numIn(v){ const d = String(v||'').replace(/\D/g,''); return d ? parseInt(d,10) : 0; }
@@ -461,7 +463,17 @@ window.addEventListener('online', vaciarCola);
 async function inicio(){
   const ses = ls.get('rep_ses', null);
   S.conductor = ls.get('rep_conductor', ''); S.modoLogin = ls.get('rep_modo', '') || '';
-  try { S.inicio = await api('apiInicio'); }
+  /* v44: si hay sesión y ruta guardada de HOY, se abre al tiro con lo guardado y se actualiza por detrás (no hay que esperar a Google) */
+  const hoyCL = (() => { try { return new Date().toLocaleDateString('en-CA', { timeZone: 'America/Santiago' }); } catch (e) { return ''; } })();
+  const gr = ls.get('rep_ruta', null);
+  if (ses && ses.pin && ses.rol !== 'sup' && ses.fecha === hoyCL && gr && gr.fecha === ses.fecha && gr.vehiculo === ses.vehiculo && (gr.paradas || []).length) {
+    S.pin = ses.pin; S.fecha = ses.fecha; S.vehiculo = ses.vehiculo; S.rol = 'tra';
+    S.inicio = ls.get('rep_inicio', null) || S.inicio;
+    recibirRuta(gr, true);
+    api('apiInicio').then(r => { S.inicio = r; ls.set('rep_inicio', r); }).catch(() => {});
+    return cargarRuta(true);
+  }
+  try { S.inicio = await api('apiInicio'); ls.set('rep_inicio', S.inicio); }
   catch(e){ $('#app').innerHTML = '<div class="vacio">No pude conectar. Revisa la señal y vuelve a abrir.<br><br><small>' + esc(e && e.message ? e.message : e) + '</small></div>'; return; }
   if (ses && ses.fecha === S.inicio.fecha && ses.pin) {
     S.pin = ses.pin; S.fecha = ses.fecha;
@@ -553,13 +565,18 @@ async function entrar(){
 function salir(){ ls.set('rep_ses', null); S.pin=''; S.rol=''; S.modo=''; S.modoLogin=''; ls.set('rep_modo', ''); S.paradas=[]; S.mapa=null; S.soloLectura=false; pintarLogin(); }
 
 /* ======================= Ruta del transportista ======================= */
-async function cargarRuta(){
-  $('#app').innerHTML = '<div class="vacio">Cargando tu ruta…</div>';
+async function cargarRuta(fondo){
+  /* v44: si ya hay ruta en pantalla, se actualiza por detrás: la app no se queda pegada en "Cargando…" */
+  const hay = (S.paradas || []).length && !S.soloLectura;
+  if (fondo !== true && !hay) $('#app').innerHTML = '<div class="vacio">Cargando tu ruta…</div>';
+  if (fondo !== true && hay) toast('Actualizando…', 1500);
   try {
     const r = await api('apiRuta', S.pin, S.fecha, S.vehiculo);
     if (!r.ok) return salir();
+    if (hay && document.getElementById('mreg')) { setTimeout(() => cargarRuta(true), 20000); return; }   /* no se pinta encima de un registro abierto */
     recibirRuta(r);
   } catch(e) {
+    if (hay) { if (fondo !== true) toast('Sin señal: sigues con la ruta guardada'); vaciarCola(); return; }
     const guardada = ls.get('rep_ruta', null);
     if (guardada && guardada.fecha === S.fecha && guardada.vehiculo === S.vehiculo) { recibirRuta(guardada, true); toast('Sin señal: mostrando la ruta guardada'); }
     else $('#app').innerHTML = '<div class="vacio">Sin conexión. <br><br><button class="btn" onclick="cargarRuta()">Reintentar</button></div>';
@@ -595,6 +612,7 @@ function pintarRuta(){
     <div class="resumen"><span>${hechos} de ${k.total} paradas registradas</span><span>${k.c.PENDIENTE} por entregar · ${k.kgPend} kg</span></div>
   </div>
   <div id="cola" class="cola" style="display:none"></div>
+  ${(() => { const L = pendientesCobro(); return L.length ? `<div class="cola" style="display:block;background:#FFF6E0;color:#7A4B00;border-color:#E9C27A">⏳ ${L.length} transferencia${L.length > 1 ? 's' : ''} por cobrar (${pesos(L.reduce((a, p) => a + (p.pago.tr || 0), 0))})${S.soloLectura ? '' : ': ' + L.map(p => `<button style="margin:6px 6px 0 0;padding:6px 10px;font-size:13px;font-weight:700;background:#9B6A00;color:#fff;border:0;border-radius:8px" data-reg="${p.Parada}">P${p.Parada} subir comprobante</button>`).join('')}</div>` : ''; })()}
   <div class="tabs">
     <button data-t="sig" class="${S.tab==='sig'?'act':''}">Siguiente</button>
     <button data-t="lista" class="${S.tab==='lista'?'act':''}">Lista</button>
@@ -606,6 +624,7 @@ function pintarRuta(){
   $('#refrescar').onclick = cargarRuta;
   if ($('#bsalir')) $('#bsalir').onclick = () => { if (confirm('¿Salir de la app?')) salir(); };
   if ($('#volver')) $('#volver').onclick = () => { S.soloLectura = false; verSeguimiento(); };
+  enlazarRegistro($('#app'));
   pintarCola();
   if (S.tab === 'sig') pintarSiguiente();
   else if (S.tab === 'lista') pintarLista();
@@ -631,6 +650,7 @@ function tarjeta(p, conBoton){
   if (S.pos && geoOk(p) && !S.soloLectura) dist = ' · a ' + fmtDist(distM(S.pos.lat, S.pos.lng, p.Lat, p.Lng));
   const est = p.estado !== 'PENDIENTE'
     ? `<div class="chip ${p.estado==='ENTREGADO'?'good':p.estado==='PARCIAL'?'warn':'bad'}" style="display:inline-block;margin-top:10px">${ESTADOS[claseEst(p.estado)]}${p.horaReal ? ' a las ' + esc(p.horaReal) : ''}${p.motivo ? ' · ' + esc(p.motivo) : ''}</div>` : '';
+  const pcob = porCobrar(p) ? `<div class="chip warn" style="display:inline-block;margin-top:8px">⏳ Transferencia POR COBRAR ${pesos(p.pago.tr || p.pago.aCobrar)}${S.soloLectura ? '' : ' · cuando llegue: Cambiar registro → Transferencia → foto'}</div>` : '';
   const autc = (p.estado === 'PENDIENTE' && p.aut) ? (p.aut.estado === 'PENDIENTE' ? '<div class="chip warn" style="display:inline-block;margin-top:10px">⏳ Esperando autorización del supervisor</div>'
     : p.aut.estado === 'RECHAZADA' ? `<div class="chip bad" style="display:inline-block;margin-top:10px">✖ Autorización rechazada${p.aut.obs ? ': ' + esc(p.aut.obs) : ''}. Tienes que ir al cliente.</div>` : '') : '';
   return `
@@ -645,7 +665,7 @@ function tarjeta(p, conBoton){
     <div class="mini" style="margin-top:8px">${nDocs(p) > 1 ? (p.docs[0].tipo === 'Pedido' ? 'Pedidos ' : 'Facturas ') : (p.docs && p.docs[0] && p.docs[0].tipo === 'Factura' ? 'Factura ' : 'Pedido ')}${esc(p.Pedido)}${p.RUT ? ' · RUT ' + esc(p.RUT) : ''}${p.Vendedor ? ' · Vendedor ' + esc(p.Territorio) + ' ' + esc(p.Vendedor) : ''}</div>
     ${docsHTML(p)}
     ${p.cobro ? `<div class="monto"><span class="mini">${p.cobroApp ? 'Monto factura (corregido)' : (nDocs(p) > 1 ? 'Total ' + nDocs(p) + ' facturas' : 'Monto factura')}${p.items && p.items.length ? ' · ' + p.items.length + ' productos' : ''}</span><b>${pesos(p.cobro)}</b></div>` : ''}${p.items && p.items.length ? `<button class="vfac" data-fac="${p.Parada}">🧾 Ver factura completa</button>` : ''}
-    ${est}
+    ${est}${pcob}
     <div class="acciones c5">
       <a class="acc" target="_blank" href="${linkWaze(p)}"><b>🚗</b>Waze</a>
       <a class="acc" target="_blank" href="${linkMaps(p)}"><b>🗺️</b>Maps</a>
@@ -1019,15 +1039,18 @@ function pintarPago(){
     <input id="rmf" inputmode="numeric" value="${R.mf||''}" placeholder="${montoPedido() ? 'Solo si NO dice ' + pesos(montoPedido()) : 'Total de la factura'}">`;
   const alMf = () => { $('#rmf').oninput = e => { R.mf = numIn(e.target.value); if ((R.ncr||0) > montoBase()) R.ncr = 0; pintarMonto(); validarPago(); }; };
   if (R.estado === 'NO_ENTREGADO') { el.innerHTML = campoMf; alMf(); return; }
-  el.innerHTML = `${campoMf}
+  const abre = R.masOp || R.mf || R.ncr;
+  el.innerHTML = `<details id="rmas" ${abre ? 'open' : ''} style="margin-top:10px"><summary class="mini" style="font-weight:700;color:var(--azul);cursor:pointer">＋ La factura dice otro monto o hay nota de crédito</summary>${campoMf}
     <label>Nota de crédito del cliente ($) <span class="mini">(solo si tiene; se descuenta)</span></label>
-    <input id="rncr" inputmode="numeric" value="${R.ncr||''}" placeholder="0">
+    <input id="rncr" inputmode="numeric" value="${R.ncr||''}" placeholder="0"></details>
     <div id="rmonto"></div>
     <label>¿Cómo pagó? <span class="mini">· cliente ${R.p.condicion === 'CHEQUE' ? 'con cheque' + (R.p.chequeAFecha ? ' a fecha' : ' al día') : 'de efectivo'}</span></label>
     <div class="pagos" style="grid-template-columns:repeat(${formasPago().length},1fr)">${formasPago().map(f => `<button data-f="${f}" class="${R.forma===f?'sel':''}">${{Efectivo:'💵',Transferencia:'💸',Cheque:'🧾',Mixto:'💵+💸'}[f]}<br>${f}</button>`).join('')}</div>
+    <div class="pagos" style="grid-template-columns:1fr;margin-top:6px"><button data-f="TrPend" class="${R.forma==='TrPend'?'sel':''}">⏳ Transfiere después · <u>Transferencia pendiente</u></button></div>
     <div class="pagos" style="grid-template-columns:1fr;margin-top:6px"><button data-f="Vendedor" class="${R.forma==='Vendedor'?'sel':''}">🧑‍💼 No cobro yo · <u>Cheque cobro vendedor</u></button></div>
     <div id="rpagodet"></div>`;
   alMf(); pintarMonto();
+  $('#rmas').ontoggle = e => { R.masOp = e.target.open; };
   $('#rncr').onchange = e => { R.ncr = Math.min(numIn(e.target.value), montoBase() || numIn(e.target.value)); pintarPago(); };
   el.querySelectorAll('[data-f]').forEach(b => b.onclick = () => { R.forma = b.dataset.f; R.ef = R.tr = R.ch = 0; pintarPago(); });
   const d = $('#rpagodet'), f = R.forma;
@@ -1042,6 +1065,8 @@ function pintarPago(){
     Queda en tu liquidación como <b>Crédito</b> (${pesos(aCobrar())}) y se avisa a Cobranzas.</div>
     <label>📷 Foto de la factura donde se lea la condición de pago <span class="mini">(obligatoria)</span></label>
     ${fotoBtns('rfpago')}<div id="rprevpago">${R.fotoPago ? `<img src="${R.fotoPago}" style="width:100%;border-radius:10px;margin-top:8px">` : ''}</div>`;
+  if (f === 'TrPend') h += `<div class="val" style="background:#FFF6E0;color:#7A4B00;margin-top:8px">Entregas y sigues tu ruta: <b>no esperes</b> la transferencia.
+    Queda <b>POR COBRAR a tu nombre</b> (${pesos(aCobrar())}) hasta que subas el comprobante.<br>Cuando el cliente te lo mande: abre esta parada → <b>Cambiar registro</b> → Entregado → Transferencia → foto desde Galería.</div>`;
   if (f === 'Transferencia' || f === 'Cheque' || f === 'Mixto') h += `<label>📷 Foto del ${f === 'Cheque' ? 'cheque' : 'comprobante de transferencia'} <span class="mini">(obligatoria)</span></label>
     ${fotoBtns('rfpago')}<div id="rprevpago">${R.fotoPago ? `<img src="${R.fotoPago}" style="width:100%;border-radius:10px;margin-top:8px">` : ''}</div>`;
   h += '<div id="rval"></div>';
@@ -1060,6 +1085,7 @@ function problemaPago(){
   if (!R.forma) return 'Elige cómo pagó el cliente.';
   const ac = aCobrar(), f = R.forma;
   if (f === 'Vendedor') return R.fotoPago ? '' : 'Falta la foto de la factura (donde diga la condición de pago).';
+  if (f === 'TrPend') return '';   /* v44: el cliente transfiere después: queda por cobrar */
   if (f === 'Cheque') {
     if (!R.fotoPago) return 'Falta la foto del cheque.';
     if (!R.fechaCheque) return 'Falta la fecha del cheque.';
@@ -1195,9 +1221,9 @@ function guardarRegistro(){
   const mfNuevo = (R.mf && R.mf !== R.p.cobro) ? R.mf : 0;   // lo que cambia en pantalla al guardar
   if (mfNuevo) { if (!R.p.cobroApp) R.p.cobroApp = R.p.cobro || 0; R.p.cobro = mfNuevo; }
   R.p.estado = R.estado; R.p.motivo = R.motivo; R.p.horaReal = hora; R.p.pago = item.pagoLocal; R.p.aut = null;
-  const avisar = (pago.tr || pago.ch || /vendedor/i.test(pago.forma || '')) ? { p: R.p, pago: pago, hora: hora, id: item.id, foto: R.fotoPago, ac: item.pagoLocal.aCobrar } : null;
+  const avisar = (!/pendiente/i.test(pago.forma || '') && (pago.tr || pago.ch || /vendedor/i.test(pago.forma || ''))) ? { p: R.p, pago: pago, hora: hora, id: item.id, foto: R.fotoPago, ac: item.pagoLocal.aCobrar } : null;
   const g = ls.get('rep_ruta', null);
-  if (g && g.fecha === S.fecha && g.vehiculo === S.vehiculo) { const q = g.paradas.find(x => x.Parada === R.p.Parada); if (q) { q.estado = R.estado; q.motivo = R.motivo; q.horaReal = hora; q.aut = null; if (mfNuevo) { q.cobroApp = R.p.cobroApp; q.cobro = mfNuevo; } } ls.set('rep_ruta', g); }
+  if (g && g.fecha === S.fecha && g.vehiculo === S.vehiculo) { const q = g.paradas.find(x => x.Parada === R.p.Parada); if (q) { q.estado = R.estado; q.motivo = R.motivo; q.horaReal = hora; q.aut = null; q.pago = item.pagoLocal; if (mfNuevo) { q.cobroApp = R.p.cobroApp; q.cobro = mfNuevo; } } ls.set('rep_ruta', g); }
   $('#mreg').remove(); R = null;
   toast('Guardado ✓');
   S.tab = 'sig'; pintarRuta();
@@ -1206,8 +1232,8 @@ function guardarRegistro(){
 function armarItem(com){
   const hora = horaAhora();
   const ac = aCobrar(), f = R.forma, noEnt = noEntregado();
-  const pago = R.estado === 'NO_ENTREGADO' ? {} : { forma: f === 'Vendedor' ? 'Cheque cobro vendedor' : f, ef: f === 'Efectivo' || f === 'Mixto' ? R.ef : 0,
-    tr: f === 'Transferencia' ? ac : (f === 'Mixto' ? R.tr : 0), ch: f === 'Cheque' ? ac : 0, nroCheque: f === 'Cheque' ? R.nroCheque : '',
+  const pago = R.estado === 'NO_ENTREGADO' ? {} : { forma: f === 'Vendedor' ? 'Cheque cobro vendedor' : f === 'TrPend' ? 'Transferencia pendiente' : f, ef: f === 'Efectivo' || f === 'Mixto' ? R.ef : 0,
+    tr: (f === 'Transferencia' || f === 'TrPend') ? ac : (f === 'Mixto' ? R.tr : 0), ch: f === 'Cheque' ? ac : 0, nroCheque: f === 'Cheque' ? R.nroCheque : '',
     ncr: R.ncr || 0, fechaCheque: f === 'Cheque' ? R.fechaCheque : '' };
   const items = (R.p.items||[]).map((it, i) => { if (!R.items[i]) return null;
     const cs = compsDe(it), esPack = cs.length > 1 || cs[0].u > 1, f = (R.cm && R.cm[i]) || [];
@@ -1242,19 +1268,21 @@ async function avisarCobranzas(a){
   const marcarSalida = () => { salio = true; setTimeout(() => { if (document.visibilityState === 'visible') habilitar(); }, 4000); };
   listo.onclick = () => { m.remove(); document.removeEventListener('visibilitychange', alVolver);
     (async () => { for (let i = 0; i < 3; i++) { try { const r = await api('apiAvisoCobranzas', S.pin, a.id); if (r && r.ok) return; } catch (e) {} await new Promise(z => setTimeout(z, 4000)); } })(); };
-  let url = '';
-  await vaciarCola();
-  const r = ls.get('rep_fotos', {}); url = r[a.id] || '';
+  let url = ls.get('rep_fotos', {})[a.id] || '';
+  /* v44: no se espera a que suba la foto: el botón de WhatsApp queda listo al tiro y la foto viaja en el mismo mensaje */
+  vaciarCola().then(() => { const u = ls.get('rep_fotos', {})[a.id] || ''; if (u && document.body.contains(m)) { url = u; armar(); m.querySelector('#wamsg').textContent = 'Foto subida ✓. Toca el botón, elige el grupo Transporte FEVAL y envía.'; } });
   const p = a.p, g = a.pago, partes = [];
   if (g.tr) partes.push('💸 TRANSFERENCIA ' + pesos(g.tr));
   if (g.ch) partes.push('🧾 CHEQUE ' + pesos(g.ch) + (g.nroCheque ? ' (N° ' + g.nroCheque + ')' : ''));
   if (g.ef) partes.push('💵 Efectivo ' + pesos(g.ef));
   if (/vendedor/i.test(g.forma || '')) partes.push('🧑‍💼 CHEQUE COBRO VENDEDOR ' + pesos(+a.ac || 0) + ' (el transportista NO cobró; foto de la factura)');
-  const txt = partes.join(' + ') + '\nCliente: ' + (p.RUT||'') + ' · ' + (p.Cliente||'') + '\nPedido/Factura: ' + p.Pedido +
+  let txt = '';
+  const armar = () => { txt = partes.join(' + ') + '\nCliente: ' + (p.RUT||'') + ' · ' + (p.Cliente||'') + '\nPedido/Factura: ' + p.Pedido +
     '\nVendedor: ' + (p.Territorio||'') + ' ' + (p.Vendedor||'') + '\nTransporte: Ruta ' + S.vehiculo + ' · ' + S.conductor + ' · ' + S.fecha + ' ' + a.hora +
-    '\nComprobante: ' + (url || 'guardado en FEVAL GO, se sube apenas haya señal');
+    '\nComprobante: ' + (url || 'foto adjunta; queda guardada en FEVAL GO');
+    m.querySelector('#wabtn').href = 'https://wa.me/?text=' + encodeURIComponent(txt); };   /* sin número: WhatsApp deja elegir el grupo Transporte FEVAL */
   const b = m.querySelector('#wabtn');
-  b.href = 'https://wa.me/?text=' + encodeURIComponent(txt);   /* sin número: WhatsApp deja elegir el grupo Transporte FEVAL */
+  armar();
   b.style.opacity = 1; b.style.pointerEvents = 'auto';
   b.addEventListener('click', marcarSalida);
   /* Grupo de WhatsApp: un link de grupo no permite mensaje prellenado, así que se comparte la FOTO + el texto
@@ -1270,7 +1298,7 @@ async function avisarCobranzas(a){
       }
     }
   } catch (e) {}
-  m.querySelector('#wamsg').textContent = url ? 'Foto subida ✓. Toca el botón, elige el grupo Transporte FEVAL y envía.' : 'Sin señal: la foto se sube después. Igual envía el aviso.';
+  m.querySelector('#wamsg').textContent = url ? 'Foto subida ✓. Toca el botón, elige el grupo Transporte FEVAL y envía.' : 'Toca el botón, elige el grupo Transporte FEVAL y envía. La foto se sube a FEVAL GO por detrás.';
 }
 /* ---------- Liquidación ---------- */
 function liqLocal(){
@@ -1343,6 +1371,7 @@ function pintarLiq(){
     <table class="tliq" style="margin-top:8px">${fila('<b>Total Facturas</b>', t.fact)}${fila('Total Contado (efectivo)', t.ef)}${fila('Total Transferencia', t.tr)}${fila('Total Cheque', t.ch)}${fila('Total Crédito', t.cred)}
     ${fila('Total Retorno Parcial', t.ret)}${fila('Total Nulos', t.nul)}${fila('Total Pago NCR', t.ncr)}${t.red ? fila('<span class="mini">Redondeo legal efectivo</span>', t.red) : ''}
     ${fila('Total Valor Liquidados', t.liq, 'tot')}<tr><td><b>Diferencia</b></td><td><b style="color:${t.dif ? 'var(--no)' : 'var(--ok)'}">${pesos(t.dif)}</b></td></tr></table>
+    ${(() => { const L = pendientesCobro(); return L.length ? `<div class="val mal" style="background:#FFF6E0;color:#7A4B00">⏳ <b>${L.length} transferencia${L.length > 1 ? 's' : ''} POR COBRAR</b> (${pesos(L.reduce((a, p) => a + (p.pago.tr || 0), 0))}), incluida${L.length > 1 ? 's' : ''} en Total Transferencia: el cliente aún no transfiere.<br>${L.map(p => 'P' + p.Parada + ' ' + esc((p.Cliente || p.Fantasia || '').slice(0, 28)) + ' · ' + pesos(p.pago.tr || 0)).join('<br>')}<br><span class="mini">Se cierra cuando el transportista sube el comprobante (Cambiar registro → Transferencia).</span></div>` : ''; })()}
     <div class="val ${t.dif || t.pend ? 'mal' : 'ok'}">${t.pend ? t.pend + ' facturas sin registrar. ' : ''}${t.dif && !t.pend ? 'Revisa: hay diferencia de ' + pesos(t.dif) : (t.pend ? '' : 'Cuadra ✓')}</div>
     <table class="tliq" style="margin-top:10px">${fila('Total Contado (efectivo)', t.ef)}${fila('− Depósitos Caja Vecina / Servipag', t.dep)}${fila('<b>💵 Efectivo a entregar en la oficina</b>', t.efEnt, 'tot')}</table>
     ${t.efEnt < 0 ? '<div class="val mal">Los depósitos suman más que el efectivo cobrado. Revisa los montos.</div>' : ''}
@@ -1353,7 +1382,7 @@ function pintarLiq(){
     : !(S.cierres||[]).length ? `<div class="card"><div class="cliente" style="font-size:16px;margin:0 0 4px">Esta ruta no ha cerrado su liquidación</div><div class="mini">El transportista no tocó "Cerrar liquidación". Puedes cerrarla tú: el documento sale con el conductor asignado al camión y queda marcado "Cerrada desde Seguimiento".</div><label>Observación <span class="mini">(opcional)</span></label><textarea id="lobs"></textarea><button class="btn" id="lcerrar">Cerrar liquidación (supervisor)</button><div id="lpdf"></div></div>` : ''}
   <div class="card" style="padding:8px 6px"><div style="overflow-x:auto"><table class="tliq" style="min-width:640px;font-size:12px">
   <tr><th>RUT · Nombre</th><th>Factura</th><th>Valor</th><th>Efect.</th><th>Transf.</th><th>Cheque</th><th>Fecha</th><th>Ret. parcial</th><th>Nula</th><th>NCR</th></tr>
-  ${filas.map(f => `<tr><td><span class="est ${claseEst(f.p.estado)}">${f.p.Parada}</span> ${esc((f.p.Cliente||f.p.Fantasia||'').slice(0,24))}<br><span class="mini">${esc(f.p.RUT||'')}</span></td><td>${esc(f.p.fac || f.p.Pedido)}</td><td>${pesos(f.v)}</td><td>${$$(f.ef)}</td><td>${$$(f.tr)}</td><td>${$$(f.ch)}</td><td>${esc(f.fch)}</td><td>${$$(f.ret)}</td><td>${$$(f.nul)}</td><td>${$$(f.ncr)}</td></tr>`).join('')}
+  ${filas.map(f => `<tr><td><span class="est ${claseEst(f.p.estado)}">${f.p.Parada}</span> ${esc((f.p.Cliente||f.p.Fantasia||'').slice(0,24))}<br><span class="mini">${esc(f.p.RUT||'')}</span></td><td>${esc(f.p.fac || f.p.Pedido)}</td><td>${pesos(f.v)}</td><td>${$$(f.ef)}</td><td>${$$(f.tr)}${porCobrar(f.p) ? ' ⏳' : ''}</td><td>${$$(f.ch)}</td><td>${esc(f.fch)}</td><td>${$$(f.ret)}</td><td>${$$(f.nul)}</td><td>${$$(f.ncr)}</td></tr>`).join('')}
   </table></div></div>`;
   enlazarDep();
   if ($('#lcerrar')) $('#lcerrar').onclick = async () => {
