@@ -573,6 +573,7 @@ function pintarLogin(msg){
       <button class="volver" id="lvolver">← Cambiar de entrada</button>
       <div class="pie">Distribuidora FEVAL · uso interno</div></div></div>`;
   } else {
+    if (!S.vehElegido) { S.vehiculo = 0; }
     const nombres = I.choferes || [], prin = nombres.filter(n => !APOYO.test(n)), apoyo = nombres.filter(n => APOYO.test(n));
     $('#app').innerHTML = `
   <div class="portada">${cab}<div class="panel"><div class="form">
@@ -591,11 +592,9 @@ function pintarLogin(msg){
     <button class="volver" id="lvolver">← Cambiar de entrada</button>
     <div class="pie">Distribuidora FEVAL · uso interno</div></div></div>`;
     document.querySelectorAll('.vehs button').forEach(b => b.onclick = () => {
-      S.vehiculo = +b.dataset.v; document.querySelectorAll('.vehs button').forEach(x => x.classList.toggle('sel', x === b));
+      S.vehiculo = +b.dataset.v; S.vehElegido = true; document.querySelectorAll('.vehs button').forEach(x => x.classList.toggle('sel', x === b));
     });
-    /* v8: si el chofer tiene camión asignado en REP_VEHICULOS, queda elegido al escoger su nombre */
-    $('#lnombre').onchange = e => { const f = (I.flota||[]).find(x => x.conductor && x.conductor === e.target.value.trim());
-      if (f) { S.vehiculo = f.v; document.querySelectorAll('.vehs button').forEach(x => x.classList.toggle('sel', +x.dataset.v === f.v)); } };
+    /* v46: el camión ya no viene amarrado a un chofer: cada uno elige su nombre y la ruta que le tocó ese día */
   }
   $('#lvolver').onclick = () => { S.modoLogin = ''; ls.set('rep_modo', ''); pintarLogin(); };
   $('#lbtn').onclick = entrar;
@@ -603,6 +602,12 @@ function pintarLogin(msg){
 }
 async function entrar(){
   const pin = $('#lpin').value.trim(), M = S.modoLogin || 'tra', nom = $('#lnombre') ? $('#lnombre').value.trim() : '';
+  if (M === 'tra' && pin) {
+    if (!nom) { $('#lerr').textContent = 'Elige tu nombre'; return; }
+    if (!S.vehiculo) { $('#lerr').textContent = 'Toca la ruta que te tocó hoy'; return; }
+    const f = ((S.inicio || {}).flota || []).find(x => x.v == S.vehiculo);
+    if (!confirm(nom + ', vas a entrar a la Ruta ' + S.vehiculo + (f && f.nombre ? ' · ' + f.nombre : '') + (f && f.paradas ? ' (' + f.paradas + ' paradas)' : '') + '.\n\nTodo lo que registres hoy queda a tu nombre. ¿Es tu camión?')) return;
+  }
   $('#lbtn').disabled = true; $('#lerr').textContent = '';
   try {
     const r = await api('apiEntrar', pin, M === 'tra' ? (S.vehiculo || '') : '', S.inicio.fecha);
@@ -616,7 +621,7 @@ async function entrar(){
     recibirRuta(r);
   } catch(e) { $('#lerr').textContent = 'Sin conexión. Intenta de nuevo.'; $('#lbtn').disabled = false; }
 }
-function salir(){ ls.set('rep_ses', null); S.pin=''; S.rol=''; S.modo=''; S.modoLogin=''; ls.set('rep_modo', ''); S.paradas=[]; S.mapa=null; S.soloLectura=false; pintarLogin(); }
+function salir(){ ls.set('rep_ses', null); S.pin=''; S.rol=''; S.modo=''; S.modoLogin=''; ls.set('rep_modo', ''); S.paradas=[]; S.mapa=null; S.soloLectura=false; S.vehElegido=false; pintarLogin(); }
 
 /* ======================= Ruta del transportista ======================= */
 async function cargarRuta(fondo){
@@ -1445,7 +1450,7 @@ function pintarLiq(){
   ${depCard()}
   ${cierresCard()}
   ${!S.soloLectura ? `<div class="card"><label style="margin-top:0">Observación <span class="mini">(opcional)</span></label><textarea id="lobs"></textarea><button class="btn" id="lcerrar">Cerrar liquidación y generar documento</button><div id="lpdf"></div></div>`
-    : !(S.cierres||[]).length ? `<div class="card"><div class="cliente" style="font-size:16px;margin:0 0 4px">Esta ruta no ha cerrado su liquidación</div><div class="mini">El transportista no tocó "Cerrar liquidación". Puedes cerrarla tú: el documento sale con el conductor asignado al camión y queda marcado "Cerrada desde Seguimiento".</div><label>Observación <span class="mini">(opcional)</span></label><textarea id="lobs"></textarea><button class="btn" id="lcerrar">Cerrar liquidación (supervisor)</button><div id="lpdf"></div></div>` : ''}
+    : !(S.cierres||[]).length ? `<div class="card"><div class="cliente" style="font-size:16px;margin:0 0 4px">Esta ruta no ha cerrado su liquidación</div><div class="mini">El transportista no tocó "Cerrar liquidación". Puedes cerrarla tú: el documento sale a nombre de ${S.condSeg ? '<b>' + esc(S.condSeg) + '</b> (quien registró las entregas)' : 'el conductor anotado en REP_VEHICULOS'} y queda marcado "Cerrada desde Seguimiento".</div><label>Observación <span class="mini">(opcional)</span></label><textarea id="lobs"></textarea><button class="btn" id="lcerrar">Cerrar liquidación (supervisor)</button><div id="lpdf"></div></div>` : ''}
   <div class="card" style="padding:8px 6px"><div style="overflow-x:auto"><table class="tliq" style="min-width:640px;font-size:12px">
   <tr><th>RUT · Nombre</th><th>Factura</th><th>Valor</th><th>Efect.</th><th>Transf.</th><th>Cheque</th><th>Fecha</th><th>Ret. parcial</th><th>Nula</th><th>NCR</th></tr>
   ${filas.map(f => `<tr><td><span class="est ${claseEst(f.p.estado)}">${f.p.Parada}</span> ${esc((f.p.Cliente||f.p.Fantasia||'').slice(0,24))}<br><span class="mini">${esc(f.p.RUT||'')}</span></td><td>${esc(f.p.fac || f.p.Pedido)}</td><td>${pesos(f.v)}</td><td>${$$(f.ef)}</td><td>${$$(f.tr)}${porCobrar(f.p) ? ' ⏳' : ''}</td><td>${$$(f.ch)}</td><td>${esc(f.fch)}</td><td>${$$(f.ret)}</td><td>${$$(f.nul)}</td><td>${$$(f.ncr)}</td></tr>`).join('')}
@@ -1456,7 +1461,7 @@ function pintarLiq(){
     $('#lcerrar').disabled = true;
     try { await vaciarCola(); if (cola().length) throw new Error('Hay entregas sin enviar: busca señal y vuelve a intentar.');
       const ob = $('#lobs').value.trim();
-      const r = await api('apiCerrarLiquidacion', S.pin, S.fecha, S.vehiculo, S.soloLectura ? '' : S.conductor, (S.soloLectura ? '[Cerrada desde Seguimiento] ' : '') + ob);
+      const r = await api('apiCerrarLiquidacion', S.pin, S.fecha, S.vehiculo, S.soloLectura ? (S.condSeg || '') : S.conductor, (S.soloLectura ? '[Cerrada desde Seguimiento] ' : '') + ob);
       if (!r.ok) throw new Error(r.msg); toast('Liquidación enviada ✓', 3500);
       if (r.cierres) { S.cierres = r.cierres; pintarLiq(); return; }
       if (r.pdf && /^http/.test(r.pdf)) $('#lpdf').innerHTML = `<a class="btn sec" target="_blank" href="${esc(r.pdf)}" style="text-align:center">📄 Abrir documento de liquidación</a>`;
@@ -1583,7 +1588,8 @@ async function verSeguimiento(fecha){
   $('#srefr').onclick = () => verSeguimiento();
   $('#ssalir').onclick = () => { clearInterval(timerSeg); salir(); };
   $('#sfecha').onchange = e => verSeguimiento(e.target.value);
-  document.querySelectorAll('[data-vv]').forEach(b => b.onclick = () => { clearInterval(timerSeg); S.soloLectura = true; S.vehiculo = +b.dataset.vv; S.tab = 'lista'; cargarRuta(); });
+  document.querySelectorAll('[data-vv]').forEach(b => b.onclick = () => { clearInterval(timerSeg); S.soloLectura = true; S.vehiculo = +b.dataset.vv;
+    S.condSeg = ((r.vehiculos || []).find(v => v.vehiculo == S.vehiculo) || {}).conductor || ''; S.tab = 'lista'; cargarRuta(); });
   clearInterval(timerSeg); timerSeg = setInterval(() => { if (S.rol === 'sup' && !S.soloLectura && !document.querySelector('.modal')) verSeguimiento(); }, 60000);
 }
 
