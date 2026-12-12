@@ -70,7 +70,8 @@ a{color:inherit;text-decoration:none}
 .est.ENTREGADO{color:var(--ok)}.est.PARCIAL{color:var(--par)}.est.NO_ENTREGADO{color:var(--no)}
 .grupo{font-size:12px;font-weight:700;color:var(--sub);margin:14px 4px 4px;text-transform:uppercase}
 #mapa{height:calc(100vh - 150px);border-radius:14px;overflow:hidden}
-.pin{width:28px;height:28px;border-radius:50%;color:#fff;font-weight:800;font-size:12px;display:flex;align-items:center;justify-content:center;border:2px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.35)}
+.pin .turno{position:absolute;top:-9px;right:-12px;background:#fff;color:#1B2430;font-style:normal;font-size:10px;font-weight:800;border-radius:8px;padding:0 4px;line-height:15px;box-shadow:0 1px 3px rgba(0,0,0,.35)}.pin.sig{border:3px solid #F5B400;font-size:14px}
+.pin{position:relative;width:28px;height:28px;border-radius:50%;color:#fff;font-weight:800;font-size:12px;display:flex;align-items:center;justify-content:center;border:2px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.35)}
 .yo{width:16px;height:16px;border-radius:50%;background:#2F80ED;border:3px solid #fff;box-shadow:0 0 0 6px rgba(47,128,237,.25)}
 .modal{position:fixed;inset:0;background:rgba(10,20,40,.45);z-index:50;display:flex;align-items:flex-end;justify-content:center}
 .hoja{background:var(--fondo);width:100%;max-width:640px;max-height:94vh;overflow:auto;border-radius:18px 18px 0 0;padding:14px 12px 24px}
@@ -827,7 +828,10 @@ function verParada(n){
 
 /* ======================= Mapa ======================= */
 function pintarMapa(){
-  $('#cont').innerHTML = '<div id="mapa"><div class="vacio">Cargando mapa…</div></div>';
+  /* v47: el selector de orden también está en el mapa, y el mapa se redibuja con el orden elegido */
+  const caja = cajaOrden();
+  $('#cont').innerHTML = caja + `<div id="mapa" style="${caja ? 'height:calc(100vh - 330px);min-height:320px' : ''}"><div class="vacio">Cargando mapa…</div></div>`;
+  enlazarOrden();
   cargarLeaflet().then(() => { if (S.tab === 'mapa' && $('#mapa')) { $('#mapa').innerHTML = ''; dibujarMapa(); } })
     .catch(() => { if ($('#mapa')) $('#mapa').innerHTML = '<div class="vacio">El mapa no cargó (sin señal).</div>'; });
 }
@@ -836,14 +840,23 @@ function dibujarMapa(){
   L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom:19, attribution:'© OpenStreetMap' }).addTo(m);
   const pts = [];
   const color = { PENDIENTE:'#184F95', ENTREGADO:'#1E8E5A', PARCIAL:'#D98E04', NO_ENTREGADO:'#C8372D' };
+  /* v47: el número grande es la parada (igual que en la lista); la etiqueta chica es el turno de visita según el orden elegido */
+  const ORD = S.soloLectura ? S.paradas.filter(p => p.estado === 'PENDIENTE') : pendOrden(), turno = {};
+  ORD.forEach((p, i) => turno[p.Parada] = i + 1);
+  const dist = modoOrden() === 'dist';
   S.paradas.forEach(p => {
     if (!geoOk(p)) return;
-    const ic = L.divIcon({ className:'', html:`<div class="pin" style="background:${color[claseEst(p.estado)]}">${p.Parada}</div>`, iconSize:[28,28], iconAnchor:[14,14] });
-    L.marker([p.Lat, p.Lng], { icon:ic }).addTo(m).on('click', () => verParada(p.Parada));
+    const t = turno[p.Parada], sig = t === 1 && !S.soloLectura, pend = p.estado === 'PENDIENTE';
+    const tam = sig ? 36 : (pend ? 28 : 22);
+    const html = `<div class="pin${sig ? ' sig' : ''}" style="background:${color[claseEst(p.estado)]};width:${tam}px;height:${tam}px;${pend ? '' : 'opacity:.7;font-size:10px'}">${p.Parada}${t && !S.soloLectura ? `<i class="turno">${t}º</i>` : ''}</div>`;
+    const ic = L.divIcon({ className:'', html, iconSize:[tam,tam], iconAnchor:[tam/2,tam/2] });
+    L.marker([p.Lat, p.Lng], { icon:ic, zIndexOffset: sig ? 1000 : (pend ? 500 - (t || 0) : 0) }).addTo(m).on('click', () => verParada(p.Parada));
     pts.push([p.Lat, p.Lng]);
   });
-  const linea = (modoOrden() === 'dist' ? [ancla()].map(a => ({ Lat: a.lat, Lng: a.lng })).concat(pendOrden().filter(geoOk)) : S.paradas.filter(geoOk)).map(p => [p.Lat, p.Lng]);
-  if (linea.length > 1) L.polyline(linea, { color:'#184F95', weight:2, opacity:.45, dashArray:'4 6' }).addTo(m);
+  const ini = S.soloLectura ? [] : [ancla()].map(a => ({ Lat: a.lat, Lng: a.lng }));
+  const linea = ini.concat(ORD.filter(geoOk)).map(p => [p.Lat, p.Lng]);
+  if (linea.length > 1) L.polyline(linea, { color: dist ? '#D9762B' : '#184F95', weight:3, opacity:.8 }).addTo(m);
+  if (!S.soloLectura && ini.length) L.marker([ini[0].Lat, ini[0].Lng], { icon: L.divIcon({ className:'', html:'<div class="pin" style="background:#5B6573;width:22px;height:22px;font-size:11px">▶</div>', iconSize:[22,22], iconAnchor:[11,11] }) }).addTo(m);
   if (pts.length) m.fitBounds(pts, { padding:[24,24] }); else m.setView([-33.50,-70.65], 12);
   S.mapa = m; S.yo = null; moverYo();
   setTimeout(() => m.invalidateSize(), 150);
