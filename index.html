@@ -47,6 +47,7 @@ a{color:inherit;text-decoration:none}
 .cab{display:flex;justify-content:space-between;align-items:center;gap:8px}
 .num{min-width:34px;height:34px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;font-weight:800;color:#fff;background:var(--pen);font-size:14px;flex:none}
 .num.PENDIENTE{background:var(--azul)}.num.ENTREGADO{background:var(--ok)}.num.PARCIAL{background:var(--par)}.num.NO_ENTREGADO{background:var(--no)}
+.ordsel{display:flex;gap:8px;margin-top:8px}.ordsel button{flex:1;border:1.5px solid var(--linea);background:#fff;border-radius:12px;padding:10px 6px;font-weight:750;font-size:14px;color:var(--txt);line-height:1.2}.ordsel button small{display:block;font-weight:500;font-size:11.5px;color:var(--sub);margin-top:2px}.ordsel button.on{border-color:var(--azul);background:#EAF2FC;color:var(--azul)}
 .fila-p{display:flex;gap:11px;align-items:center;padding:11px 4px;border-bottom:1px solid var(--linea)}
 .fila-p:last-child{border:0}
 .fila-p .t{flex:1;min-width:0}
@@ -415,8 +416,61 @@ function telefono(p){
   if (d.length === 8) d = '569' + d;
   return d.length >= 11 ? d : '';
 }
+/* v45: orden de visita elegido por el transportista. 'plan' = el de FEVAL (ubicación + horario del cliente),
+   'dist' = solo distancia: el más cercano primero, partiendo de la última entrega registrada (o de la bodega).
+   No cambia el número de parada (las entregas se guardan por número): solo el orden en que se muestran. */
+const BODEGA = { lat: -33.6284, lng: -70.7164 };
+function ordenKey(){ return 'rep_orden_' + S.fecha + '_' + S.vehiculo; }
+function modoOrden(){ return S.soloLectura ? 'plan' : (ls.get(ordenKey(), 'plan') === 'dist' ? 'dist' : 'plan'); }
+function ancla(){
+  const hechas = S.paradas.filter(p => p.estado !== 'PENDIENTE' && geoOk(p) && p.horaReal).sort((a, b) => (min(b.horaReal) || 0) - (min(a.horaReal) || 0));
+  return hechas.length ? { lat: hechas[0].Lat, lng: hechas[0].Lng } : BODEGA;
+}
+function ordenDistancia(pend, desde){
+  const conG = pend.filter(geoOk), sinG = pend.filter(p => !geoOk(p));
+  const d = (a, b) => distM(a.lat, a.lng, b.lat, b.lng), P = p => ({ lat: p.Lat, lng: p.Lng });
+  let cur = desde; const rest = conG.slice(), t = [];
+  while (rest.length) { let bi = 0, bd = Infinity; rest.forEach((p, i) => { const x = d(cur, P(p)); if (x < bd) { bd = x; bi = i; } }); const p = rest.splice(bi, 1)[0]; t.push(p); cur = P(p); }
+  for (let mej = true, v = 0; mej && v < 8; v++) {   /* 2-opt de camino abierto */
+    mej = false;
+    for (let i = 0; i < t.length - 1; i++) for (let j = i + 1; j < t.length; j++) {
+      const a = i ? P(t[i - 1]) : desde, b = P(t[i]), c = P(t[j]), e = j + 1 < t.length ? P(t[j + 1]) : null;
+      const antes = d(a, b) + (e ? d(c, e) : 0), despues = d(a, c) + (e ? d(b, e) : 0);
+      if (despues < antes - 1) { t.splice(i, j - i + 1, ...t.slice(i, j + 1).reverse()); mej = true; }
+    }
+  }
+  return t.concat(sinG);
+}
+function pendOrden(modo){
+  const pend = S.paradas.filter(p => p.estado === 'PENDIENTE');
+  return (modo || modoOrden()) === 'dist' ? ordenDistancia(pend, ancla()) : pend;
+}
+/* simula el recorrido desde ahora: km, llegada estimada y clientes a los que se llega tarde */
+function simular(orden){
+  const ahora = new Date(), hechas = S.paradas.some(p => p.estado !== 'PENDIENTE');
+  let t = ahora.getHours() * 60 + ahora.getMinutes(); if (!hechas) t = Math.max(t, 510);
+  let cur = ancla(), km = 0, tarde = 0; const eta = {};
+  orden.forEach(p => {
+    if (geoOk(p)) { const k = distM(cur.lat, cur.lng, p.Lat, p.Lng) / 1000 * 1.35; km += k; t += k / 22 * 60; cur = { lat: p.Lat, lng: p.Lng }; } else t += 6;
+    const a = min(p.RecepDesde), b = min(p.RecepHasta);
+    if (a != null && t < a) t = a;
+    eta[p.Parada] = t; if (b != null && t > b) tarde++;
+    t += 8 + (+String(p.Kg || 0).replace(',', '.') || 0) * 0.2;
+  });
+  return { km, tarde, eta, fin: t };
+}
+const hhmm = t => { t = Math.round(t); return ('0' + Math.floor(t / 60)).slice(-2) + ':' + ('0' + t % 60).slice(-2); };
+function cajaOrden(){
+  if (S.soloLectura || !S.paradas.some(p => p.estado === 'PENDIENTE')) return '';
+  const m = modoOrden(), A = simular(pendOrden('plan')), B = simular(pendOrden('dist'));
+  const linea = (x) => `${x.km.toFixed(0)} km · termina ~${hhmm(x.fin)} · ${x.tarde ? '<b style="color:#C8372D">tarde a ' + x.tarde + (x.tarde === 1 ? ' cliente' : ' clientes') + '</b>' : 'a tiempo en todos'}`;
+  return `<div class="card" style="padding:10px 12px"><div class="etq">Orden de visita</div>
+    <div class="ordsel"><button data-ord="plan" class="${m === 'plan' ? 'on' : ''}">🕘 Plan FEVAL<small>ubicación + horario</small></button><button data-ord="dist" class="${m === 'dist' ? 'on' : ''}">📍 Más cercano<small>solo distancia</small></button></div>
+    <div class="mini" style="margin-top:8px">Plan FEVAL: ${linea(A)}<br>Más cercano: ${linea(B)}</div></div>`;
+}
+function enlazarOrden(){ document.querySelectorAll('[data-ord]').forEach(b => b.onclick = () => { ls.set(ordenKey(), b.dataset.ord); toast(b.dataset.ord === 'dist' ? 'Orden por cercanía: el más cercano primero' : 'Orden del plan FEVAL'); pintarRuta(); }); }
 function linkRutaMaps(){
-  const pend = S.paradas.filter(p => p.estado === 'PENDIENTE').slice(0, 10);
+  const pend = pendOrden().slice(0, 10);
   if (!pend.length) return '';
   const dest = pend[pend.length-1], way = pend.slice(0,-1).map(destino).join('%7C');
   return 'https://www.google.com/maps/dir/?api=1&travelmode=driving&destination=' + destino(dest) + (way ? '&waypoints=' + way : '');
@@ -635,9 +689,10 @@ function tarjeta(p, conBoton){
   const tel = telefono(p);
   const chips = [];
   chips.push(`<span class="chip">${esc(p.Ruta)}</span>`);
-  chips.push(`<span class="chip">Llega aprox. ${esc(p.Llega)}</span>`);
+  const llE = S.etaDist && S.etaDist[p.Parada] != null ? hhmm(S.etaDist[p.Parada]) : p.Llega;
+  chips.push(`<span class="chip">Llega aprox. ${esc(llE)}</span>`);
   if (p.RecepDesde && p.RecepHasta) {
-    const ll = min(p.Llega), a = min(p.RecepDesde), b = min(p.RecepHasta);
+    const ll = min(llE), a = min(p.RecepDesde), b = min(p.RecepHasta);
     const fuera = ll != null && a != null && b != null && (ll < a || ll > b);
     chips.push(`<span class="chip ${fuera ? 'bad' : ''}">Recibe ${esc(p.RecepDesde)}–${esc(p.RecepHasta)}${fuera ? ' · ojo, llegas fuera de horario' : ''}</span>`);
   }
@@ -680,7 +735,8 @@ function enlazarRegistro(root){
   (root || document).querySelectorAll('[data-reg]').forEach(b => b.onclick = () => abrirRegistro(+b.dataset.reg));
 }
 function pintarSiguiente(){
-  const sig = S.paradas.find(p => p.estado === 'PENDIENTE');
+  const PO = pendOrden(), sig = PO[0];
+  S.etaDist = modoOrden() === 'dist' && PO.length ? simular(PO).eta : null;
   if (!S.paradas.length) { $('#cont').innerHTML = '<div class="vacio">No hay paradas para este vehículo.</div>'; return; }
   if (!sig) {
     const k = conteo();
@@ -689,27 +745,37 @@ function pintarSiguiente(){
       <div class="mini" style="margin-top:8px">Vuelve a la bodega. Gracias.</div></div>`;
     return;
   }
-  const despues = S.paradas.filter(p => p.estado === 'PENDIENTE').slice(1, 3);
-  $('#cont').innerHTML = tarjeta(sig, true) +
+  const despues = PO.slice(1, 3);
+  $('#cont').innerHTML = cajaOrden() + tarjeta(sig, true) +
     (despues.length ? `<div class="grupo">Después</div><div class="card" style="padding:4px 12px">${despues.map(filaParada).join('')}</div>` : '');
+  S.etaDist = null;
   enlazarRegistro($('#cont'));
-  enlazarFilas();
+  enlazarFilas(); enlazarOrden();
 }
 function filaParada(p){
   return `<div class="fila-p" data-ver="${p.Parada}">
     <span class="num ${claseEst(p.estado)}">${p.Parada}</span>
     <div class="t"><div class="n1">${esc(p.Cliente || p.Fantasia)}</div>${p.Fantasia && p.Fantasia !== p.Cliente ? `<div class="n3">${esc(p.Fantasia)}</div>` : ''}<div class="n2">${nDocs(p) > 1 ? `<span class="b2">📄 ${nDocs(p)} fact.</span> ` : ''}${esc(p.Direccion)} · ${esc(p.Comuna)}</div></div>
-    <div class="h">${p.estado === 'PENDIENTE' ? esc(p.Llega) : `<span class="est ${claseEst(p.estado)}">${ESTADOS[claseEst(p.estado)]}</span><br>${esc(p.horaReal||'')}`}</div>
+    <div class="h">${p.estado === 'PENDIENTE' ? esc(S.etaDist && S.etaDist[p.Parada] != null ? '~' + hhmm(S.etaDist[p.Parada]) : p.Llega) : `<span class="est ${claseEst(p.estado)}">${ESTADOS[claseEst(p.estado)]}</span><br>${esc(p.horaReal||'')}`}</div>
   </div>`;
 }
 function enlazarFilas(){ document.querySelectorAll('[data-ver]').forEach(f => f.onclick = () => verParada(+f.dataset.ver)); }
 function pintarLista(){
+  if (modoOrden() === 'dist') {
+    const PO = pendOrden(), hechas = S.paradas.filter(p => p.estado !== 'PENDIENTE'); S.etaDist = simular(PO).eta;
+    const lr = linkRutaMaps();
+    $('#cont').innerHTML = cajaOrden() + (lr ? `<a class="btn sec" target="_blank" style="text-align:center;margin:0 0 4px" href="${lr}">Abrir las próximas ${Math.min(10, PO.length)} paradas en Google Maps</a>` : '') +
+      `<div class="grupo">Por cercanía · ${PO.length} por entregar</div><div class="card" style="padding:4px 12px">${PO.map(filaParada).join('')}</div>` +
+      (hechas.length ? `<div class="grupo">Registradas · ${hechas.length}</div><div class="card" style="padding:4px 12px">${hechas.map(filaParada).join('')}</div>` : '');
+    S.etaDist = null; enlazarFilas(); enlazarOrden(); return;
+  }
   const rutas = [];
   S.paradas.forEach(p => { if (!rutas.length || rutas[rutas.length-1].ruta !== p.Ruta) rutas.push({ ruta:p.Ruta, ps:[] }); rutas[rutas.length-1].ps.push(p); });
   const lr = linkRutaMaps();
   $('#cont').innerHTML = (lr && !S.soloLectura ? `<a class="btn sec" target="_blank" style="text-align:center;margin:0 0 4px" href="${lr}">Abrir las próximas ${Math.min(10, conteo().c.PENDIENTE)} paradas en Google Maps</a>` : '') +
     rutas.map(g => `<div class="grupo">${esc(g.ruta)} · ${g.ps.length} paradas</div><div class="card" style="padding:4px 12px">${g.ps.map(filaParada).join('')}</div>`).join('');
-  enlazarFilas();
+  if (!S.soloLectura) $('#cont').insertAdjacentHTML('afterbegin', cajaOrden());
+  enlazarFilas(); enlazarOrden();
 }
 /* v11: la factura completa de la parada (productos, cantidades y totales) */
 /* v28: varias facturas en una misma parada */
@@ -771,7 +837,7 @@ function dibujarMapa(){
     L.marker([p.Lat, p.Lng], { icon:ic }).addTo(m).on('click', () => verParada(p.Parada));
     pts.push([p.Lat, p.Lng]);
   });
-  const linea = S.paradas.filter(geoOk).map(p => [p.Lat, p.Lng]);
+  const linea = (modoOrden() === 'dist' ? [ancla()].map(a => ({ Lat: a.lat, Lng: a.lng })).concat(pendOrden().filter(geoOk)) : S.paradas.filter(geoOk)).map(p => [p.Lat, p.Lng]);
   if (linea.length > 1) L.polyline(linea, { color:'#184F95', weight:2, opacity:.45, dashArray:'4 6' }).addTo(m);
   if (pts.length) m.fitBounds(pts, { padding:[24,24] }); else m.setView([-33.50,-70.65], 12);
   S.mapa = m; S.yo = null; moverYo();
