@@ -986,7 +986,7 @@ function dpLab(n, q){ n = String(n || ''); const one = q === 1;
   if (/TRIPACK/i.test(n)) return one ? 'tripack' : 'tripacks';
   if (/NESCAFE|CALDO|\bCAL\b|Bou\s*Tab/i.test(n)) return one ? 'estuche' : 'estuches';
   return one ? 'display' : 'displays'; }
-const usLab = (n, q) => /NATURNES|\bAI[CP]\b|COLADO|PICADO/i.test(String(n || '')) ? (q === 1 ? 'frasco suelto' : 'frascos sueltos') : (q === 1 ? 'suelta' : 'sueltas');
+const usLab = (n, q) => /NATURNES|\bAI[CP]\b|COLADO|PICADO/i.test(String(n || '')) ? (q === 1 ? 'frasco' : 'frascos') : (q === 1 ? 'unidad' : 'unidades');
 function partes(x, total){   // total en unidades base → [cajas, displays, sueltas] como Alisio
   const CUB = x.cu * (x.du || 1);
   if (x.du && x.cu) { const cj = Math.floor(total / CUB), R = total - cj * CUB, dp = Math.min(x.D, Math.floor(R / x.du)); return [cj, dp, R - dp * x.du]; }
