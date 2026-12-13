@@ -607,7 +607,7 @@ function pintarLogin(msg){
     <label>¿Qué ruta te toca hoy?</label>
     ${I.flota && I.flota.length ? `<div class="vehs lista">${I.flota.map(f => `<button data-v="${f.v}" class="${f.v==S.vehiculo?'sel':''}">
       <span class="vc"><b>Ruta ${f.v}</b>${f.patente ? `<i class="pat">${esc(f.patente)}</i>` : ''}</span>
-      ${(f.cods||[]).length ? `<span class="cod"><small>N° en factura</small>${esc(codTxt(f.cods))}</span>` : ''}
+      ${(f.cods||[]).length ? `<span class="cod"><small>N° de ruta</small>${esc(codTxt(f.cods))}</span>` : ''}
       <span class="vr">${esc(f.nombre || f.rutas.join(' · ') || 'Sin ruta')}</span>
       <span class="vd">${f.paradas} paradas · ${f.kg} kg</span></button>`).join('')}</div>` :
     `<div class="vehs">${I.vehiculos.map(v => `<button data-v="${v}" class="${v==S.vehiculo?'sel':''}">${v}</button>`).join('') || '<div class="mini">No hay rutas cargadas para este día.</div>'}</div>`}
@@ -1972,7 +1972,7 @@ function codsRuta(v){
   if (+v === +S.vehiculo && S.paradas) { const c = {}; S.paradas.forEach(p => { const k = String(p.CodRuta || '').trim(); if (k) c[k] = (c[k] || 0) + 1; }); return Object.keys(c).sort((a, b) => c[b] - c[a]); }
   return [];
 }
-function codLinea(v){ const L = codsRuta(v); return L.length ? 'N° ruta factura ' + codTxt(L) : ''; }
+function codLinea(v){ const L = codsRuta(v); return L.length ? 'N° de ruta ' + codTxt(L) : ''; }
 function nomRuta(v){ const f = ((S.inicio && S.inicio.flota) || []).find(x => +x.v === +v); return f && f.nombre ? f.nombre : ''; }
 async function verDevPedidos(){
   $('#app').innerHTML = '<div class="vacio">Cargando devoluciones…</div>';
