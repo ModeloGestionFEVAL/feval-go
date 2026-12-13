@@ -911,7 +911,10 @@ const unLab = (u, n, q) => { if (esNaturnes(u, n)) return q === 1 ? 'frasco' : '
 const unTag = (u, n, q) => notaTag(n) + (notaPack6(u, n, q) ? `<div class="cg-grp">${esc(notaPack6(u, n, q))}</div>` : '') + (notaCaja(u, n, q) ? `<div class="cg-grp">${esc(notaCaja(u, n, q))}</div>` : '') + (esGrupo(u, n) ? `<div class="cg-grp">📦 Cuenta ${/^(bolsa|caja|tira)/.test(unLab(u, n, 1)) ? 'la ' : 'el '}${esc(unLab(u, n, 1))} cerrad${/^(bolsa|caja|tira)/.test(unLab(u, n, 1)) ? 'a' : 'o'}, no lo de adentro</div>` : '');
 /* clave de consolidado: código + nombre tal como viene. NO se junta por código+unidad: el código del detalle viene sin variante
    y productos distintos lo comparten (Super 8 Maní y Oblea = 7989; Naturnes Pollo y Carne = 434). */
-function claveProd(c, n){ return String(c || '') + '|' + String(n || ''); }
+/* v66: los packs iguales llegan con distinto nombre según la plataforma ("PK 15 Kuky 120g 15 %DCTO DV" de Disvet y "PK 15 Kuky clasica 120g con 15%(B2B)" de BEES).
+   Mismo código + mismo precio de lista = mismo pack: se cuentan juntos. Packs distintos con el mismo código (Altezas, Triton) tienen distinto precio. */
+const esPackN = n => /^\s*PK\b/i.test(String(n || '')) || /·\s*PACK\s*$/i.test(String(n || ''));
+function claveProd(c, n, pu){ return esPackN(n) && +pu > 0 ? String(c || '') + '|PK·' + Math.round(+pu) : String(c || '') + '|' + String(n || ''); }
 const CONS_N = {};
 /* v65: nombres de Disvet pegados ("ObleaChirimoya24x140gN2CL") se separan para que se lean y no se monten sobre la cantidad */
 const bonito = n => String(n || '').replace(/([a-záéíóúñ])([A-ZÁÉÍÓÚÑ])/g, '$1 $2').replace(/([A-Za-záéíóúñ])(\d+\s*(x|\())/g, '$1 $2').replace(/(\d(?:g|gr|kg|ml|cc|GRM|G)\)?)([A-Z]{2})/g, '$1 $2').replace(/([A-Z]{2,})([A-Z][a-záéíóúñ])/g, '$1 $2').replace(/\)([A-Za-z])/g, ') $1').replace(/\s{2,}/g, ' ').trim();
@@ -937,7 +940,7 @@ function nomUn(n){ const i = String(n || '').lastIndexOf(' · '); return i > 0 ?
 function consolidado(){
   const m = {};
   S.paradas.forEach(p => (p.items || []).forEach(it => {
-    const k = claveProd(it.c, it.n), x = nomUn(it.n);
+    const k = claveProd(it.c, it.n, it.pu), x = nomUn(it.n);
     if (!m[k]) { m[k] = { k, c: String(it.c || ''), n: x.n, u: x.u, q: 0, t: 0, f: 0, _p: {} }; CONS_N[k] = String(it.n || ''); }
     m[k].q += +it.q || 0; m[k].t += +it.t || 0; if (!m[k]._p[p.Parada]) { m[k]._p[p.Parada] = 1; m[k].f++; }
   }));
@@ -1069,7 +1072,7 @@ function pintarArma(){
     <div class="cg-aviso">🚚 <b>Va al revés:</b> la última entrega se arma y se sube primero, para que quede al fondo. La parada 1 sube al final y queda en la puerta.</div>
     ${F.map((p, i) => { const hecha = M.has(p.Parada), ab = C.abierta === p.Parada, its = (p.items || []), ok = its.filter((x, j) => A.p[p.Parada + '|' + j]).length;
       return `<div class="cg-fac ${hecha ? 'hecha' : ''}"><button class="cg-cab" data-cab="${p.Parada}"><div class="cg-ord">${hecha ? '✓' : i + 1}</div><div style="flex:1;text-align:left"><b>Sube ${i + 1}° · Parada ${p.Parada} · ${esc(p.Cliente || p.Fantasia || '')}</b><div class="mini">${nDocs(p) > 1 ? 'Facturas' : 'Factura'} ${esc(p.fac || p.Pedido)} · ${esc(p.Comuna || '')} · ${its.length} ${its.length === 1 ? 'producto' : 'productos'}${hecha ? '' : ok ? ' · ' + ok + ' listos' : ''}</div></div><span class="mini">${ab ? '▴' : '▾'}</span></button>
-        ${ab ? `<div class="cg-det">${its.map((x, j) => { const on = !!A.p[p.Parada + '|' + j], nu = nomUn(x.n), kx = { k: claveProd(x.c, x.n), n: nu.n }; CONS_N[kx.k] = CONS_N[kx.k] || String(x.n || ''); return `<div class="cg-prod">${fotoBtn(kx)}<div class="cg-pn"><b>${esc(bonito(nu.n))}</b><div class="mini">Cód. ${esc(x.c)}</div>${notaTag(x.n)}${notaPack6(nu.u, x.n, x.q) ? `<div class="cg-grp">${esc(notaPack6(nu.u, x.n, x.q))}</div>` : ''}${notaCaja(nu.u, x.n, x.q) ? `<div class="cg-grp">${esc(notaCaja(nu.u, x.n, x.q))}</div>` : ''}</div><div class="cg-q ${esGrupo(nu.u, x.n) ? 'grp' : ''}">${x.q}<small>${esc(unLab(nu.u, x.n, x.q))}</small></div><button class="cg-chk ${on ? 'on' : ''}" data-cpa="${p.Parada}|${j}" aria-label="Armado">${on ? '✓' : ''}</button></div>`; }).join('') || '<div class="mini">Sin detalle de productos: arma según la factura en papel.</div>'}
+        ${ab ? `<div class="cg-det">${its.map((x, j) => { const on = !!A.p[p.Parada + '|' + j], nu = nomUn(x.n), kx = { k: claveProd(x.c, x.n, x.pu), n: nu.n }; CONS_N[kx.k] = CONS_N[kx.k] || String(x.n || ''); return `<div class="cg-prod">${fotoBtn(kx)}<div class="cg-pn"><b>${esc(bonito(nu.n))}</b><div class="mini">Cód. ${esc(x.c)}</div>${notaTag(x.n)}${notaPack6(nu.u, x.n, x.q) ? `<div class="cg-grp">${esc(notaPack6(nu.u, x.n, x.q))}</div>` : ''}${notaCaja(nu.u, x.n, x.q) ? `<div class="cg-grp">${esc(notaCaja(nu.u, x.n, x.q))}</div>` : ''}</div><div class="cg-q ${esGrupo(nu.u, x.n) ? 'grp' : ''}">${x.q}<small>${esc(unLab(nu.u, x.n, x.q))}</small></div><button class="cg-chk ${on ? 'on' : ''}" data-cpa="${p.Parada}|${j}" aria-label="Armado">${on ? '✓' : ''}</button></div>`; }).join('') || '<div class="mini">Sin detalle de productos: arma según la factura en papel.</div>'}
           <button class="btn" data-cfa="${p.Parada}" ${ok === its.length || hecha ? '' : 'disabled'} style="${ok === its.length && !hecha ? 'background:var(--ok)' : ''}">${hecha ? 'Armada ✓ (toca para deshacer)' : ok === its.length ? 'Cliente armado: siguiente' : 'Marca los ' + (its.length - ok) + ' productos que faltan'}</button></div>` : ''}</div>`; }).join('')}`;
   document.querySelectorAll('[data-cab]').forEach(b => b.onclick = () => { const p = +b.dataset.cab; C.abierta = C.abierta === p ? null : p; pintarArma(); });
   document.querySelectorAll('[data-cpa]').forEach(b => b.onclick = () => { const A2 = armLocal(), k = b.dataset.cpa; if (A2.p[k]) delete A2.p[k]; else A2.p[k] = 1; if (!A2.ini) A2.ini = new Date().toTimeString().slice(0, 5); ls.set(armKey(), A2); pintarArma(); });
