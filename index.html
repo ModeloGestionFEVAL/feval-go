@@ -879,7 +879,7 @@ const AGRUP = { DSPL: ['displays', 'display'], CAJA: ['cajas', 'caja'], PACK: ['
    el "display" de Chokita es una bolsa de 20. Se decide por unidad + nombre. */
 function unGrupo(u, n){
   u = String(u || '').toUpperCase(); n = String(n || '');
-  if (u === 'SACH') return /NATURNES|NEST\s*AI[CP]|COLADO|PICADO/i.test(n) ? ['packs de 6 frascos', 'pack de 6 frascos'] : null;
+  if (u === 'SACH') return null;   // v63: Naturnes se factura por frasco (vale ~$1.080 c/u); el aviso dice cuántos packs de 6 son
   if (u === 'DSPL' && /CHOKITA/i.test(n)) return ['bolsas', 'bolsa'];
   if (u === 'DSPL' && /NESCAFE/i.test(n) && /(BROWNIE|CAPPUCCINO|MOKA|LATTE|CARAMEL|VAINILLA|MIX)/i.test(n)) return null;   // v62: vale lo mismo que el estuche: es 1 estuche
   return AGRUP[u] || null;
@@ -892,8 +892,14 @@ function notaProd(n){
   return '';
 }
 const notaTag = n => notaProd(n) ? `<div class="cg-nota">${esc(notaProd(n))}</div>` : '';
-const unLab = (u, n, q) => { const g = unGrupo(u, n); return g ? (q === 1 ? g[1] : g[0]) : (q === 1 ? 'unidad' : 'unidades'); };
-const unTag = (u, n) => notaTag(n) + (esGrupo(u, n) ? `<div class="cg-grp">📦 Cuenta ${/bolsa/.test(unLab(u, n, 1)) ? 'la ' : 'el '}${esc(unLab(u, n, 1))} cerrad${/bolsa/.test(unLab(u, n, 1)) ? 'a' : 'o'}, no lo de adentro</div>` : '');
+const esNaturnes = (u, n) => String(u || '').toUpperCase() === 'SACH' && /NATURNES|NEST\s*AI[CP]|COLADO|PICADO/i.test(String(n || ''));
+function notaPack6(u, n, q){
+  if (!esNaturnes(u, n) || !q) return '';
+  const p = Math.floor(q / 6), r = q % 6;
+  return `📦 Vienen en packs de 6 frascos: ${q} ${q === 1 ? 'frasco' : 'frascos'} = ${p ? p + (p === 1 ? ' pack' : ' packs') : ''}${p && r ? ' y ' : ''}${r ? r + (r === 1 ? ' frasco suelto' : ' frascos sueltos') : ''}`;
+}
+const unLab = (u, n, q) => { if (esNaturnes(u, n)) return q === 1 ? 'frasco' : 'frascos'; const g = unGrupo(u, n); return g ? (q === 1 ? g[1] : g[0]) : (q === 1 ? 'unidad' : 'unidades'); };
+const unTag = (u, n, q) => notaTag(n) + (notaPack6(u, n, q) ? `<div class="cg-grp">${esc(notaPack6(u, n, q))}</div>` : '') + (esGrupo(u, n) ? `<div class="cg-grp">📦 Cuenta ${/bolsa/.test(unLab(u, n, 1)) ? 'la ' : 'el '}${esc(unLab(u, n, 1))} cerrad${/bolsa/.test(unLab(u, n, 1)) ? 'a' : 'o'}, no lo de adentro</div>` : '');
 /* clave de consolidado: código + nombre tal como viene. NO se junta por código+unidad: el código del detalle viene sin variante
    y productos distintos lo comparten (Super 8 Maní y Oblea = 7989; Naturnes Pollo y Carne = 434). */
 function claveProd(c, n){ return String(c || '') + '|' + String(n || ''); }
@@ -1002,7 +1008,7 @@ function pintarValida(){
     <div class="card" style="padding:4px 12px">${L.map(x => { const r = V[x.k];
       return `<div class="cg-prod">${fotoBtn(x)}<div class="cg-pn"><b>${esc(x.n)}</b><div class="mini">Cód. ${esc(x.c)} · en ${x.f} ${x.f === 1 ? 'cliente' : 'clientes'}</div>${x.t ? `<div class="cg-monto">${pesos(x.t)}${x.q > 1 ? ' · ' + pesos(x.t / x.q) + ' c/u' : ''}</div>` : ''}${r && r.e === 'dif' ? `<div class="cg-dif">Contaste ${r.n} (${r.n > x.q ? 'sobran ' + (r.n - x.q) : 'faltan ' + (x.q - r.n)})</div>` : ''}</div>
         <div class="cg-q ${esGrupo(x.u, x.n) ? 'grp' : ''}">${x.q}<small>${esc(unLab(x.u, x.n, x.q))}</small></div>
-        <div class="cg-mk"><button class="si ${r && r.e === 'ok' ? 'on' : ''}" data-cok="${esc(x.k)}" aria-label="Está completo">✓</button><button class="no ${r && r.e === 'dif' ? 'on' : ''}" data-cdif="${esc(x.k)}" aria-label="Hay diferencia">✗</button></div>${unTag(x.u, x.n)}</div>`; }).join('') || '<div class="vacio">Nada en este filtro.</div>'}</div>
+        <div class="cg-mk"><button class="si ${r && r.e === 'ok' ? 'on' : ''}" data-cok="${esc(x.k)}" aria-label="Está completo">✓</button><button class="no ${r && r.e === 'dif' ? 'on' : ''}" data-cdif="${esc(x.k)}" aria-label="Hay diferencia">✗</button></div>${unTag(x.u, x.n, x.q)}</div>`; }).join('') || '<div class="vacio">Nada en este filtro.</div>'}</div>
     <button class="btn" id="cfin" ${hechos < tot ? 'disabled' : ''} style="${hechos < tot ? '' : 'background:var(--ok)'}">${hechos < tot ? 'Faltan ' + (tot - hechos) + ' productos por contar' : 'Terminar y generar informe PDF'}</button>`;
   const cq = $('#cq'); cq.oninput = () => { C.q = cq.value; const pos = cq.selectionStart; pintarValida(); const n = $('#cq'); n.focus(); n.setSelectionRange(pos, pos); };
   document.querySelectorAll('[data-cf]').forEach(b => b.onclick = () => { C.filtro = b.dataset.cf; pintarValida(); });
@@ -1014,7 +1020,7 @@ function pintarValida(){
 function cgModal(html){ const m = document.createElement('div'); m.className = 'modal'; m.innerHTML = `<div class="hoja">${html}</div>`; m.onclick = e => { if (e.target === m) m.remove(); }; document.body.appendChild(m); return m; }
 function abrirDif(x){
   if (!x) return; const r = S.val.v[x.k]; let n = r && r.e === 'dif' ? r.n : x.q;
-  const m = cgModal(`<div class="card"><div class="etq">¿Cuántas contaste?</div><div style="font-weight:700;margin-top:4px">${esc(x.n)}</div><div class="mini">El pedido dice ${x.q} ${esc(unLab(x.u, x.n, x.q))}${x.t ? ' · ' + pesos(x.t) + (x.q > 1 ? ' (' + pesos(x.t / x.q) + ' c/u)' : '') : ''}</div>${unTag(x.u, x.n)}
+  const m = cgModal(`<div class="card"><div class="etq">¿Cuántas contaste?</div><div style="font-weight:700;margin-top:4px">${esc(x.n)}</div><div class="mini">El pedido dice ${x.q} ${esc(unLab(x.u, x.n, x.q))}${x.t ? ' · ' + pesos(x.t) + (x.q > 1 ? ' (' + pesos(x.t / x.q) + ' c/u)' : '') : ''}</div>${unTag(x.u, x.n, x.q)}
     <div class="cg-step"><button id="dm">−</button><input id="dn" type="number" inputmode="numeric" min="0" value="${n}"><button id="dp">+</button></div></div>
     <button class="btn" id="dok">Guardar</button><button class="btn sec" id="dx">Cancelar</button>`);
   const inp = m.querySelector('#dn'), val = () => Math.max(0, Math.round(+inp.value || 0));
@@ -1052,7 +1058,7 @@ function pintarArma(){
     <div class="cg-aviso">🚚 <b>Va al revés:</b> la última entrega se arma y se sube primero, para que quede al fondo. La parada 1 sube al final y queda en la puerta.</div>
     ${F.map((p, i) => { const hecha = M.has(p.Parada), ab = C.abierta === p.Parada, its = (p.items || []), ok = its.filter((x, j) => A.p[p.Parada + '|' + j]).length;
       return `<div class="cg-fac ${hecha ? 'hecha' : ''}"><button class="cg-cab" data-cab="${p.Parada}"><div class="cg-ord">${hecha ? '✓' : i + 1}</div><div style="flex:1;text-align:left"><b>Sube ${i + 1}° · Parada ${p.Parada} · ${esc(p.Cliente || p.Fantasia || '')}</b><div class="mini">${nDocs(p) > 1 ? 'Facturas' : 'Factura'} ${esc(p.fac || p.Pedido)} · ${esc(p.Comuna || '')} · ${its.length} ${its.length === 1 ? 'producto' : 'productos'}${hecha ? '' : ok ? ' · ' + ok + ' listos' : ''}</div></div><span class="mini">${ab ? '▴' : '▾'}</span></button>
-        ${ab ? `<div class="cg-det">${its.map((x, j) => { const on = !!A.p[p.Parada + '|' + j], nu = nomUn(x.n), kx = { k: claveProd(x.c, x.n), n: nu.n }; CONS_N[kx.k] = CONS_N[kx.k] || String(x.n || ''); return `<div class="cg-prod">${fotoBtn(kx)}<div class="cg-pn"><b>${esc(nu.n)}</b><div class="mini">Cód. ${esc(x.c)}</div>${notaTag(x.n)}</div><div class="cg-q ${esGrupo(nu.u, x.n) ? 'grp' : ''}">${x.q}<small>${esc(unLab(nu.u, x.n, x.q))}</small></div><button class="cg-chk ${on ? 'on' : ''}" data-cpa="${p.Parada}|${j}" aria-label="Armado">${on ? '✓' : ''}</button></div>`; }).join('') || '<div class="mini">Sin detalle de productos: arma según la factura en papel.</div>'}
+        ${ab ? `<div class="cg-det">${its.map((x, j) => { const on = !!A.p[p.Parada + '|' + j], nu = nomUn(x.n), kx = { k: claveProd(x.c, x.n), n: nu.n }; CONS_N[kx.k] = CONS_N[kx.k] || String(x.n || ''); return `<div class="cg-prod">${fotoBtn(kx)}<div class="cg-pn"><b>${esc(nu.n)}</b><div class="mini">Cód. ${esc(x.c)}</div>${notaTag(x.n)}${notaPack6(nu.u, x.n, x.q) ? `<div class="cg-grp">${esc(notaPack6(nu.u, x.n, x.q))}</div>` : ''}</div><div class="cg-q ${esGrupo(nu.u, x.n) ? 'grp' : ''}">${x.q}<small>${esc(unLab(nu.u, x.n, x.q))}</small></div><button class="cg-chk ${on ? 'on' : ''}" data-cpa="${p.Parada}|${j}" aria-label="Armado">${on ? '✓' : ''}</button></div>`; }).join('') || '<div class="mini">Sin detalle de productos: arma según la factura en papel.</div>'}
           <button class="btn" data-cfa="${p.Parada}" ${ok === its.length || hecha ? '' : 'disabled'} style="${ok === its.length && !hecha ? 'background:var(--ok)' : ''}">${hecha ? 'Armada ✓ (toca para deshacer)' : ok === its.length ? 'Cliente armado: siguiente' : 'Marca los ' + (its.length - ok) + ' productos que faltan'}</button></div>` : ''}</div>`; }).join('')}`;
   document.querySelectorAll('[data-cab]').forEach(b => b.onclick = () => { const p = +b.dataset.cab; C.abierta = C.abierta === p ? null : p; pintarArma(); });
   document.querySelectorAll('[data-cpa]').forEach(b => b.onclick = () => { const A2 = armLocal(), k = b.dataset.cpa; if (A2.p[k]) delete A2.p[k]; else A2.p[k] = 1; if (!A2.ini) A2.ini = new Date().toTimeString().slice(0, 5); ls.set(armKey(), A2); pintarArma(); });
