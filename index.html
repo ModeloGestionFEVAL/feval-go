@@ -896,8 +896,18 @@ function catImg(c, n){
       L.forEach(x => { const sc = w.filter(t => CATF[x][1].toLowerCase().includes(t)).length; if (sc > best) { best = sc; k = x; } }); } }
   return k ? 'https://modelogestionfeval.github.io/FEVAL/cat/' + encodeURIComponent(CATF[k][0]) + '.jpg' : '';
 }
+/* v51: fotos de los packs promocionales (flyers DISVET/BEES). Solo para productos que son pack (nombre "PK …" o unidad PACK).
+   [código, archivo en packs/, texto que debe aparecer en el nombre del producto]; gana el primero que calce. */
+const PACKF = [["116","0116-10",""],["3572","3572-18f","frutilla"],["3572","3572-18h","helado"],["3572","3572-20","cada sabor"],["3572","3572-20b","4 sabores"],["3631","3631-25","b2b"],["3631","3631-16",""],["3654","3654-3",""],["3668","3668-2",""],["3676","3676-40","choco"],["3676","3676-45","\\b15 tri"],["3705","3705-12",""],["3862","3862-22",""],["3682","3682-21",""],["3885","3885-15","b2b"],["3885","3885-14",""],["4112","4112-3",""],["4669","4669-24",""],["532","0532-28",""],["6619","6619-2",""],["6923","6923-0",""],["7001","7001-18",""],["7002","7002-52","b2b|15%"],["7002","7002-46",""],["7022","7022-29",""],["756","0756-2",""],["7989","7989-7",""],["8116","8116-59",""],["8664","8664-6","b2b"],["8664","8664-5",""],["8787","8787-6",""],["8789","8789-3",""],["8882","8882-1",""],["930","0930-3",""],["9448","9448-23",""],["9448","9448-8",""],["9605","9605-10",""],["9963","9963-0",""],["8746","8746-1",""],["3663","3663-1",""],["3016","3016-7",""],["758","0758-1",""],["3589","3589-7",""],["212","0212-12",""],["7949","7949-5","cereal"],["213","0213-8",""],["3581","3581-1",""],["6432","6432-8",""],["399","0399-6",""],["8395","8395-11",""]];
+function packImg(c, n){
+  n = String(n || ''); if (!/^\s*PK\b/i.test(n) && !/·\s*PACK\s*$/i.test(n)) return '';
+  const b = String(c || '').split('-')[0].replace(/^0+/, '');
+  const x = PACKF.find(p => p[0] === b && (!p[2] || new RegExp(p[2], 'i').test(n)));
+  return x ? 'packs/' + x[1] + '.jpg' : '';
+}
+function fotoTipo(k){ if (fotoDrive(k)) return 'caja'; const i = String(k).indexOf('|'); if (i < 0) return ''; const c = k.slice(0, i), n = k.slice(i + 1); return packImg(c, n) ? 'pack' : catImg(c, n) ? 'cat' : ''; }
 const fotoDrive = k => { const id = S.val && S.val.fotos && S.val.fotos[k]; return id ? 'https://drive.google.com/thumbnail?id=' + encodeURIComponent(id) + '&sz=w480' : ''; };
-const fotoUrl = k => { const d = fotoDrive(k); if (d) return d; const i = String(k).indexOf('|'); return i < 0 ? '' : catImg(k.slice(0, i), k.slice(i + 1)); };
+const fotoUrl = k => { const d = fotoDrive(k); if (d) return d; const i = String(k).indexOf('|'); return i < 0 ? '' : (packImg(k.slice(0, i), k.slice(i + 1)) || catImg(k.slice(0, i), k.slice(i + 1))); };
 const fotoBtn = x => `<button class="cg-ft" data-cfoto="${esc(x.k)}" aria-label="Foto de ${esc(x.n)}">${fotoUrl(x.k) ? `<img src="${fotoUrl(x.k)}" alt="" loading="lazy">` : '📷'}</button>`;
 const hm = t => t ? new Date(t).toTimeString().slice(0, 5) : '';
 const durM = (a, b) => { const m = Math.max(0, Math.round((b - a) / 60000)); return m < 60 ? m + ' min' : Math.floor(m / 60) + ' h ' + (m % 60) + ' min'; };
@@ -1021,7 +1031,7 @@ function pintarCargaLista(){
 function verFotoProd(x){
   if (!x) return; const u = fotoUrl(x.k);
   const m = cgModal(`<div class="card">${u ? `<img class="cg-foto" src="${u.replace('sz=w480', 'sz=w1000')}" alt="Foto de ${esc(x.n)}">` : '<div class="vacio" style="padding:26px 10px">📦<br>Aún no hay foto de este producto.<br><span class="mini">La sube un supervisor.</span></div>'}
-    <div style="font-weight:800;font-size:17px;margin-top:10px">${esc(x.n)}</div><div class="mini">Código ${esc(x.c)}${x.u ? ' · ' + esc(unid(x.u)) : ''}</div>${u && !fotoDrive(x.k) ? '<div class="mini" style="margin-top:6px;color:#7A4B00">Foto de catálogo: es el producto suelto, no la caja. Fíjate en la unidad de la factura.</div>' : ''}</div>
+    <div style="font-weight:800;font-size:17px;margin-top:10px">${esc(x.n)}</div><div class="mini">Código ${esc(x.c)}${x.u ? ' · ' + esc(unid(x.u)) : ''}</div>${fotoTipo(x.k) === 'cat' ? '<div class="mini" style="margin-top:6px;color:#7A4B00">Foto de catálogo: es el producto suelto, no la caja. Fíjate en la unidad de la factura.</div>' : fotoTipo(x.k) === 'pack' ? '<div class="mini" style="margin-top:6px">Foto del pack promocional: cuenta packs, no unidades sueltas.</div>' : ''}</div>
     ${C.sup ? `<label class="btn" style="text-align:center">📷 ${fotoDrive(x.k) ? 'Cambiar foto' : 'Sacar foto de la caja'}<input type="file" accept="image/*" capture="environment" id="cfin2" style="display:none"></label>` : ''}
     <button class="btn sec" id="cfx">Cerrar</button>`);
   m.querySelector('#cfx').onclick = () => m.remove();
