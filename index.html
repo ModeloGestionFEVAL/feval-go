@@ -874,8 +874,9 @@ const AGRUP = { DSPL: ['displays', 'display'], CAJA: ['cajas', 'caja'], PACK: ['
 const esGrupo = u => !!AGRUP[String(u || '').toUpperCase()];
 const unLab = (u, q) => { const g = AGRUP[String(u || '').toUpperCase()]; return g ? (q === 1 ? g[1] : g[0]) : (q === 1 ? 'unidad' : 'unidades'); };
 const unTag = u => esGrupo(u) ? `<span class="cg-grp">📦 cuenta el ${esc(unLab(u, 1))} cerrado, no lo de adentro</span>` : '';
-/* clave de consolidado: código + unidad (los nombres cambian según la plataforma); los packs por nombre (mismo código, distinto contenido) */
-function claveProd(c, n){ const x = nomUn(n), u = String(x.u || '').toUpperCase(); return (u === 'PACK' || /^\s*PK\b/i.test(n || '')) ? String(c || '') + '|' + String(n || '') : String(c || '') + '|·' + u; }
+/* clave de consolidado: código + nombre tal como viene. NO se junta por código+unidad: el código del detalle viene sin variante
+   y productos distintos lo comparten (Super 8 Maní y Oblea = 7989; Naturnes Pollo y Carne = 434). */
+function claveProd(c, n){ return String(c || '') + '|' + String(n || ''); }
 const CONS_N = {};
 const C = { paso: '', filtro: 'todos', q: '', abierta: null, sup: '' };
 function cargaActiva(){ return !!(S.val && S.val.activa && !S.soloLectura); }
