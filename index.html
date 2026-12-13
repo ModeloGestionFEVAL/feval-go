@@ -596,7 +596,7 @@ function pintarLogin(msg){
   <div class="portada">${cab}<div class="panel"><div class="form">
     <label>¿Quién maneja?</label>
     ${nombres.length ? `<select id="lnombre"><option value="">Elige tu nombre…</option>${prin.map(n => `<option ${n===S.conductor?'selected':''}>${esc(n)}</option>`).join('')}${apoyo.length ? `<optgroup label="Apoyo en ruta">${apoyo.map(n => `<option ${n===S.conductor?'selected':''}>${esc(n)}</option>`).join('')}</optgroup>` : ''}<option value="__nuevo" ${S.conductor && !nombres.includes(S.conductor) ? 'selected' : ''}>➕ No estoy en la lista (apoyo nuevo)</option></select>
-    <div id="lnuevo" style="display:${S.conductor && nombres.length && !nombres.includes(S.conductor) ? 'block' : 'none'}"><label>Tu nombre y apellido</label><input id="lnnom" value="${esc(S.conductor && !nombres.includes(S.conductor) ? S.conductor : '')}" placeholder="Ej: Juan Pérez" autocomplete="name"><label>Tu RUT <span class="mini">(sale en la liquidación)</span></label><input id="lnrut" placeholder="12.345.678-9" inputmode="text" autocomplete="off"></div>` : `<input id="lnombre" value="${esc(S.conductor)}" placeholder="Nombre y apellido" autocomplete="name">`}
+    <div id="lnuevo" style="display:${S.conductor && nombres.length && !nombres.includes(S.conductor) ? 'block' : 'none'}"><label>Tu nombre y apellido</label><input id="lnnom" value="${esc(S.conductor && !nombres.includes(S.conductor) ? S.conductor : '')}" placeholder="Ej: Juan Pérez" autocomplete="name"><label>Tu RUT <span class="mini">(obligatorio)</span></label><input id="lnrut" placeholder="12.345.678-9" inputmode="text" autocomplete="off"><div class="mini" style="margin-top:6px">Apoyo nuevo: no necesitas PIN. Deja el PIN en blanco, salvo que tu ruta tenga clave propia.</div></div>` : `<input id="lnombre" value="${esc(S.conductor)}" placeholder="Nombre y apellido" autocomplete="name">`}
     <label>¿Qué ruta te toca hoy?</label>
     ${I.flota && I.flota.length ? `<div class="vehs lista">${I.flota.map(f => `<button data-v="${f.v}" class="${f.v==S.vehiculo?'sel':''}">
       <span class="vc"><b>Ruta ${f.v}</b>${f.patente ? `<i class="pat">${esc(f.patente)}</i>` : ''}</span>
@@ -620,15 +620,19 @@ function pintarLogin(msg){
   $('#lbtn').onclick = entrar;
   $('#lpin').onkeydown = e => { if (e.key === 'Enter') entrar(); };
 }
+function rutValido(r){ r = String(r || '').replace(/[^0-9kK]/g, '').toUpperCase(); if (r.length < 7) return false; const cu = r.slice(0, -1), dv = r.slice(-1); let s = 0, m = 2; for (let i = cu.length - 1; i >= 0; i--) { s += +cu[i] * m; m = m === 7 ? 2 : m + 1; } const d = 11 - (s % 11); return (d === 11 ? '0' : d === 10 ? 'K' : String(d)) === dv; }
+function rutFormato(r){ r = String(r || '').replace(/[^0-9kK]/g, '').toUpperCase(); return r.slice(0, -1).replace(/\B(?=(\d{3})+(?!\d))/g, '.') + '-' + r.slice(-1); }
 async function entrar(){
   const pin = $('#lpin').value.trim(), M = S.modoLogin || 'tra';
   let nom = $('#lnombre') ? $('#lnombre').value.trim() : '', nuevo = null;
   if (nom === '__nuevo') {
     nom = ($('#lnnom').value || '').replace(/\s+/g, ' ').trim().toLowerCase().replace(/(^|\s)\S/g, c => c.toUpperCase());
-    if (M === 'tra' && pin && (nom.split(' ').length < 2 || !/^[a-záéíóúüñ' .-]+$/i.test(nom))) { $('#lerr').textContent = 'Escribe tu nombre y apellido'; return; }
-    nuevo = { nombre: nom, rut: ($('#lnrut').value || '').trim() };
+    if (nom.split(' ').length < 2 || !/^[a-záéíóúüñ' .-]+$/i.test(nom)) { $('#lerr').textContent = 'Escribe tu nombre y apellido'; return; }
+    const rut = ($('#lnrut').value || '').trim();
+    if (!rutValido(rut)) { $('#lerr').textContent = 'Escribe tu RUT completo con dígito verificador (ej: 12.345.678-5)'; return; }
+    nuevo = { nombre: nom, rut: rutFormato(rut) };
   }
-  if (M === 'tra' && pin) {
+  if (M === 'tra' && (pin || nuevo)) {
     if (!nom) { $('#lerr').textContent = 'Elige tu nombre'; return; }
     if (!S.vehiculo) { $('#lerr').textContent = 'Toca la ruta que te tocó hoy'; return; }
     const f = ((S.inicio || {}).flota || []).find(x => x.v == S.vehiculo);
@@ -638,12 +642,12 @@ async function entrar(){
   try {
     const r = await api('apiEntrar', pin, M === 'tra' ? (S.vehiculo || '') : '', S.inicio.fecha, M === 'tra' ? nuevo : null);
     if (!r.ok) { $('#lerr').textContent = r.msg; $('#lbtn').disabled = false; return; }
-    S.pin = pin; S.rol = r.rol; S.fecha = r.fecha || S.inicio.fecha;
+    S.pin = r.pase || pin; S.rol = r.rol; S.fecha = r.fecha || S.inicio.fecha;   /* v53: el apoyo nuevo sin PIN usa el pase que le da el servidor */
     if (M !== 'tra' && r.rol !== 'sup') { $('#lerr').textContent = 'Ese PIN no es de ' + (M === 'sup' ? 'supervisor' : 'administración') + '.'; $('#lbtn').disabled = false; return; }
     if (r.rol === 'sup') { S.modo = M === 'adm' ? 'adm' : 'sup'; ls.set('rep_ses', { pin, rol:'sup', fecha:S.fecha, modo:S.modo }); return S.modo === 'adm' ? verDevoluciones() : verSeguimiento(); }
     if (!nom) { $('#lerr').textContent = 'Elige tu nombre'; $('#lbtn').disabled = false; return; }
     S.conductor = nom; ls.set('rep_conductor', nom);
-    ls.set('rep_ses', { pin, rol:'tra', fecha:S.fecha, vehiculo:S.vehiculo });
+    ls.set('rep_ses', { pin: S.pin, rol:'tra', fecha:S.fecha, vehiculo:S.vehiculo });
     recibirRuta(r);
   } catch(e) { $('#lerr').textContent = 'Sin conexión. Intenta de nuevo.'; $('#lbtn').disabled = false; }
 }
