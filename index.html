@@ -56,7 +56,8 @@ a{color:inherit;text-decoration:none}
 .cg-prod{display:flex;align-items:center;gap:10px;padding:11px 2px;border-bottom:1px solid var(--linea)}.cg-prod:last-child{border-bottom:0}
 .cg-ft{width:48px;height:48px;border-radius:9px;border:1px solid var(--linea);background:#F5F7FB;flex:none;display:flex;align-items:center;justify-content:center;font-size:20px;overflow:hidden;padding:0}.cg-ft img{width:100%;height:100%;object-fit:cover}
 .cg-pn{flex:1;min-width:0;overflow-wrap:anywhere}.cg-pn b{display:block;font-size:14px;font-weight:700;line-height:1.25}
-.cg-prod{flex-wrap:wrap}.cg-prod>.cg-grp{flex-basis:100%;margin:2px 0 0 58px}.cg-q small{max-width:84px;margin-left:auto}
+.cg-prod{flex-wrap:wrap}.cg-prod>.cg-dp{flex-basis:100%;margin:4px 0 0 58px}.cg-prod>.cg-grp{flex-basis:100%;margin:2px 0 0 58px}.cg-q small{max-width:84px;margin-left:auto}
+.cg-dp{font-size:12px;font-weight:700;color:#4B3A8F;background:#EFEBFB;border-radius:8px;padding:3px 7px;margin-top:4px}
 .cg-monto{font-size:12.5px;font-weight:750;color:#173D6E;margin-top:2px}
 .cg-nota{display:block;margin-top:4px;background:#FDE8E6;color:#9B2A20;border-radius:8px;padding:4px 8px;font-size:12.5px;font-weight:750}.cg-prod>.cg-nota{flex-basis:100%;margin:4px 0 0 58px}
 .cg-grp{display:inline-block;margin-top:4px;background:#FFF1D6;color:#7A4B00;border-radius:8px;padding:2px 7px;font-size:11.5px;font-weight:700}.cg-q.grp{color:#B35C00}
@@ -937,13 +938,44 @@ function valHecha(){ return !!(S.val && S.val.fin); }
 function armHecha(){ const a = S.arm || {}; if (a.estado === 'SALTADA' || a.estado === 'CONFORME') return true; const m = new Set(armLocal().marcas); return S.paradas.length > 0 && S.paradas.every(p => m.has(p.Parada)); }
 function cargaPend(){ return cargaActiva() && (!valHecha() || !armHecha()); }
 function nomUn(n){ const i = String(n || '').lastIndexOf(' · '); return i > 0 ? { n: n.slice(0, i), u: n.slice(i + 3).trim() } : { n: n || '', u: '' }; }
+/* v67: en el palé NO hay packs: la bodega pickea producto completo y el pack va dentro de las cajas.
+   El consolidado desarma cada pack en lo que trae y lo suma al mismo producto suelto. La composición se verificó con precios
+   (pack = N × precio unitario de lista). [código pack, texto en el nombre, [[código, cantidad, 'u'|'DSPL', nombre, texto en nombre del suelto, unidad]]]
+   Packs sin tabla quedan como pack. En Arma por factura los packs siguen como pack. */
+const PACKC = [["116","",[["116",6,"u","Leche condensada NESTLE Lata 48x397g"]]],["3572","cada sabor",[["3644",2,"u","ALTEZA Bocado (vainilla) 24x140g"],["3668",2,"u","ALTEZA Helado 24x140g"],["3572",2,"u","ALTEZA Frutilla 24x140g"],["3705",2,"u","ALTEZA Chirimoya 24x140g"],["3696",2,"u","ALTEZA Chocolate 24x140g"]]],["3572","frutilla",[["3572",6,"u","ALTEZA Frutilla 24x140g"]]],["3631","",[["3631",7,"u","MC KAY Criollita 28x80g","80"]]],["3654","",[["3654",3,"u","NESCAFE Doble Choca Moka 6(8x23g)"]]],["3587","",[["3653",3,"u","NESCAFE Cappuccino 6(8x14g)"]]],["3668","",[["3668",6,"u","ALTEZA Helado 24x140g"]]],["3676","choco",[["3676",10,"u","TRITON Vainilla 30x116g"],["3680",5,"u","TRITON Chocolate 30x116g"]]],["3676","",[["3676",10,"u","TRITON Vainilla 30x116g"]]],["3705","",[["3705",6,"u","ALTEZA Chirimoya 24x140g"]]],["3862","",[["3862",7,"u","SAHNE NUSS Barra 21x160g"]]],["3682","",[["3862",7,"u","SAHNE NUSS Barra 21x160g"]]],["3885","",[["3885",6,"u","NESCAFE Tradicion tarro 24x50g"]]],["4112","",[["4112",5,"u","KUKY ChipChipers 20x190g"]]],["930","",[["930",5,"u","KUKY ChipChipers Chocolate Blanco 20x190g"]]],["4669","",[["4669",6,"u","Picado NATURNES Carne Verduras 205g","","SACH"]]],["532","",[["532",2,"u","Cafe NESCAFE Tradicion sobres (estuche)"]]],["6619","",[["756",1,"DSPL","CAPRI Almendra 30g 6(24x30g)"]]],["756","",[["756",1,"DSPL","CAPRI Almendra 30g 6(24x30g)"]]],["6692","",[["824",1,"DSPL","MILO ACTIV-GO BebChocTira 6(20x28g)"]]],["6923","",[["9068",2,"u","MCKAY Limon 24x120g"],["8384",2,"u","MCKAY Vino 28x155g"],["8395",2,"u","MCKAY Mantequilla 24x140g"],["8199",2,"u","MCKAY Niza 24x150g"],["6295",2,"u","MCKAY Maravilla 30x120g"],["399",2,"u","MCKAY Coco 30x120g"]]],["7001","",[["7001",7,"u","TRENCITO Barra 21x80g"]]],["7002","",[["7002",7,"u","TRENCITO Barra 14x150g"]]],["7022","",[["7022",5,"u","SAHNE NUSS Barra 15x250g"]]],["7989","",[["7989",2,"DSPL","SUPER 8 Oblea 4(24x29g)","oblea"]]],["8116","",[["8116",15,"u","KUKY Clasica 30x120g"]]],["8664","",[["8664",10,"u","MCKAY Soda Clasica 20x180g"]]],["8787","",[["8787",2,"DSPL","PRESTIGIO Barra 12(16x35g)"]]],["8789","",[["8789",1,"DSPL","SAHNE NUSS 14g 12(20x14g)"],["2108",1,"DSPL","TRENCITO 14g 12(20x14g)"]]],["8882","",[["8882",1,"u","KUKY Mini 42x40g"],["7598",1,"u","TRITON Mini Vainilla 42x40g"],["9072",1,"u","MOROCHA Mini 24x50g"]]],["9448","",[["9448",1,"DSPL","KIT KAT Fingers Milk 4(24x41.5g)"]]],["9605","",[["9605",2,"DSPL","CHOKITA Galleta 5(20x30)g"]]],["9963","",[["9586",2,"u","TRIX Cereal 36x100g"],["9585",2,"u","CHOCAPIC Cereal 36x100g"],["9587",2,"u","MILO Cereal 36x100g"],["9588",2,"u","ZUCOSOS Cereal 36x100g"]]],["9588","",[["9586",2,"u","TRIX Cereal 36x100g"],["9585",2,"u","CHOCAPIC Cereal 36x100g"],["9587",2,"u","MILO Cereal 36x100g"],["9588",2,"u","ZUCOSOS Cereal 36x100g"]]],["7949","",[["7949",1,"u","MAGGI Caldo Carne 48 tabletas (estuche)"]]],["212","",[["212",3,"u","NESCAFE Tradicion tarro 24x170g"]]],["213","",[["213",2,"u","NESCAFE Tradicion tarro 24x100g"]]],["8395","",[["8395",6,"u","MCKAY Mantequilla 24x140g"]]],["399","",[["399",10,"u","MCKAY Coco 30x120g"]]],["3589","",[["3589",5,"u","TRENCITO Galleta Chocofilled 40x120g"]]],["6432","",[["6432",2,"u","NESCAFE Fina Seleccion 12x100g","100"]]],["3016","",[["548",4,"u","MAGGI Sopa Pollo Fideos 20x70g"],["3016",4,"u","MAGGI Sopa Caracolitos 16x76g"]]],["3663","",[["3663",2,"u","CHOCOLITO Tableta 20x88g"],["3664",2,"u","CROCANTY Tableta 20x88g"]]],["8746","",[["8746",1,"u","MCKAY Mini Vino 42x40g"],["728",1,"u","MCKAY Mini Mantequilla 42x40g"],["727",1,"u","MCKAY Mini Coco 42x40g"],["9071",1,"u","MCKAY Mini Limon 42x40g"]]]];
+function packComp(c, n){
+  if (!esPackN(n)) return null;
+  const b = String(c || '').split('-')[0].replace(/^0+/, '');
+  const x = PACKC.find(p => p[0] === b && (!p[1] || new RegExp(p[1], 'i').test(String(n || ''))));
+  return x ? x[2] : null;
+}
+const sinCero = c => String(c || '').split('-')[0].replace(/^0+/, '');
 function consolidado(){
-  const m = {};
+  const m = {}, packs = [];
+  const add = (k, base, q, t, parada) => {
+    if (!m[k]) { m[k] = Object.assign({ k, q: 0, t: 0, f: 0, qp: 0, _p: {} }, base); }
+    m[k].q += q; m[k].t += t; if (!m[k]._p[parada]) { m[k]._p[parada] = 1; m[k].f++; }
+    return m[k];
+  };
   S.paradas.forEach(p => (p.items || []).forEach(it => {
+    const comp = packComp(it.c, it.n);
+    if (comp) { packs.push({ it, comp, parada: p.Parada }); return; }
     const k = claveProd(it.c, it.n, it.pu), x = nomUn(it.n);
-    if (!m[k]) { m[k] = { k, c: String(it.c || ''), n: x.n, u: x.u, q: 0, t: 0, f: 0, _p: {} }; CONS_N[k] = String(it.n || ''); }
-    m[k].q += +it.q || 0; m[k].t += +it.t || 0; if (!m[k]._p[p.Parada]) { m[k]._p[p.Parada] = 1; m[k].f++; }
+    if (!m[k]) CONS_N[k] = String(it.n || '');
+    add(k, { c: String(it.c || ''), n: x.n, u: x.u }, +it.q || 0, +it.t || 0, p.Parada);
   }));
+  packs.forEach(({ it, comp, parada }) => {
+    const tot = comp.reduce((a, cp) => a + cp[1], 0) || 1;
+    comp.forEach(([cc, cq, kind, nombre, rx, uni]) => {
+      const q = (+it.q || 0) * cq, t = (+it.t || 0) * cq / tot;
+      let dest = Object.values(m).find(x => sinCero(x.c) === sinCero(cc) && !String(x.k).startsWith('pk·') &&
+        (kind === 'DSPL' ? String(x.u).toUpperCase() === 'DSPL' : !esGrupo(x.u, x.n)) && (!rx || new RegExp(rx, 'i').test(x.n)));
+      const k = dest ? dest.k : 'pk·' + cc + '|' + nombre;
+      if (!dest && !m[k]) CONS_N[k] = nombre + ' · ' + (kind === 'DSPL' ? 'DSPL' : (uni || 'UN'));
+      const y = add(k, { c: String(cc), n: nombre, u: kind === 'DSPL' ? 'DSPL' : (uni || 'UN') }, q, t, parada);
+      y.qp += q;
+    });
+  });
   return Object.values(m).map(x => { delete x._p; x.q = Math.round(x.q * 100) / 100; return x; }).sort((a, b) => a.n.localeCompare(b.n, 'es'));
 }
 /* v50: mientras no haya foto de la caja (la sube el supervisor), se muestra la del catálogo de pedidos (producto unidad). */
@@ -969,9 +1001,9 @@ function packImg(c, n){
   const x = PACKF.find(p => p[0] === b && (!p[2] || new RegExp(p[2], 'i').test(n)));
   return x ? 'packs/' + x[1] + '.jpg' : '';
 }
-function fotoTipo(k){ if (fotoDrive(k)) return 'caja'; const i = String(k).indexOf('|'); if (i < 0) return ''; const c = k.slice(0, i), n = CONS_N[k] || k.slice(i + 1); return packImg(c, n) ? 'pack' : catImg(c, n) ? 'cat' : ''; }
+function fotoTipo(k){ if (fotoDrive(k)) return 'caja'; const i = String(k).indexOf('|'); if (i < 0) return ''; const c = k.slice(0, i).replace(/^pk·/, ''), n = CONS_N[k] || k.slice(i + 1); return packImg(c, n) ? 'pack' : catImg(c, n) ? 'cat' : ''; }
 const fotoDrive = k => { const id = S.val && S.val.fotos && S.val.fotos[k]; return id ? 'https://drive.google.com/thumbnail?id=' + encodeURIComponent(id) + '&sz=w480' : ''; };
-const fotoUrl = k => { const d = fotoDrive(k); if (d) return d; const i = String(k).indexOf('|'); if (i < 0) return ''; const c = k.slice(0, i), n = CONS_N[k] || k.slice(i + 1); return packImg(c, n) || catImg(c, n); };
+const fotoUrl = k => { const d = fotoDrive(k); if (d) return d; const i = String(k).indexOf('|'); if (i < 0) return ''; const c = k.slice(0, i).replace(/^pk·/, ''), n = CONS_N[k] || k.slice(i + 1); return packImg(c, n) || catImg(c, n); };
 const fotoBtn = x => `<button class="cg-ft" data-cfoto="${esc(x.k)}" aria-label="Foto de ${esc(x.n)}">${fotoUrl(x.k) ? `<img src="${fotoUrl(x.k)}" alt="" loading="lazy">` : '📷'}</button>`;
 const hm = t => t ? new Date(t).toTimeString().slice(0, 5) : '';
 const durM = (a, b) => { const m = Math.max(0, Math.round((b - a) / 60000)); return m < 60 ? m + ' min' : Math.floor(m / 60) + ' h ' + (m % 60) + ' min'; };
@@ -1022,7 +1054,7 @@ function pintarValida(){
     <div class="card" style="padding:4px 12px">${L.map(x => { const r = V[x.k];
       return `<div class="cg-prod">${fotoBtn(x)}<div class="cg-pn"><b>${esc(bonito(x.n))}</b><div class="mini">Cód. ${esc(x.c)} · en ${x.f} ${x.f === 1 ? 'cliente' : 'clientes'}</div>${x.t ? `<div class="cg-monto">${pesos(x.t)}${x.q > 1 ? ' · ' + pesos(x.t / x.q) + ' c/u' : ''}</div>` : ''}${r && r.e === 'dif' ? `<div class="cg-dif">Contaste ${r.n} (${r.n > x.q ? 'sobran ' + (r.n - x.q) : 'faltan ' + (x.q - r.n)})</div>` : ''}</div>
         <div class="cg-q ${esGrupo(x.u, x.n) ? 'grp' : ''}">${x.q}<small>${esc(unLab(x.u, x.n, x.q))}</small></div>
-        <div class="cg-mk"><button class="si ${r && r.e === 'ok' ? 'on' : ''}" data-cok="${esc(x.k)}" aria-label="Está completo">✓</button><button class="no ${r && r.e === 'dif' ? 'on' : ''}" data-cdif="${esc(x.k)}" aria-label="Hay diferencia">✗</button></div>${unTag(x.u, x.n, x.q)}</div>`; }).join('') || '<div class="vacio">Nada en este filtro.</div>'}</div>
+        <div class="cg-mk"><button class="si ${r && r.e === 'ok' ? 'on' : ''}" data-cok="${esc(x.k)}" aria-label="Está completo">✓</button><button class="no ${r && r.e === 'dif' ? 'on' : ''}" data-cdif="${esc(x.k)}" aria-label="Hay diferencia">✗</button></div>${x.qp ? `<div class="cg-dp">🧩 ${x.qp === x.q ? 'Todo viene' : x.qp + ' de ' + x.q + ' vienen'} de packs: en el palé van dentro de las cajas, no armados</div>` : ''}${unTag(x.u, x.n, x.q)}</div>`; }).join('') || '<div class="vacio">Nada en este filtro.</div>'}</div>
     <button class="btn" id="cfin" ${hechos < tot ? 'disabled' : ''} style="${hechos < tot ? '' : 'background:var(--ok)'}">${hechos < tot ? 'Faltan ' + (tot - hechos) + ' productos por contar' : 'Terminar y generar informe PDF'}</button>`;
   const cq = $('#cq'); cq.oninput = () => { C.q = cq.value; const pos = cq.selectionStart; pintarValida(); const n = $('#cq'); n.focus(); n.setSelectionRange(pos, pos); };
   document.querySelectorAll('[data-cf]').forEach(b => b.onclick = () => { C.filtro = b.dataset.cf; pintarValida(); });
@@ -1072,7 +1104,7 @@ function pintarArma(){
     <div class="cg-aviso">🚚 <b>Va al revés:</b> la última entrega se arma y se sube primero, para que quede al fondo. La parada 1 sube al final y queda en la puerta.</div>
     ${F.map((p, i) => { const hecha = M.has(p.Parada), ab = C.abierta === p.Parada, its = (p.items || []), ok = its.filter((x, j) => A.p[p.Parada + '|' + j]).length;
       return `<div class="cg-fac ${hecha ? 'hecha' : ''}"><button class="cg-cab" data-cab="${p.Parada}"><div class="cg-ord">${hecha ? '✓' : i + 1}</div><div style="flex:1;text-align:left"><b>Sube ${i + 1}° · Parada ${p.Parada} · ${esc(p.Cliente || p.Fantasia || '')}</b><div class="mini">${nDocs(p) > 1 ? 'Facturas' : 'Factura'} ${esc(p.fac || p.Pedido)} · ${esc(p.Comuna || '')} · ${its.length} ${its.length === 1 ? 'producto' : 'productos'}${hecha ? '' : ok ? ' · ' + ok + ' listos' : ''}</div></div><span class="mini">${ab ? '▴' : '▾'}</span></button>
-        ${ab ? `<div class="cg-det">${its.map((x, j) => { const on = !!A.p[p.Parada + '|' + j], nu = nomUn(x.n), kx = { k: claveProd(x.c, x.n, x.pu), n: nu.n }; CONS_N[kx.k] = CONS_N[kx.k] || String(x.n || ''); return `<div class="cg-prod">${fotoBtn(kx)}<div class="cg-pn"><b>${esc(bonito(nu.n))}</b><div class="mini">Cód. ${esc(x.c)}</div>${notaTag(x.n)}${notaPack6(nu.u, x.n, x.q) ? `<div class="cg-grp">${esc(notaPack6(nu.u, x.n, x.q))}</div>` : ''}${notaCaja(nu.u, x.n, x.q) ? `<div class="cg-grp">${esc(notaCaja(nu.u, x.n, x.q))}</div>` : ''}</div><div class="cg-q ${esGrupo(nu.u, x.n) ? 'grp' : ''}">${x.q}<small>${esc(unLab(nu.u, x.n, x.q))}</small></div><button class="cg-chk ${on ? 'on' : ''}" data-cpa="${p.Parada}|${j}" aria-label="Armado">${on ? '✓' : ''}</button></div>`; }).join('') || '<div class="mini">Sin detalle de productos: arma según la factura en papel.</div>'}
+        ${ab ? `<div class="cg-det">${its.map((x, j) => { const on = !!A.p[p.Parada + '|' + j], nu = nomUn(x.n), kx = { k: claveProd(x.c, x.n, x.pu), n: nu.n }; CONS_N[kx.k] = CONS_N[kx.k] || String(x.n || ''); return `<div class="cg-prod">${fotoBtn(kx)}<div class="cg-pn"><b>${esc(bonito(nu.n))}</b><div class="mini">Cód. ${esc(x.c)}</div>${notaTag(x.n)}${packComp(x.c, x.n) ? `<div class="cg-dp">🧩 Arma el pack: ${packComp(x.c, x.n).map(cp => cp[1] + ' ' + esc(bonito(cp[3]).replace(/\s+\d+\s*x\s*\d+\s*g.*$/i, '').replace(/\s+\d+\(.*$/, ''))).join(' + ')}${x.q > 1 ? ' (× ' + x.q + ' packs)' : ''}</div>` : ''}${notaPack6(nu.u, x.n, x.q) ? `<div class="cg-grp">${esc(notaPack6(nu.u, x.n, x.q))}</div>` : ''}${notaCaja(nu.u, x.n, x.q) ? `<div class="cg-grp">${esc(notaCaja(nu.u, x.n, x.q))}</div>` : ''}</div><div class="cg-q ${esGrupo(nu.u, x.n) ? 'grp' : ''}">${x.q}<small>${esc(unLab(nu.u, x.n, x.q))}</small></div><button class="cg-chk ${on ? 'on' : ''}" data-cpa="${p.Parada}|${j}" aria-label="Armado">${on ? '✓' : ''}</button></div>`; }).join('') || '<div class="mini">Sin detalle de productos: arma según la factura en papel.</div>'}
           <button class="btn" data-cfa="${p.Parada}" ${ok === its.length || hecha ? '' : 'disabled'} style="${ok === its.length && !hecha ? 'background:var(--ok)' : ''}">${hecha ? 'Armada ✓ (toca para deshacer)' : ok === its.length ? 'Cliente armado: siguiente' : 'Marca los ' + (its.length - ok) + ' productos que faltan'}</button></div>` : ''}</div>`; }).join('')}`;
   document.querySelectorAll('[data-cab]').forEach(b => b.onclick = () => { const p = +b.dataset.cab; C.abierta = C.abierta === p ? null : p; pintarArma(); });
   document.querySelectorAll('[data-cpa]').forEach(b => b.onclick = () => { const A2 = armLocal(), k = b.dataset.cpa; if (A2.p[k]) delete A2.p[k]; else A2.p[k] = 1; if (!A2.ini) A2.ini = new Date().toTimeString().slice(0, 5); ls.set(armKey(), A2); pintarArma(); });
