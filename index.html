@@ -113,9 +113,8 @@ label{display:block;font-weight:650;margin-top:14px;font-size:14px}
 .vehs.lista{grid-template-columns:1fr 1fr;gap:8px}
 .vehs.lista button{display:flex;flex-direction:column;align-items:stretch;gap:3px;padding:10px 12px;text-align:left;font-size:13px;font-weight:600;color:var(--sub);border-radius:14px;min-width:0}
 .vehs.lista .vc{display:flex;align-items:center;justify-content:space-between;gap:6px}
-.vehs.lista .vc b{font-size:17px;color:var(--azul2);white-space:nowrap}
-.vehs.lista .cod{display:block;margin:5px 0 2px;font-size:16px;font-weight:900;color:#0B3266;letter-spacing:.3px;line-height:1.2;overflow-wrap:anywhere}
-.vehs.lista .cod small{display:block;font-size:10px;font-weight:700;color:#5B6B85;letter-spacing:0;text-transform:uppercase}
+.vehs.lista .vc b{font-size:17px;color:var(--azul2);line-height:1.2}
+.vehs.lista .cam{display:block;margin-top:3px;font-size:12px;font-weight:800;color:#5B6B85;overflow-wrap:anywhere}.vehs.lista .cam:empty{display:none}.vehs.lista .cam .pat{margin-left:6px}
 .vehs.lista .pat{font-size:11px;font-weight:800;font-style:normal;background:#EEF2F8;color:#33405A;border-radius:6px;padding:2px 6px;white-space:nowrap}
 .vehs.lista .vr{color:var(--txt);font-size:14px;line-height:1.25;min-height:35px}
 .vehs.lista .vd{font-size:12px;font-weight:700}
@@ -606,8 +605,8 @@ function pintarLogin(msg){
     <div id="lnuevo" style="display:none"><label>Tu nombre y apellido</label><input id="lnnom" value="" placeholder="Ej: Juan Pérez" autocomplete="name"><label>Tu RUT <span class="mini">(obligatorio)</span></label><input id="lnrut" placeholder="12.345.678-9" inputmode="text" autocomplete="off"><div class="mini" style="margin-top:6px">Apoyo nuevo: no necesitas PIN. Deja el PIN en blanco, salvo que tu ruta tenga clave propia.</div></div>` : `<input id="lnombre" value="${esc(S.conductor)}" placeholder="Nombre y apellido" autocomplete="name">`}
     <label>¿Qué ruta te toca hoy?</label>
     ${I.flota && I.flota.length ? `<div class="vehs lista">${I.flota.map(f => `<button data-v="${f.v}" class="${f.v==S.vehiculo?'sel':''}">
-      <span class="vc"><b>Ruta ${f.v}</b>${f.patente ? `<i class="pat">${esc(f.patente)}</i>` : ''}</span>
-      ${(f.cods||[]).length ? `<span class="cod"><small>N° de ruta</small>${esc(codTxt(f.cods))}</span>` : ''}
+      <span class="vc"><b>${(f.cods||[]).length ? esc(codTit(f.cods)) : 'Camión ' + f.v}</b></span>
+      <span class="cam">${(f.cods||[]).length ? 'Camión ' + f.v : ''}${f.patente ? `<i class="pat">${esc(f.patente)}</i>` : ''}${(f.cods||[]).length > 2 ? '<br>' + esc(f.cods.join(', ')) : ''}</span>
       <span class="vr">${esc(f.nombre || f.rutas.join(' · ') || 'Sin ruta')}</span>
       <span class="vd">${f.paradas} paradas · ${f.kg} kg</span></button>`).join('')}</div>` :
     `<div class="vehs">${I.vehiculos.map(v => `<button data-v="${v}" class="${v==S.vehiculo?'sel':''}">${v}</button>`).join('') || '<div class="mini">No hay rutas cargadas para este día.</div>'}</div>`}
@@ -644,7 +643,7 @@ async function entrar(){
     if (!nom) { $('#lerr').textContent = 'Elige tu nombre'; return; }
     if (!S.vehiculo) { $('#lerr').textContent = 'Toca la ruta que te tocó hoy'; return; }
     const f = ((S.inicio || {}).flota || []).find(x => x.v == S.vehiculo);
-    if (!confirm(nom + ', vas a entrar a la Ruta ' + S.vehiculo + (f && f.nombre ? ' · ' + f.nombre : '') + (f && f.paradas ? ' (' + f.paradas + ' paradas)' : '') + '.\n\nTodo lo que registres hoy queda a tu nombre. ¿Es tu camión?')) return;
+    if (!confirm(nom + ', vas a entrar al Camión ' + S.vehiculo + (f && f.cods && f.cods.length ? ' (ruta ' + f.cods.join(', ') + ')' : '') + (f && f.nombre ? ' · ' + f.nombre : '') + (f && f.paradas ? ' (' + f.paradas + ' paradas)' : '') + '.\n\nTodo lo que registres hoy queda a tu nombre. ¿Es tu camión?')) return;
   }
   $('#lbtn').disabled = true; $('#lerr').textContent = '';
   try {
@@ -703,7 +702,7 @@ function pintarRuta(){
   <div class="top">
     <div class="fila">
       ${S.soloLectura ? '<button class="icono atras" id="volver">← Volver</button>' : ''}
-      <div style="flex:1"><div class="marca" style="display:flex;align-items:center;gap:6px"><svg viewBox="0 0 200 250" width="22" height="28"><path d="M100 0C45 0 0 44 0 99c0 72 100 151 100 151s100-79 100-151C200 44 155 0 100 0z" fill="#fff"/><g transform="translate(3.5,-4.7) scale(.38)"><polygon points="75,133 215,185 215,370 75,433" fill="#0B3266"/><polygon points="133,124 236,76 426,152 323,198" fill="#C49A4A"/><polygon points="333,220 433,180 433,425 333,377" fill="#0B3266"/></g></svg>FEVAL <span style="color:#E2C27E">GO</span></div><div class="titulo">Ruta ${S.vehiculo} · ${esc(fechaCorta(S.fecha))}</div>${nomRuta(S.vehiculo) ? `<div style="font-size:13px;font-weight:600;opacity:.9;margin-top:1px">${esc(nomRuta(S.vehiculo))}</div>` : ''}${codLinea(S.vehiculo) ? `<div style="margin-top:3px"><span style="font-size:13px;font-weight:900;background:#fff;color:#0B3266;border-radius:6px;padding:1px 7px">${esc(codLinea(S.vehiculo))}</span></div>` : ''}</div>
+      <div style="flex:1"><div class="marca" style="display:flex;align-items:center;gap:6px"><svg viewBox="0 0 200 250" width="22" height="28"><path d="M100 0C45 0 0 44 0 99c0 72 100 151 100 151s100-79 100-151C200 44 155 0 100 0z" fill="#fff"/><g transform="translate(3.5,-4.7) scale(.38)"><polygon points="75,133 215,185 215,370 75,433" fill="#0B3266"/><polygon points="133,124 236,76 426,152 323,198" fill="#C49A4A"/><polygon points="333,220 433,180 433,425 333,377" fill="#0B3266"/></g></svg>FEVAL <span style="color:#E2C27E">GO</span></div><div class="titulo">${codsRuta(S.vehiculo).length ? esc(codTit(codsRuta(S.vehiculo))) : 'Camión ' + S.vehiculo} · ${esc(fechaCorta(S.fecha))}</div>${nomRuta(S.vehiculo) ? `<div style="font-size:13px;font-weight:600;opacity:.9;margin-top:1px">${esc(nomRuta(S.vehiculo))}</div>` : ''}<div style="margin-top:3px"><span style="font-size:12px;font-weight:900;background:#fff;color:#0B3266;border-radius:6px;padding:1px 7px">Camión ${S.vehiculo}${patRuta(S.vehiculo) ? ' · ' + esc(patRuta(S.vehiculo)) : ''}${codsRuta(S.vehiculo).length > 2 ? ' · ' + esc(codsRuta(S.vehiculo).join(', ')) : ''}</span></div></div>
       <button class="icono refr" id="refrescar" title="Actualizar" aria-label="Actualizar">⟳</button>
       ${S.soloLectura ? '' : '<button class="icono" id="bsalir">Salir</button>'}
     </div>
@@ -1719,7 +1718,7 @@ async function avisarCobranzas(a){
   if (/vendedor/i.test(g.forma || '')) partes.push('🧑‍💼 CHEQUE COBRO VENDEDOR ' + pesos(+a.ac || 0) + ' (el transportista NO cobró; foto de la factura)');
   let txt = '';
   const armar = () => { txt = partes.join(' + ') + '\nCliente: ' + (p.RUT||'') + ' · ' + (p.Cliente||'') + '\nPedido/Factura: ' + p.Pedido +
-    '\nVendedor: ' + (p.Territorio||'') + ' ' + (p.Vendedor||'') + '\nTransporte: Ruta ' + S.vehiculo + ' · ' + S.conductor + ' · ' + S.fecha + ' ' + a.hora +
+    '\nVendedor: ' + (p.Territorio||'') + ' ' + (p.Vendedor||'') + '\nTransporte: ' + rutaTxt(S.vehiculo) + ' · ' + S.conductor + ' · ' + S.fecha + ' ' + a.hora +
     '\nComprobante: ' + (url || 'foto adjunta; queda guardada en FEVAL GO');
     m.querySelector('#wabtn').href = 'https://wa.me/?text=' + encodeURIComponent(txt); };   /* sin número: WhatsApp deja elegir el grupo Transporte FEVAL */
   const b = m.querySelector('#wabtn');
@@ -1808,7 +1807,7 @@ function pintarLiq(){
   const fila = (k, v, cls) => `<tr${cls ? ` class="${cls}"` : ''}><td>${k}</td><td>${pesos(v)}</td></tr>`;
   $('#cont').innerHTML = `<div class="card">
     <div class="cliente" style="font-size:18px;margin:0 0 2px">Detalle Recaudación</div>
-    <div class="mini">Ruta ${S.vehiculo}${nomRuta(S.vehiculo) ? ' ' + esc(nomRuta(S.vehiculo)) : ''}${codsRuta(S.vehiculo).length ? ' (' + esc(codsRuta(S.vehiculo).join(', ')) + ')' : ''} · ${esc(S.conductor)} · ${esc(fechaCorta(S.fecha))} · ${filas.length} facturas · ${Object.keys(t.cli).length} clientes</div>
+    <div class="mini">${codsRuta(S.vehiculo).length ? 'Ruta ' + esc(codsRuta(S.vehiculo).join(', ')) + ' · ' : ''}Camión ${S.vehiculo}${nomRuta(S.vehiculo) ? ' ' + esc(nomRuta(S.vehiculo)) : ''} · ${esc(S.conductor)} · ${esc(fechaCorta(S.fecha))} · ${filas.length} facturas · ${Object.keys(t.cli).length} clientes</div>
     <table class="tliq" style="margin-top:8px">${fila('<b>Total Facturas</b>', t.fact)}${fila('Total Contado (efectivo)', t.ef)}${fila('Total Transferencia', t.tr)}${fila('Total Cheque', t.ch)}${fila('Total Crédito', t.cred)}
     ${fila('Total Retorno Parcial', t.ret)}${fila('Total Nulos', t.nul)}${fila('Total Pago NCR', t.ncr)}${t.red ? fila('<span class="mini">Redondeo legal efectivo</span>', t.red) : ''}
     ${fila('Total Valor Liquidados', t.liq, 'tot')}<tr><td><b>Diferencia</b></td><td><b style="color:${t.dif ? 'var(--no)' : 'var(--ok)'}">${pesos(t.dif)}</b></td></tr></table>
@@ -1939,7 +1938,7 @@ async function verSeguimiento(fecha){
       const t = v.total || 1, u = v.ultima;
       const atr = u ? (u.atraso > 10 ? `<span style="color:var(--no);font-weight:700">+${u.atraso} min</span>` : u.atraso < -10 ? `<span style="color:var(--ok);font-weight:700">${u.atraso} min</span>` : '<span style="color:var(--ok);font-weight:700">a tiempo</span>') : '';
       return `<div class="card vcard">
-        <div class="cab"><div><div class="cliente" style="font-size:18px;margin:0">Ruta ${v.vehiculo}${nomRuta(v.vehiculo) ? ' · ' + esc(nomRuta(v.vehiculo)) : ''}</div><div class="mini">${codsRuta(v.vehiculo).length ? '<b>' + esc(codTxt(codsRuta(v.vehiculo))) + '</b> · ' : ''}${esc(v.rutas.join(', '))} · ${v.kg} kg${v.conductor ? ' · ' + esc(v.conductor) : ''}</div></div>
+        <div class="cab"><div><div class="cliente" style="font-size:18px;margin:0">${esc(rutaTxt(v.vehiculo))}${nomRuta(v.vehiculo) ? ' · ' + esc(nomRuta(v.vehiculo)) : ''}</div><div class="mini">${esc(v.rutas.join(', '))} · ${v.kg} kg${v.conductor ? ' · ' + esc(v.conductor) : ''}</div></div>
         <div style="text-align:right"><b style="font-size:20px">${v.entregado + v.parcial + v.noEntregado}/${v.total}</b></div></div>
         <div class="barra"><i style="width:${100*v.entregado/t}%;background:var(--ok)"></i><i style="width:${100*v.parcial/t}%;background:var(--par)"></i><i style="width:${100*v.noEntregado/t}%;background:var(--no)"></i></div>
         ${avanceCamion(v)}
@@ -1967,11 +1966,15 @@ async function verSeguimiento(fecha){
 /* v68: número de ruta Disvet, el que sale impreso en la factura (columna CodRuta de REP_PARADAS) */
 function codTxt(L){ L = (L || []).filter(Boolean); return L.length > 3 ? L.slice(0, 2).join(' · ') + ' +' + (L.length - 2) : L.join(' · '); }
 function codsRuta(v){
+  if (+v === +S.vehiculo && S.paradas && S.paradas.length) { const c = {}; S.paradas.forEach(p => { const k = String(p.CodRuta || '').trim(); if (k) c[k] = (c[k] || 0) + 1; }); const o = Object.keys(c).sort((a, b) => c[b] - c[a]); if (o.length) return o; }
+  if (S.inicio && S.fecha && S.inicio.fecha && S.fecha !== S.inicio.fecha) return [];
   const f = ((S.inicio && S.inicio.flota) || []).find(x => +x.v === +v);
-  if (f && f.cods && f.cods.length) return f.cods;
-  if (+v === +S.vehiculo && S.paradas) { const c = {}; S.paradas.forEach(p => { const k = String(p.CodRuta || '').trim(); if (k) c[k] = (c[k] || 0) + 1; }); return Object.keys(c).sort((a, b) => c[b] - c[a]); }
-  return [];
+  return f && f.cods && f.cods.length ? f.cods : [];
 }
+/* v70: la ruta es el número Disvet (10342, el que sale en la factura); el 1-13 de FEVAL GO es el camión */
+function codTit(L){ L = (L || []).filter(Boolean); return L.length > 2 ? L.length + ' rutas' : 'Ruta ' + L.join(' · '); }
+function rutaTxt(v, L){ L = L || codsRuta(v); return L.length ? codTit(L) + ' · Camión ' + v : 'Camión ' + v; }
+function patRuta(v){ const f = ((S.inicio && S.inicio.flota) || []).find(x => +x.v === +v); return f && f.patente ? f.patente : ''; }
 function codLinea(v){ const L = codsRuta(v); return L.length ? 'N° de ruta ' + codTxt(L) : ''; }
 function nomRuta(v){ const f = ((S.inicio && S.inicio.flota) || []).find(x => +x.v === +v); return f && f.nombre ? f.nombre : ''; }
 async function verDevPedidos(){
@@ -1992,7 +1995,7 @@ function pintarDev(){
   <div class="cont">
     <div class="card"><label style="margin-top:0">¿Quién recibe en bodega?</label><input id="dquien" value="${esc(quien)}" placeholder="Tu nombre"></div>
     ${D.length ? veh.map(v => { const L = D.filter(x => x.veh === v), ok = L.filter(x => x.val).length;
-      return `<div class="grupo">Ruta ${v}${nomRuta(v) ? ' · ' + esc(nomRuta(v)) : ''}${L[0].conductor ? ' · ' + esc(L[0].conductor) : ''} · ${ok} de ${L.length} validados</div>` + L.map(x => `
+      return `<div class="grupo">Camión ${v}${nomRuta(v) ? ' · ' + esc(nomRuta(v)) : ''}${L[0].conductor ? ' · ' + esc(L[0].conductor) : ''} · ${ok} de ${L.length} validados</div>` + L.map(x => `
       <div class="card" data-did="${esc(x.id)}">
         <div class="cab" style="display:flex;justify-content:space-between;gap:10px"><div><div class="cliente" style="font-size:17px;margin:0">${esc(x.cli)}</div>
           <div class="mini">Parada ${x.par} · Pedido ${esc(x.ped)} · ${esc(x.hora)}</div></div>
@@ -2074,7 +2077,7 @@ function pintarMotivos(){
     <div class="card" style="padding:6px 12px">${vends.length ? `<table class="vtab"><tr><th>Vendedor</th><th class="n">Pedidos</th><th class="n">Monto</th></tr>
       ${vends.map((v, i) => { const o = porV[v], ab = M.abierto[v];
         return `<tr class="vh" data-mv="${esc(v)}"><td><b>${ab ? '▾' : '▸'} ${esc(v)}</b>${o.terr ? `<div class="mini">${esc(o.terr)}</div>` : ''}</td><td class="n"><b>${o.n}</b></td><td class="n">${pesos(o.m)}</td></tr>`
-          + (ab ? o.filas.map(f => `<tr class="det"><td colspan="3"><b>${esc(f.cli)}</b> · ${esc(fechaCorta(f.f))} · Ruta ${f.veh}, parada ${f.par}${f.ped ? ' · ' + esc(f.ped) : ''}<br>${f.est === 'PARCIAL' ? '⚠️ Parcial' : '❌ Rechazo'} · ${esc(f.mot)} · <b>${pesos(f.monto)}</b>${f.com ? '<br><i>“' + esc(f.com) + '”</i>' : ''}${f.cond ? '<br>Transportista: ' + esc(f.cond) : ''}</td></tr>`).join('') : ''); }).join('')}</table>` : '<div class="vacio" style="padding:18px">Sin pedidos para este filtro.</div>'}</div>
+          + (ab ? o.filas.map(f => `<tr class="det"><td colspan="3"><b>${esc(f.cli)}</b> · ${esc(fechaCorta(f.f))} · Camión ${f.veh}, parada ${f.par}${f.ped ? ' · ' + esc(f.ped) : ''}<br>${f.est === 'PARCIAL' ? '⚠️ Parcial' : '❌ Rechazo'} · ${esc(f.mot)} · <b>${pesos(f.monto)}</b>${f.com ? '<br><i>“' + esc(f.com) + '”</i>' : ''}${f.cond ? '<br>Transportista: ' + esc(f.cond) : ''}</td></tr>`).join('') : ''); }).join('')}</table>` : '<div class="vacio" style="padding:18px">Sin pedidos para este filtro.</div>'}</div>
     ${dias.length > 1 ? `<div class="grupo">Por día</div><div class="card" style="padding:6px 12px"><table class="vtab"><tr><th>Día</th><th class="n">Pedidos</th><th class="n">Monto</th></tr>${dias.map(d => `<tr><td>${esc(fechaCorta(d))}</td><td class="n"><b>${porD[d].n}</b></td><td class="n">${pesos(porD[d].m)}</td></tr>`).join('')}</table></div>` : ''}
     <button class="btn sec" id="mocsv">⬇️ Descargar planilla (Excel)</button>
     <div class="mini" style="text-align:center;margin-top:8px">Contiene datos de clientes de FEVAL: no reenviar fuera de FEVAL.</div>
@@ -2216,7 +2219,7 @@ function pintarDevProd(){
       <label>🔎 Buscar factura</label><input id="dpbusca" type="search" inputmode="search" autocomplete="off" value="${esc(S.dpBusca||'')}" placeholder="N° de factura, pedido o nombre del cliente">
       <div id="dpres"></div></div>
     ${r.rutas.length ? `<div class="dprutas">${r.rutas.map(x => { const c = dpCuenta(x), cls = !c.pen ? (c.conNo ? 'bad' : 'good') : '';
-      return `<button data-dpv="${x.veh}" class="${x.veh===S.dpVeh?'on':''} ${cls}"><b>Ruta ${x.veh}</b><span>${esc(nomRuta(x.veh) || x.conductor || '')}</span><span>${c.hechas}/${c.t} facturas${c.conNo ? ' · ✗' + c.conNo : ''}</span></button>`; }).join('')}</div>`
+      return `<button data-dpv="${x.veh}" class="${x.veh===S.dpVeh?'on':''} ${cls}"><b>Camión ${x.veh}</b><span>${esc(nomRuta(x.veh) || x.conductor || '')}</span><span>${c.hechas}/${c.t} facturas${c.conNo ? ' · ✗' + c.conNo : ''}</span></button>`; }).join('')}</div>`
       : '<div class="vacio">Este día no hay rechazos ni entregas parciales registradas.</div>'}
     ${R ? dpRuta(R) : ''}
   </div>`;
@@ -2303,9 +2306,9 @@ function dpBuscar(){
   const t = S.dpBusca || '', h = dpHallar(t);
   if (dpNorm(t.trim()).length < 2) { el.innerHTML = ''; return; }
   el.innerHTML = h.length ? `<div class="dpres">${h.map((z, j) => { if (z.T) { const t = z.T;
-      return `<button data-dpr="${j}"><b>${t.fac ? 'Factura ' + esc(t.fac) : 'Pedido ' + esc(t.ped)}</b> · Ruta ${t.veh}<span>${esc(t.cli)} · ${esc(DP_EST[t.est] || t.est)} · ver productos</span></button>`; }
+      return `<button data-dpr="${j}"><b>${t.fac ? 'Factura ' + esc(t.fac) : 'Pedido ' + esc(t.ped)}</b> · Camión ${t.veh}<span>${esc(t.cli)} · ${esc(DP_EST[t.est] || t.est)} · ver productos</span></button>`; }
       const e = dpFacEst(z.f);
-      return `<button data-dpr="${j}"><b>${z.f.fac ? 'Factura ' + esc(z.f.fac) : 'Pedido ' + esc(z.f.ped)}</b> · Ruta ${z.R.veh}<span>${esc(z.f.cli)} · ${z.f.tipo==='R'?'Nula completa':'Parcial'} · ${!e.pen ? (e.no ? '✗ con faltante' : '✓ auditada') : 'por auditar'}</span></button>`; }).join('')}</div>`
+      return `<button data-dpr="${j}"><b>${z.f.fac ? 'Factura ' + esc(z.f.fac) : 'Pedido ' + esc(z.f.ped)}</b> · Camión ${z.R.veh}<span>${esc(z.f.cli)} · ${z.f.tipo==='R'?'Nula completa':'Parcial'} · ${!e.pen ? (e.no ? '✗ con faltante' : '✓ auditada') : 'por auditar'}</span></button>`; }).join('')}</div>`
     : `<div class="mini" style="margin-top:6px">No hay ninguna factura con "${esc(t)}" este día. Si el cliente rechazó o recibió parcial, revisa que el transportista lo haya registrado.</div>`;
   el.querySelectorAll('[data-dpr]').forEach(b => b.onclick = () => { const z = h[+b.dataset.dpr]; if (z.T) dpVerTodas(z.T); else dpIr(z); });
 }
@@ -2354,7 +2357,7 @@ function dpRuta(R){
   const c = dpCuenta(R), nNul = R.facs.filter(f => f.tipo === 'R').length, nPar = R.facs.length - nNul;
   const faltan = R.facs.map(f => ({ f, p: f.prods.filter(x => x.marca && x.marca.est === 'NO_ESTA') })).filter(z => z.p.length);
   return `<div class="card" style="margin-top:12px">
-    <div class="cliente" style="font-size:18px;margin:0">Ruta ${R.veh}${nomRuta(R.veh) ? ' · ' + esc(nomRuta(R.veh)) : ''}</div>
+    <div class="cliente" style="font-size:18px;margin:0">Camión ${R.veh}${nomRuta(R.veh) ? ' · ' + esc(nomRuta(R.veh)) : ''}</div>
     <div class="mini">${R.conductor ? 'Repartidor: <b>' + esc(R.conductor) + '</b> · ' : ''}${R.facs.length} ${R.facs.length===1?'factura':'facturas'} de vuelta · ${pesos(R.monto)}</div>
     <div class="chips"><span class="chip bad">${nNul} ${nNul===1?'nula completa':'nulas completas'}</span><span class="chip warn">${nPar} ${nPar===1?'parcial':'parciales'}</span></div>
     <div class="dpbar"><i style="width:${c.t ? Math.round(c.hechas*100/c.t) : 0}%"></i></div>
@@ -2391,11 +2394,11 @@ function dpRuta(R){
       <div class="mini">Enviado a: ${esc(R.cierre.a || '')}</div>
       ${/^http/.test(R.cierre.pdf || '') ? `<a class="btn sec" style="margin-top:10px;display:block;text-align:center" href="${esc(R.cierre.pdf.split(' ')[0])}" target="_blank">Ver informe PDF</a>` : ''}
       <button class="btn sec" id="dpcerrar" style="margin-top:8px">Volver a cerrar y enviar</button></div>`
-    : `<div class="card" style="margin-top:12px"><div class="cliente" style="font-size:16px;margin:0">Ruta ${R.veh} auditada completa</div>
+    : `<div class="card" style="margin-top:12px"><div class="cliente" style="font-size:16px;margin:0">Camión ${R.veh} auditada completa</div>
       <label>Observación (opcional)</label><textarea id="dpobs" rows="2" placeholder="Ej.: el repartidor dice que el cliente se quedó con…"></textarea>
       <button class="btn" id="dpcerrar" style="margin-top:10px">📄 Cerrar devolución y enviar informe</button>
       <div class="mini" style="margin-top:6px">Se genera un PDF con lo que llegó y lo que faltó, se manda por correo y queda guardado en Drive.</div></div>`) : ''}
-  ${faltan.length ? `<div class="card" style="margin-top:12px;border-left:4px solid var(--no)"><div class="cliente" style="font-size:16px;margin:0">No llegó (Ruta ${R.veh}) · ${pesos(faltan.reduce((a, z) => a + z.p.reduce((b, p) => b + Math.round((p.v || 0) * (p.sin ? 0 : p.q - (p.marca.lle || 0))), 0), 0))}</div>
+  ${faltan.length ? `<div class="card" style="margin-top:12px;border-left:4px solid var(--no)"><div class="cliente" style="font-size:16px;margin:0">No llegó (Camión ${R.veh}) · ${pesos(faltan.reduce((a, z) => a + z.p.reduce((b, p) => b + Math.round((p.v || 0) * (p.sin ? 0 : p.q - (p.marca.lle || 0))), 0), 0))}</div>
     ${faltan.map(z => `<div class="mini" style="margin-top:6px"><b>${z.f.fac ? 'Factura ' + esc(z.f.fac) : 'Pedido ' + esc(z.f.ped)} · ${esc(z.f.cli)}</b></div>` + z.p.map(p => `<div class="mini">• ${p.sin ? '' : esc(p.q - (p.marca.lle||0)) + ' × '}${esc(p.n)}${p.c ? ' (cód. ' + esc(p.c) + ')' : ''}</div>`).join('')).join('')}</div>` : ''}`;
 }
 async function dpCerrar(R){
@@ -2403,7 +2406,7 @@ async function dpCerrar(R){
   const obs = ($('#dpobs') && $('#dpobs').value.trim()) || '';
   if (Object.keys(S.dpCola).length) { toast('Guardando marcas…'); await dpEnviar(); if (Object.keys(S.dpCola).length) return toast('Sin conexión: espera que se guarden las marcas'); }
   const P = dpProds(R).filter(p => !p.nv), no = P.filter(p => p.marca && p.marca.est === 'NO_ESTA');
-  if (!confirm('¿Cerrar la devolución de la Ruta ' + R.veh + '?\n\n' + (no.length ? 'No llegaron ' + no.length + ' productos.' : 'Llegó todo.') + '\nSe enviará el informe PDF por correo.')) return;
+  if (!confirm('¿Cerrar la devolución del Camión ' + R.veh + '?\n\n' + (no.length ? 'No llegaron ' + no.length + ' productos.' : 'Llegó todo.') + '\nSe enviará el informe PDF por correo.')) return;
   const b = $('#dpcerrar'); if (b) { b.disabled = true; b.textContent = 'Generando informe…'; }
   try {
     const r = await api('apiCerrarDevolucion', S.pin, S.dp.fecha, R.veh, por, obs);
