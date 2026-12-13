@@ -1326,7 +1326,7 @@ function armarItem(com){
   const item = {
     id: S.fecha + '-' + S.vehiculo + '-' + R.p.Parada + '-' + Date.now(),
     pin: S.pin, fecha: S.fecha, vehiculo: S.vehiculo, parada: R.p.Parada,
-    estado: R.estado, motivo: R.motivo, comentario: com, conductor: S.conductor,
+    estado: R.estado, motivo: R.motivo, comentario: com, conductor: S.conductor, orden: modoOrden(),
     lat: S.pos ? S.pos.lat : '', lng: S.pos ? S.pos.lng : '', foto: R.foto, hora,
     noEnt: noEnt, items: items, pago: pago, fotoPago: R.fotoPago, montoFactura: montoBase(),
     pagoLocal: Object.assign({ noEnt: noEnt, aCobrar: ac, fch: pago.fechaCheque || '' }, pago), av: 22
