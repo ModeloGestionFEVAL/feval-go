@@ -1187,7 +1187,7 @@ function pintarCargaLista(){
 function verFotoProd(x){
   if (!x) return; const u = fotoUrl(x.k);
   const m = cgModal(`<div class="card">${u ? `<img class="cg-foto" src="${u.replace('sz=w480', 'sz=w1000')}" alt="Foto de ${esc(x.n)}">` : '<div class="vacio" style="padding:26px 10px">📦<br>Aún no hay foto de este producto.<br><span class="mini">La sube un supervisor.</span></div>'}
-    <div style="font-weight:800;font-size:17px;margin-top:10px">${esc(x.n)}</div><div class="mini">Código ${esc(x.c)}${x.u ? ' · ' + esc(unLab(x.u, x.n, 1)) : ''}</div>${unTag(x.u, x.n)}${fotoTipo(x.k) === 'cat' ? '<div class="mini" style="margin-top:6px;color:#7A4B00">Foto de catálogo: es el producto suelto, no la caja. Fíjate en la unidad de la factura.</div>' : fotoTipo(x.k) === 'pack' ? '<div class="mini" style="margin-top:6px">Foto del pack promocional: cuenta packs, no unidades sueltas.</div>' : ''}</div>
+    <div style="font-weight:800;font-size:17px;margin-top:10px">${esc(x.n)}</div><div class="mini">${x.sap ? 'SAP ' + esc(x.sap) + ' · ' : ''}Código ${esc(x.c)}${x.sap ? '' : x.u ? ' · ' + esc(unLab(x.u, x.n, 1)) : ''}</div>${x.sap ? notaTag(x.n + ' ' + (x.dn || '')) : unTag(x.u, x.n)}${fotoTipo(x.k) === 'cat' ? '<div class="mini" style="margin-top:6px;color:#7A4B00">Foto de catálogo: es el producto suelto, no la caja. Fíjate en la unidad de la factura.</div>' : fotoTipo(x.k) === 'pack' ? '<div class="mini" style="margin-top:6px">Foto del pack promocional: cuenta packs, no unidades sueltas.</div>' : ''}</div>
     ${C.sup ? `<label class="btn" style="text-align:center">📷 ${fotoDrive(x.k) ? 'Cambiar foto' : 'Sacar foto de la caja'}<input type="file" accept="image/*" capture="environment" id="cfin2" style="display:none"></label>` : ''}
     <button class="btn sec" id="cfx">Cerrar</button>`);
   m.querySelector('#cfx').onclick = () => m.remove();
@@ -1226,8 +1226,8 @@ function abrirSupCarga(){
   m.querySelector('#csx').onclick = () => m.remove();
   m.querySelector('#csal').onclick = () => { C.sup = ''; m.remove(); pintarCarga(); };
   m.querySelector('#csf').onclick = () => { m.remove(); listaFotosProd(); };
-  const sv = m.querySelector('#csv'); if (sv) sv.onclick = () => { m.remove(); terminarValida({ salto: true, pinSup: C.sup }); };
-  const sa = m.querySelector('#csa'); if (sa) sa.onclick = () => { m.remove(); armEnviar('SALTADA'); toast('Armado saltado: queda registrado'); C.paso = 'fin'; pintarRuta(); };
+  const sv = m.querySelector('#csv'); if (sv) sv.onclick = () => { if (!confirm('¿Saltar la validación de esta ruta?\n\nEl transportista ya no podrá contar el pallet y queda registrado en el informe. No se puede deshacer.')) return; m.remove(); terminarValida({ salto: true, pinSup: C.sup }); };
+  const sa = m.querySelector('#csa'); if (sa) sa.onclick = () => { if (!confirm('¿Saltar el armado por factura de esta ruta? Queda registrado.')) return; m.remove(); armEnviar('SALTADA'); toast('Armado saltado: queda registrado'); C.paso = 'fin'; pintarRuta(); };
 }
 function listaFotosProd(){
   const L = consolidado().sort((a, b) => (!!fotoDrive(a.k) - !!fotoDrive(b.k)) || b.q - a.q);
