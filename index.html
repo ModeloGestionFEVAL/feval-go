@@ -876,7 +876,7 @@ const AGRUP = { DSPL: ['displays', 'display'], CAJA: ['cajas', 'caja'], PACK: ['
    el "display" de Chokita es una bolsa de 20. Se decide por unidad + nombre. */
 function unGrupo(u, n){
   u = String(u || '').toUpperCase(); n = String(n || '');
-  if (u === 'SACH') return /NATURNES|NEST\s*AIC|COLADO|PICADO/i.test(n) ? ['packs de 6 frascos', 'pack de 6 frascos'] : null;
+  if (u === 'SACH') return /NATURNES|NEST\s*AI[CP]|COLADO|PICADO/i.test(n) ? ['packs de 6 frascos', 'pack de 6 frascos'] : null;
   if (u === 'DSPL' && /CHOKITA/i.test(n)) return ['bolsas', 'bolsa'];
   return AGRUP[u] || null;
 }
