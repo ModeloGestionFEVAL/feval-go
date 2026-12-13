@@ -48,6 +48,22 @@ a{color:inherit;text-decoration:none}
 .num{min-width:34px;height:34px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;font-weight:800;color:#fff;background:var(--pen);font-size:14px;flex:none}
 .num.PENDIENTE{background:var(--azul)}.num.ENTREGADO{background:var(--ok)}.num.PARCIAL{background:var(--par)}.num.NO_ENTREGADO{background:var(--no)}
 .ordsel{display:flex;gap:8px;margin-top:8px}.ordsel button{flex:1;border:1.5px solid var(--linea);background:#fff;border-radius:12px;padding:10px 6px;font-weight:750;font-size:14px;color:var(--txt);line-height:1.2}.ordsel button small{display:block;font-weight:500;font-size:11.5px;color:var(--sub);margin-top:2px}.ordsel button.on{border-color:var(--azul);background:#EAF2FC;color:var(--azul)}
+.cg-pasos{display:flex;gap:6px;margin-bottom:10px;align-items:stretch}.cg-pasos button{flex:1;border:1.5px solid var(--linea);background:#fff;border-radius:12px;padding:8px 4px;font-size:12.5px;font-weight:750;color:var(--sub);line-height:1.2}.cg-pasos button b{display:block;font-size:16px}.cg-pasos button.on{border-color:var(--azul);background:#EAF2FC;color:var(--azul)}.cg-pasos button.lock{opacity:.55}.cg-pasos .cg-sup{flex:0 0 auto;padding:8px 10px}
+.cg-big{font-size:22px;font-weight:850;margin-top:2px}.cg-barra{height:8px;background:#E3E8F0;border-radius:6px;overflow:hidden;margin-top:10px}.cg-barra i{display:block;height:100%;background:var(--ok)}
+.cg-buscar{width:100%;border:1px solid var(--linea);border-radius:10px;padding:11px 12px;font-size:15px;margin-top:10px;background:#fff}
+.cg-fil{display:flex;gap:6px;margin-top:8px;flex-wrap:wrap}.cg-fil button{border:1px solid var(--linea);background:#fff;border-radius:20px;padding:6px 11px;font-size:12.5px;font-weight:650;color:var(--sub)}.cg-fil button.on{background:var(--azul);color:#fff;border-color:var(--azul)}
+.cg-aviso{background:#EAF2FC;color:#173D6E;border-radius:12px;padding:11px 12px;font-size:13.5px;margin-bottom:12px}
+.cg-prod{display:flex;align-items:center;gap:10px;padding:11px 2px;border-bottom:1px solid var(--linea)}.cg-prod:last-child{border-bottom:0}
+.cg-ft{width:48px;height:48px;border-radius:9px;border:1px solid var(--linea);background:#F5F7FB;flex:none;display:flex;align-items:center;justify-content:center;font-size:20px;overflow:hidden;padding:0}.cg-ft img{width:100%;height:100%;object-fit:cover}
+.cg-pn{flex:1;min-width:0}.cg-pn b{display:block;font-size:14px;font-weight:700;line-height:1.25}
+.cg-q{font-size:22px;font-weight:850;min-width:40px;text-align:right}.cg-q small{display:block;font-size:10.5px;color:var(--sub);font-weight:600}
+.cg-mk{display:flex;gap:6px;flex:none}.cg-mk button{width:44px;height:44px;border-radius:11px;border:1.5px solid var(--linea);background:#fff;font-size:19px;font-weight:800;color:var(--sub)}.cg-mk .si.on{background:var(--ok);border-color:var(--ok);color:#fff}.cg-mk .no.on{background:var(--no);border-color:var(--no);color:#fff}
+.cg-dif{font-size:12px;font-weight:700;color:var(--no);margin-top:3px}
+.cg-fac{border:1px solid var(--linea);border-radius:12px;margin-bottom:10px;background:#fff;overflow:hidden}.cg-fac.hecha{border-color:#A9D8BF;background:#F3FBF6}
+.cg-cab{display:flex;align-items:center;gap:10px;padding:12px;width:100%;border:0;background:none}.cg-ord{min-width:38px;height:38px;border-radius:50%;background:var(--azul);color:#fff;display:flex;align-items:center;justify-content:center;font-weight:850;flex:none}.cg-fac.hecha .cg-ord{background:var(--ok)}
+.cg-det{padding:0 12px 12px}.cg-chk{width:34px;height:34px;border-radius:8px;border:2px solid #C5CDD9;background:#fff;flex:none;font-weight:900;color:#fff;font-size:17px}.cg-chk.on{background:var(--ok);border-color:var(--ok)}
+.cg-step{display:flex;align-items:center;justify-content:center;gap:12px;margin:14px 0}.cg-step button{width:56px;height:56px;border-radius:14px;border:1.5px solid var(--linea);background:#fff;font-size:26px;font-weight:800}.cg-step input{width:100px;font-size:30px;font-weight:800;text-align:center;border:1px solid var(--linea);border-radius:12px;padding:8px}
+.cg-foto{width:100%;border-radius:12px;display:block}.cg-tag{background:#DDF3E7;color:#14683F;border-radius:20px;padding:3px 9px;font-size:12px;font-weight:700}.cg-cam{background:var(--azul);color:#fff;border-radius:9px;padding:9px 11px;cursor:pointer}
 .fila-p{display:flex;gap:11px;align-items:center;padding:11px 4px;border-bottom:1px solid var(--linea)}
 .fila-p:last-child{border:0}
 .fila-p .t{flex:1;min-width:0}
@@ -622,7 +638,7 @@ async function entrar(){
     recibirRuta(r);
   } catch(e) { $('#lerr').textContent = 'Sin conexión. Intenta de nuevo.'; $('#lbtn').disabled = false; }
 }
-function salir(){ ls.set('rep_ses', null); S.pin=''; S.rol=''; S.modo=''; S.modoLogin=''; ls.set('rep_modo', ''); S.paradas=[]; S.mapa=null; S.soloLectura=false; S.vehElegido=false; pintarLogin(); }
+function salir(){ ls.set('rep_ses', null); S.pin=''; S.rol=''; S.modo=''; S.modoLogin=''; ls.set('rep_modo', ''); S.paradas=[]; S.mapa=null; S.soloLectura=false; S.vehElegido=false; S.cargaVista=false; S.val=null; S.arm=null; C.paso=''; C.sup=''; pintarLogin(); }
 
 /* ======================= Ruta del transportista ======================= */
 async function cargarRuta(fondo){
@@ -646,7 +662,9 @@ function recibirRuta(r, offline){
   S.paradas = r.paradas; S.radio = r.radio || 300; S.radioR = r.radioRech || 50; S.deps = r.deps || []; S.cierres = r.cierres || []; S.fecha = r.fecha; S.vehiculo = r.vehiculo; S.cobranzas = r.cobranzas || S.cobranzas || '';
   // aplica lo que está en la cola local y aún no llegó al servidor
   cola().forEach(c => { const p = S.paradas.find(x => x.Parada == c.parada && c.fecha === S.fecha && c.vehiculo == S.vehiculo); if (p && c.tipo === 'aut') { p.aut = { estado:'PENDIENTE' }; return; } if (p) { p.estado = c.estado; p.motivo = c.motivo; p.horaReal = c.hora; p.pago = c.pagoLocal; } });
-  if (!offline && !S.soloLectura) ls.set('rep_ruta', { fecha:r.fecha, vehiculo:r.vehiculo, radio:r.radio, paradas:r.paradas, cobranzas:r.cobranzas });
+  if (!offline && !S.soloLectura) ls.set('rep_ruta', { fecha:r.fecha, vehiculo:r.vehiculo, radio:r.radio, paradas:r.paradas, cobranzas:r.cobranzas, val:r.val, arm:r.arm });
+  recibirCarga(r);
+  if (cargaPend() && !S.cargaVista) { S.tab = 'carga'; S.cargaVista = true; }
   S.mapa = null;
   if (!S.soloLectura) iniciarGPS();
   pintarRuta();
@@ -674,10 +692,11 @@ function pintarRuta(){
   <div id="cola" class="cola" style="display:none"></div>
   ${(() => { const L = pendientesCobro(); return L.length ? `<div class="cola" style="display:block;background:#FFF6E0;color:#7A4B00;border-color:#E9C27A">⏳ ${L.length} transferencia${L.length > 1 ? 's' : ''} por cobrar (${pesos(L.reduce((a, p) => a + (p.pago.tr || 0), 0))})${S.soloLectura ? '' : ': ' + L.map(p => `<button style="margin:6px 6px 0 0;padding:6px 10px;font-size:13px;font-weight:700;background:#9B6A00;color:#fff;border:0;border-radius:8px" data-reg="${p.Parada}">P${p.Parada} subir comprobante</button>`).join('')}</div>` : ''; })()}
   <div class="tabs">
+    ${cargaActiva() ? `<button data-t="carga" class="${S.tab==='carga'?'act':''}">${cargaPend() ? '📦' : '✓'} Carga</button>` : ''}
     <button data-t="sig" class="${S.tab==='sig'?'act':''}">Siguiente</button>
     <button data-t="lista" class="${S.tab==='lista'?'act':''}">Lista</button>
     <button data-t="mapa" class="${S.tab==='mapa'?'act':''}">Mapa</button>
-    <button data-t="liq" class="${S.tab==='liq'?'act':''}">Liquidación</button>
+    <button data-t="liq" class="${S.tab==='liq'?'act':''}">${cargaActiva() ? 'Liquid.' : 'Liquidación'}</button>
   </div>
   <div class="cont" id="cont"></div>`;
   document.querySelectorAll('.tabs button').forEach(b => b.onclick = () => { S.tab = b.dataset.t; pintarRuta(); });
@@ -686,10 +705,12 @@ function pintarRuta(){
   if ($('#volver')) $('#volver').onclick = () => { S.soloLectura = false; verSeguimiento(); };
   enlazarRegistro($('#app'));
   pintarCola();
-  if (S.tab === 'sig') pintarSiguiente();
+  if (S.tab === 'carga' && cargaActiva()) pintarCarga();
+  else if (S.tab === 'sig' || S.tab === 'carga') pintarSiguiente();
   else if (S.tab === 'lista') pintarLista();
   else if (S.tab === 'liq') pintarLiq();
   else pintarMapa();
+  if (S.tab !== 'carga' && S.tab !== 'liq' && cargaPend() && $('#cont')) { $('#cont').insertAdjacentHTML('afterbegin', `<div class="cg-aviso" style="background:#FFF6E0;color:#7A4B00"><b>📦 Antes de salir:</b> ${valHecha() ? 'arma tu carga por factura' : 'valida tu pedido y arma tu carga'}. Hasta entonces no puedes registrar entregas.<button class="btn" id="circ" style="margin-top:8px">Ir a Carga</button></div>`); $('#circ').onclick = () => { S.tab = 'carga'; pintarRuta(); }; }
 }
 function tarjeta(p, conBoton){
   const tel = telefono(p);
@@ -826,6 +847,217 @@ function verParada(n){
   m.querySelectorAll('[data-reg]').forEach(b => b.onclick = () => { m.remove(); abrirRegistro(+b.dataset.reg); });
 }
 
+/* ======================= v49: Carga (beta) — Valida tu pedido y arma por factura =======================
+   Solo aparece en los camiones que el servidor marca con val.activa (REP_CONFIG.VALIDA_PEDIDO).
+   1) Valida tu pedido: cuenta el consolidado de productos de toda la ruta. Al terminar el servidor genera un PDF.
+   2) Arma por factura: de la última entrega a la primera (la parada 1 queda en la puerta).
+   Mientras la carga no esté lista no se pueden registrar entregas (un supervisor puede saltar cada paso con su clave). */
+const UNID = { PQTE:'paquetes', DSPL:'displays', BLSA:'bolsas', ESTU:'estuches', TARR:'tarros', SOBR:'sobres', SACH:'sachets', CAJA:'cajas', PACK:'packs', BARR:'barras', TABL:'tabletas', POTE:'potes', FRCO:'frascos', TIRA:'tiras', LATA:'latas', UN:'unidades', UNID:'unidades' };
+const unid = u => UNID[u] || (u || '').toLowerCase();
+const C = { paso: '', filtro: 'todos', q: '', abierta: null, sup: '' };
+function cargaActiva(){ return !!(S.val && S.val.activa && !S.soloLectura); }
+function valKey(){ return 'fg_val_' + S.fecha + '_' + S.vehiculo; }
+function armKey(){ return 'fg_arm_' + S.fecha + '_' + S.vehiculo; }
+function valLocal(){ return ls.get(valKey(), null) || { v:{}, ini:0, ts:0 }; }
+function armLocal(){ return ls.get(armKey(), null) || { marcas:[], p:{}, ini:'', ts:0 }; }
+function recibirCarga(r){
+  S.val = r.val || null; S.arm = r.arm || null;
+  if (!S.val || !S.val.activa) return;
+  const L = valLocal();
+  if (!S.val.fin && L.ts > (S.val.ts || 0)) { S.val.v = L.v; S.val.ini = L.ini; S.val.ts = L.ts; }
+  else ls.set(valKey(), { v: S.val.v || {}, ini: S.val.ini || 0, ts: S.val.ts || 0 });
+  const A = armLocal(), srv = (S.arm && S.arm.marcas) || [];
+  A.marcas = [...new Set(A.marcas.concat(srv))]; ls.set(armKey(), A);
+}
+function valHecha(){ return !!(S.val && S.val.fin); }
+function armHecha(){ const a = S.arm || {}; if (a.estado === 'SALTADA' || a.estado === 'CONFORME') return true; const m = new Set(armLocal().marcas); return S.paradas.length > 0 && S.paradas.every(p => m.has(p.Parada)); }
+function cargaPend(){ return cargaActiva() && (!valHecha() || !armHecha()); }
+function nomUn(n){ const i = String(n || '').lastIndexOf(' · '); return i > 0 ? { n: n.slice(0, i), u: n.slice(i + 3).trim() } : { n: n || '', u: '' }; }
+function consolidado(){
+  const m = {};
+  S.paradas.forEach(p => (p.items || []).forEach(it => {
+    const k = String(it.c || '') + '|' + String(it.n || ''), x = nomUn(it.n);
+    if (!m[k]) m[k] = { k, c: String(it.c || ''), n: x.n, u: x.u, q: 0, f: 0, _p: {} };
+    m[k].q += +it.q || 0; if (!m[k]._p[p.Parada]) { m[k]._p[p.Parada] = 1; m[k].f++; }
+  }));
+  return Object.values(m).map(x => { delete x._p; x.q = Math.round(x.q * 100) / 100; return x; }).sort((a, b) => a.n.localeCompare(b.n, 'es'));
+}
+const fotoUrl = k => { const id = S.val && S.val.fotos && S.val.fotos[k]; return id ? 'https://drive.google.com/thumbnail?id=' + encodeURIComponent(id) + '&sz=w480' : ''; };
+const fotoBtn = x => `<button class="cg-ft" data-cfoto="${esc(x.k)}" aria-label="Foto de ${esc(x.n)}">${fotoUrl(x.k) ? `<img src="${fotoUrl(x.k)}" alt="" loading="lazy">` : '📷'}</button>`;
+const hm = t => t ? new Date(t).toTimeString().slice(0, 5) : '';
+const durM = (a, b) => { const m = Math.max(0, Math.round((b - a) / 60000)); return m < 60 ? m + ' min' : Math.floor(m / 60) + ' h ' + (m % 60) + ' min'; };
+let valTimer = null;
+function valMarcar(k, v){
+  const L = valLocal(); if (!L.ini) L.ini = Date.now(); if (v) L.v[k] = v; else delete L.v[k]; L.ts = Date.now();
+  ls.set(valKey(), L); S.val.v = L.v; S.val.ini = L.ini; S.val.ts = L.ts;
+  clearTimeout(valTimer); valTimer = setTimeout(valEnviar, 2500);
+  pintarCarga();
+}
+async function valEnviar(){
+  if (!cargaActiva() || valHecha()) return;
+  const L = valLocal();
+  try { const r = await apiBase('apiValida', { pin: S.pin, fecha: S.fecha, vehiculo: S.vehiculo, conductor: S.conductor, v: L.v, ini: L.ini, ts: L.ts });
+    if (r && r.ya) { S.val.fin = r.fin; S.val.pdf = r.pdf; S.val.estado = r.estado; pintarRuta(); } } catch (e) {}
+}
+function pintarCarga(){
+  if (!cargaActiva()) { $('#cont').innerHTML = '<div class="vacio">Este camión no tiene validación de carga.</div>'; return; }
+  const v1 = valHecha(), v2 = armHecha();
+  if (!C.paso) C.paso = !v1 ? 'val' : (!v2 ? 'arm' : 'fin');
+  const cab = `<div class="cg-pasos"><button data-cp="val" class="${C.paso === 'val' ? 'on' : ''}"><b>${v1 ? '✓' : '1'}</b>Valida tu pedido</button><button data-cp="arm" class="${C.paso === 'arm' ? 'on' : ''} ${v1 ? '' : 'lock'}"><b>${v2 ? '✓' : v1 ? '2' : '🔒'}</b>Arma por factura</button><button class="cg-sup" id="csup">${C.sup ? '🔓' : '🔑'} Supervisor</button></div>`;
+  $('#cont').innerHTML = cab + '<div id="ccont"></div>';
+  document.querySelectorAll('[data-cp]').forEach(b => b.onclick = () => { if (b.dataset.cp === 'arm' && !valHecha()) return toast('Primero valida tu pedido'); C.paso = b.dataset.cp; pintarCarga(); });
+  $('#csup').onclick = abrirSupCarga;
+  if (C.paso === 'arm') pintarArma(); else if (C.paso === 'fin') pintarCargaLista(); else pintarValida();
+}
+function pintarValida(){
+  const CONS = consolidado(), V = (S.val && S.val.v) || {}, tot = CONS.length, hechos = CONS.filter(x => V[x.k]).length;
+  const difs = CONS.filter(x => V[x.k] && V[x.k].e === 'dif'), uds = CONS.reduce((a, x) => a + x.q, 0);
+  if (valHecha()) {
+    $('#ccont').innerHTML = `<div class="card"><div class="etq">Pedido validado</div><div class="cg-big">✓ ${hm(S.val.fin)}${S.val.ini ? ' · ' + durM(S.val.ini, S.val.fin) : ''}</div>
+      <div class="mini">${S.val.estado === 'SALTADA' ? 'Saltada con clave de supervisor' : tot + ' productos'}</div>
+      ${S.val.pdf && /^http/.test(S.val.pdf) ? `<a class="btn sec" target="_blank" style="text-align:center" href="${esc(S.val.pdf)}">📄 Ver informe PDF</a>` : ''}
+      ${armHecha() ? '' : '<button class="btn" id="csig">Seguir: arma por factura →</button>'}</div>`;
+    if ($('#csig')) $('#csig').onclick = () => { C.paso = 'arm'; pintarCarga(); window.scrollTo(0, 0); };
+    return;
+  }
+  let L = CONS;
+  if (C.filtro === 'pend') L = L.filter(x => !V[x.k]);
+  if (C.filtro === 'dif') L = L.filter(x => V[x.k] && V[x.k].e === 'dif');
+  if (C.q) { const q = C.q.toLowerCase(); L = L.filter(x => (x.n + ' ' + x.c).toLowerCase().includes(q)); }
+  $('#ccont').innerHTML = `<div class="card"><div class="etq">Cuenta el palé de tu ruta</div><div class="cg-big">${hechos} de ${tot} productos</div>
+      <div class="mini">${uds} en total · ${S.paradas.length} clientes · ${S.val.ini ? 'empezaste ' + hm(S.val.ini) : 'el reloj parte con tu primera marca'}</div>
+      <div class="cg-barra"><i style="width:${tot ? Math.round(100 * hechos / tot) : 0}%"></i></div>
+      <input class="cg-buscar" id="cq" placeholder="Buscar producto o código" value="${esc(C.q)}">
+      <div class="cg-fil"><button data-cf="todos" class="${C.filtro === 'todos' ? 'on' : ''}">Todos</button><button data-cf="pend" class="${C.filtro === 'pend' ? 'on' : ''}">Por contar (${tot - hechos})</button><button data-cf="dif" class="${C.filtro === 'dif' ? 'on' : ''}">Con diferencia (${difs.length})</button></div></div>
+    <div class="cg-aviso">✓ si está la cantidad exacta. ✗ si hay más o menos: anotas cuántas contaste. 📷 muestra la caja.</div>
+    <div class="card" style="padding:4px 12px">${L.map(x => { const r = V[x.k];
+      return `<div class="cg-prod">${fotoBtn(x)}<div class="cg-pn"><b>${esc(x.n)}</b><div class="mini">Cód. ${esc(x.c)} · en ${x.f} ${x.f === 1 ? 'cliente' : 'clientes'}</div>${r && r.e === 'dif' ? `<div class="cg-dif">Contaste ${r.n} (${r.n > x.q ? 'sobran ' + (r.n - x.q) : 'faltan ' + (x.q - r.n)})</div>` : ''}</div>
+        <div class="cg-q">${x.q}<small>${esc(unid(x.u))}</small></div>
+        <div class="cg-mk"><button class="si ${r && r.e === 'ok' ? 'on' : ''}" data-cok="${esc(x.k)}" aria-label="Está completo">✓</button><button class="no ${r && r.e === 'dif' ? 'on' : ''}" data-cdif="${esc(x.k)}" aria-label="Hay diferencia">✗</button></div></div>`; }).join('') || '<div class="vacio">Nada en este filtro.</div>'}</div>
+    <button class="btn" id="cfin" ${hechos < tot ? 'disabled' : ''} style="${hechos < tot ? '' : 'background:var(--ok)'}">${hechos < tot ? 'Faltan ' + (tot - hechos) + ' productos por contar' : 'Terminar y generar informe PDF'}</button>`;
+  const cq = $('#cq'); cq.oninput = () => { C.q = cq.value; const pos = cq.selectionStart; pintarValida(); const n = $('#cq'); n.focus(); n.setSelectionRange(pos, pos); };
+  document.querySelectorAll('[data-cf]').forEach(b => b.onclick = () => { C.filtro = b.dataset.cf; pintarValida(); });
+  document.querySelectorAll('[data-cok]').forEach(b => b.onclick = () => { const k = b.dataset.cok, r = V[k]; valMarcar(k, r && r.e === 'ok' ? null : { e: 'ok' }); });
+  document.querySelectorAll('[data-cdif]').forEach(b => b.onclick = () => abrirDif(CONS.find(x => x.k === b.dataset.cdif)));
+  document.querySelectorAll('[data-cfoto]').forEach(b => b.onclick = () => verFotoProd(CONS.find(x => x.k === b.dataset.cfoto)));
+  $('#cfin').onclick = terminarValida;
+}
+function cgModal(html){ const m = document.createElement('div'); m.className = 'modal'; m.innerHTML = `<div class="hoja">${html}</div>`; m.onclick = e => { if (e.target === m) m.remove(); }; document.body.appendChild(m); return m; }
+function abrirDif(x){
+  if (!x) return; const r = S.val.v[x.k]; let n = r && r.e === 'dif' ? r.n : x.q;
+  const m = cgModal(`<div class="card"><div class="etq">¿Cuántas contaste?</div><div style="font-weight:700;margin-top:4px">${esc(x.n)}</div><div class="mini">El pedido dice ${x.q} ${esc(unid(x.u))}</div>
+    <div class="cg-step"><button id="dm">−</button><input id="dn" type="number" inputmode="numeric" min="0" value="${n}"><button id="dp">+</button></div></div>
+    <button class="btn" id="dok">Guardar</button><button class="btn sec" id="dx">Cancelar</button>`);
+  const inp = m.querySelector('#dn'), val = () => Math.max(0, Math.round(+inp.value || 0));
+  m.querySelector('#dm').onclick = () => { inp.value = Math.max(0, val() - 1); };
+  m.querySelector('#dp').onclick = () => { inp.value = val() + 1; };
+  m.querySelector('#dx').onclick = () => m.remove();
+  m.querySelector('#dok').onclick = () => { const k = val(); m.remove(); valMarcar(x.k, k === x.q ? { e: 'ok' } : { e: 'dif', n: k }); };
+}
+async function terminarValida(extra){
+  const CONS = consolidado(), L = valLocal(), b = $('#cfin');
+  if (!extra && CONS.some(x => !L.v[x.k])) return;
+  if (b) { b.disabled = true; b.textContent = 'Generando informe…'; }
+  clearTimeout(valTimer);
+  try {
+    const r = await api('apiValida', Object.assign({ pin: S.pin, fecha: S.fecha, vehiculo: S.vehiculo, conductor: S.conductor, v: L.v, ini: L.ini || Date.now(), ts: Date.now(), fin: Date.now(), terminar: true, cons: CONS }, extra || {}));
+    if (!r || !r.ok) throw new Error((r && r.msg) || 'No se pudo');
+    S.val.fin = r.fin || Date.now(); S.val.pdf = r.pdf; S.val.estado = r.estado;
+    toast(r.estado === 'SALTADA' ? 'Validación saltada: queda en el informe' : 'Pedido validado ✓ Informe enviado', 3500);
+    C.paso = 'arm'; pintarRuta(); window.scrollTo(0, 0);
+  } catch (e) { toast((e && e.message && !/servidor no respondió/.test(e.message) ? e.message : 'Sin señal') + ': intenta de nuevo', 3500); if (b) { b.disabled = false; b.textContent = 'Terminar y generar informe PDF'; } }
+}
+/* ---------- 2) Arma por factura ---------- */
+let armTimer = null;
+function armEnviar(estado){
+  const A = armLocal(), total = S.paradas.length;
+  const est = estado || (S.paradas.every(p => A.marcas.includes(p.Parada)) ? 'CONFORME' : 'ARMANDO');
+  const d = { pin: S.pin, fecha: S.fecha, vehiculo: S.vehiculo, conductor: S.conductor, estado: est, marcas: A.marcas, armadas: A.marcas.length, total, falt: [], ini: A.ini || '', fin: est !== 'ARMANDO' ? new Date().toTimeString().slice(0, 5) : '', ts: Date.now() };
+  S.arm = Object.assign(S.arm || {}, { estado: est, marcas: A.marcas });
+  return apiBase('apiArmado', d).catch(() => { clearTimeout(armTimer); armTimer = setTimeout(() => armEnviar(estado), 30000); });
+}
+function pintarArma(){
+  if (!valHecha()) { $('#ccont').innerHTML = '<div class="card vacio">🔒 Se abre al validar tu pedido.</div>'; return; }
+  const A = armLocal(), M = new Set(A.marcas), F = S.paradas.slice().reverse(), n = F.filter(p => M.has(p.Parada)).length;
+  $('#ccont').innerHTML = `<div class="card"><div class="etq">Arma factura por factura</div><div class="cg-big">${n} de ${F.length} clientes</div><div class="cg-barra"><i style="width:${F.length ? Math.round(100 * n / F.length) : 0}%"></i></div></div>
+    <div class="cg-aviso">🚚 <b>Va al revés:</b> la última entrega se arma y se sube primero, para que quede al fondo. La parada 1 sube al final y queda en la puerta.</div>
+    ${F.map((p, i) => { const hecha = M.has(p.Parada), ab = C.abierta === p.Parada, its = (p.items || []), ok = its.filter((x, j) => A.p[p.Parada + '|' + j]).length;
+      return `<div class="cg-fac ${hecha ? 'hecha' : ''}"><button class="cg-cab" data-cab="${p.Parada}"><div class="cg-ord">${hecha ? '✓' : i + 1}</div><div style="flex:1;text-align:left"><b>Sube ${i + 1}° · Parada ${p.Parada} · ${esc(p.Cliente || p.Fantasia || '')}</b><div class="mini">${nDocs(p) > 1 ? 'Facturas' : 'Factura'} ${esc(p.fac || p.Pedido)} · ${esc(p.Comuna || '')} · ${its.length} ${its.length === 1 ? 'producto' : 'productos'}${hecha ? '' : ok ? ' · ' + ok + ' listos' : ''}</div></div><span class="mini">${ab ? '▴' : '▾'}</span></button>
+        ${ab ? `<div class="cg-det">${its.map((x, j) => { const on = !!A.p[p.Parada + '|' + j], nu = nomUn(x.n), kx = { k: String(x.c || '') + '|' + String(x.n || ''), n: nu.n }; return `<div class="cg-prod">${fotoBtn(kx)}<div class="cg-pn"><b>${esc(nu.n)}</b><div class="mini">Cód. ${esc(x.c)}</div></div><div class="cg-q">${x.q}<small>${esc(unid(nu.u))}</small></div><button class="cg-chk ${on ? 'on' : ''}" data-cpa="${p.Parada}|${j}" aria-label="Armado">${on ? '✓' : ''}</button></div>`; }).join('') || '<div class="mini">Sin detalle de productos: arma según la factura en papel.</div>'}
+          <button class="btn" data-cfa="${p.Parada}" ${ok === its.length || hecha ? '' : 'disabled'} style="${ok === its.length && !hecha ? 'background:var(--ok)' : ''}">${hecha ? 'Armada ✓ (toca para deshacer)' : ok === its.length ? 'Cliente armado: siguiente' : 'Marca los ' + (its.length - ok) + ' productos que faltan'}</button></div>` : ''}</div>`; }).join('')}`;
+  document.querySelectorAll('[data-cab]').forEach(b => b.onclick = () => { const p = +b.dataset.cab; C.abierta = C.abierta === p ? null : p; pintarArma(); });
+  document.querySelectorAll('[data-cpa]').forEach(b => b.onclick = () => { const A2 = armLocal(), k = b.dataset.cpa; if (A2.p[k]) delete A2.p[k]; else A2.p[k] = 1; if (!A2.ini) A2.ini = new Date().toTimeString().slice(0, 5); ls.set(armKey(), A2); pintarArma(); });
+  document.querySelectorAll('[data-cfa]').forEach(b => b.onclick = () => {
+    const p = +b.dataset.cfa, A2 = armLocal(); if (!A2.ini) A2.ini = new Date().toTimeString().slice(0, 5);
+    if (A2.marcas.includes(p)) A2.marcas = A2.marcas.filter(x => x !== p);
+    else { A2.marcas.push(p); const F2 = S.paradas.slice().reverse(), i = F2.findIndex(x => x.Parada === p), sig = F2.slice(i + 1).find(x => !A2.marcas.includes(x.Parada)); C.abierta = sig ? sig.Parada : null; }
+    ls.set(armKey(), A2); armEnviar();
+    if (armHecha()) { toast('Carga lista ✓ Ya puedes salir a ruta', 3500); C.paso = 'fin'; pintarRuta(); window.scrollTo(0, 0); } else pintarArma(); });
+  document.querySelectorAll('[data-cfoto]').forEach(b => b.onclick = () => { const k = b.dataset.cfoto, x = consolidado().find(y => y.k === k); verFotoProd(x || { k, n: '', c: '' }); });
+}
+function pintarCargaLista(){
+  $('#ccont').innerHTML = `<div class="card" style="text-align:center"><div style="font-size:40px">✅</div><div class="cg-big">Carga lista</div>
+    <div class="mini">Validación ${hm(S.val.fin)}${S.val.estado === 'SALTADA' ? ' (saltada por supervisor)' : ''} · armado ${S.arm && S.arm.estado === 'SALTADA' ? 'saltado por supervisor' : 'completo'}</div>
+    ${S.val.pdf && /^http/.test(S.val.pdf) ? `<a class="btn sec" target="_blank" style="text-align:center" href="${esc(S.val.pdf)}">📄 Ver informe de validación</a>` : ''}
+    <button class="btn" id="cir">Ir a la ruta →</button></div>`;
+  $('#cir').onclick = () => { S.tab = 'sig'; pintarRuta(); };
+}
+/* ---------- fotos y supervisor ---------- */
+function verFotoProd(x){
+  if (!x) return; const u = fotoUrl(x.k);
+  const m = cgModal(`<div class="card">${u ? `<img class="cg-foto" src="${u.replace('sz=w480', 'sz=w1000')}" alt="Foto de ${esc(x.n)}">` : '<div class="vacio" style="padding:26px 10px">📦<br>Aún no hay foto de este producto.<br><span class="mini">La sube un supervisor.</span></div>'}
+    <div style="font-weight:800;font-size:17px;margin-top:10px">${esc(x.n)}</div><div class="mini">Código ${esc(x.c)}${x.u ? ' · ' + esc(unid(x.u)) : ''}</div></div>
+    ${C.sup ? `<label class="btn" style="text-align:center">📷 ${u ? 'Cambiar foto' : 'Sacar foto de la caja'}<input type="file" accept="image/*" capture="environment" id="cfin2" style="display:none"></label>` : ''}
+    <button class="btn sec" id="cfx">Cerrar</button>`);
+  m.querySelector('#cfx').onclick = () => m.remove();
+  const fi = m.querySelector('#cfin2'); if (fi) fi.onchange = () => subirFotoProd(x, fi.files[0], () => { m.remove(); verFotoProd(x); pintarCarga(); });
+}
+function subirFotoProd(x, file, listo){
+  if (!file) return;
+  const img = new Image(), url = URL.createObjectURL(file);
+  img.onload = async () => {
+    const k = Math.min(1, 900 / Math.max(img.width, img.height)), cv = document.createElement('canvas'); cv.width = Math.round(img.width * k); cv.height = Math.round(img.height * k);
+    cv.getContext('2d').drawImage(img, 0, 0, cv.width, cv.height); URL.revokeObjectURL(url);
+    toast('Subiendo foto…', 2000);
+    try { const r = await api('apiFotoProd', { pin: C.sup, clave: x.k, c: x.c, n: x.n, foto: cv.toDataURL('image/jpeg', .75) });
+      if (!r || !r.ok) throw new Error((r && r.msg) || 'No se pudo');
+      S.val.fotos = S.val.fotos || {}; S.val.fotos[x.k] = r.id; toast('Foto guardada ✓'); listo && listo(); }
+    catch (e) { toast('No se subió la foto: ' + ((e && e.message) || 'sin señal'), 3500); }
+  };
+  img.src = url;
+}
+function abrirSupCarga(){
+  if (!C.sup) {
+    const m = cgModal(`<div class="card"><div class="etq">Clave de supervisor</div><input id="cpin" type="password" inputmode="numeric" autocomplete="off" style="font-size:22px;text-align:center;letter-spacing:6px;margin-top:10px"></div><button class="btn" id="cpok">Entrar</button><button class="btn sec" id="cpx">Cancelar</button>`);
+    setTimeout(() => m.querySelector('#cpin').focus(), 50);
+    m.querySelector('#cpx').onclick = () => m.remove();
+    m.querySelector('#cpok').onclick = async () => { const pin = m.querySelector('#cpin').value.trim(), b = m.querySelector('#cpok'); b.disabled = true;
+      try { const r = await api('apiEntrar', pin, '', S.fecha); if (!r || !r.ok || r.rol !== 'sup') throw new Error('Clave incorrecta'); C.sup = pin; m.remove(); pintarCarga(); abrirSupCarga(); }
+      catch (e) { toast((e && e.message) || 'Sin señal'); b.disabled = false; } };
+    return;
+  }
+  const CONS = consolidado(), con = CONS.filter(x => fotoUrl(x.k)).length;
+  const m = cgModal(`<div class="card"><div class="etq">Supervisor</div><div class="cg-big">Fotos: ${con} de ${CONS.length}</div><div class="mini">Saca la foto a la caja tal como llega en el palé. Queda para todas las rutas.</div></div>
+    <button class="btn" id="csf">📷 Fotos de productos</button>
+    ${!valHecha() ? '<button class="btn sec" id="csv">Saltar validación (queda en el informe)</button>' : ''}
+    ${valHecha() && !armHecha() ? '<button class="btn sec" id="csa">Saltar armado (queda registrado)</button>' : ''}
+    <button class="btn sec" id="csal">Salir de supervisor</button><button class="btn sec" id="csx">Cerrar</button>`);
+  m.querySelector('#csx').onclick = () => m.remove();
+  m.querySelector('#csal').onclick = () => { C.sup = ''; m.remove(); pintarCarga(); };
+  m.querySelector('#csf').onclick = () => { m.remove(); listaFotosProd(); };
+  const sv = m.querySelector('#csv'); if (sv) sv.onclick = () => { m.remove(); terminarValida({ salto: true, pinSup: C.sup }); };
+  const sa = m.querySelector('#csa'); if (sa) sa.onclick = () => { m.remove(); armEnviar('SALTADA'); toast('Armado saltado: queda registrado'); C.paso = 'fin'; pintarRuta(); };
+}
+function listaFotosProd(){
+  const L = consolidado().sort((a, b) => (!!fotoUrl(a.k) - !!fotoUrl(b.k)) || b.q - a.q);
+  const m = cgModal(`<div class="card"><div class="etq">Fotos de productos</div><div class="mini">Primero los que no tienen foto, de más a menos en esta ruta.</div></div>
+    <div class="card" style="padding:4px 12px">${L.map(x => `<div class="cg-prod">${fotoBtn(x)}<div class="cg-pn"><b>${esc(x.n)}</b><div class="mini">Cód. ${esc(x.c)} · ${esc(unid(x.u))}</div></div>${fotoUrl(x.k) ? '<span class="cg-tag">✓</span>' : `<label class="cg-cam">📷<input type="file" accept="image/*" capture="environment" data-csf="${esc(x.k)}" style="display:none"></label>`}</div>`).join('')}</div>
+    <button class="btn sec" id="clx">Cerrar</button>`);
+  m.querySelector('#clx').onclick = () => { m.remove(); pintarCarga(); };
+  m.querySelectorAll('[data-csf]').forEach(i => i.onchange = () => subirFotoProd(L.find(x => x.k === i.dataset.csf), i.files[0], () => { m.remove(); listaFotosProd(); }));
+  m.querySelectorAll('[data-cfoto]').forEach(b => b.onclick = () => verFotoProd(L.find(x => x.k === b.dataset.cfoto)));
+}
+
 /* ======================= Mapa ======================= */
 function pintarMapa(){
   /* v47: el selector de orden también está en el mapa, y el mapa se redibuja con el orden elegido */
@@ -872,6 +1104,7 @@ function moverYo(){
 /* ======================= Registrar entrega ======================= */
 let R = null;
 function abrirRegistro(n){
+  if (cargaPend()) { toast('Antes de entregar: valida y arma tu carga (pestaña Carga)', 3500); S.tab = 'carga'; pintarRuta(); return; }
   const p = S.paradas.find(x => x.Parada === n); if (!p) return;
   R = { p, estado:'', motivo:'', foto:'', fotoPago:'', items:{}, noEntManual:0, forma:'', ef:0, tr:0, ch:0, nroCheque:'', ncr:0, fechaCheque:'', mf: p.cobroApp ? (p.cobro || 0) : 0 };
   const m = document.createElement('div'); m.className = 'modal'; m.id = 'mreg';
