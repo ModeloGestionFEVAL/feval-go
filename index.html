@@ -44,6 +44,17 @@ a{color:inherit;text-decoration:none}
 .btn{display:block;width:100%;border:0;border-radius:12px;padding:15px;font-weight:750;font-size:16px;background:var(--azul);color:#fff;margin-top:12px}
 .btn.sec{background:#fff;color:var(--azul);border:1.5px solid var(--azul)}
 .btn:disabled{opacity:.5}
+/* v79: recorrido de Disvet y buscar factura */
+.bod{background:#F3F6FB;border:1px solid #D6DEEA;border-radius:14px;padding:12px;margin-top:10px}
+.bod .t{font-size:11px;font-weight:800;color:#5A6475;letter-spacing:.5px;text-transform:uppercase;margin-bottom:8px}
+.bod .rec{display:flex;justify-content:space-between;align-items:center;background:#0c2f66;color:#fff;border-radius:12px;padding:10px 12px}
+.bod .rec span{font-size:11px;color:#AFC0DD;display:block;text-transform:uppercase;letter-spacing:.4px;font-weight:700}
+.bod .rec b{font-size:24px;letter-spacing:1px;font-variant-numeric:tabular-nums}
+.bod .rec button{background:#D99A2B;color:#0c2f66;border:0;border-radius:10px;padding:8px 12px;font-weight:800;font-size:14px}
+.bod .g{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}
+.bod .g div{background:#fff;border-radius:10px;padding:7px 9px}.bod .g span{display:block;font-size:11px;color:#5A6475}.bod .g b{font-size:15px;font-variant-numeric:tabular-nums;word-break:break-word}
+.bf-in{width:100%;font-size:18px;padding:10px;border:1px solid #D6DEEA;border-radius:10px;box-sizing:border-box}
+.bf-r{margin-top:12px;border-top:1px solid #E6E9EF;padding-top:10px}
 /* v78: efectivo en la calle (supervisor) */
 .ef-top{background:#14213A;color:#fff;border-radius:16px;padding:16px;margin-bottom:12px}
 .ef-top .ef-lb{color:#AFC0DD}.ef-lb{font-size:11px;font-weight:700;color:var(--sub);letter-spacing:.4px;text-transform:uppercase}
@@ -739,7 +750,7 @@ function pintarRuta(){
   <div class="top">
     <div class="fila">
       ${S.soloLectura ? '<button class="icono atras" id="volver">← Volver</button>' : ''}
-      <div style="flex:1"><div class="marca" style="display:flex;align-items:center;gap:6px"><svg viewBox="0 0 200 250" width="22" height="28"><path d="M100 0C45 0 0 44 0 99c0 72 100 151 100 151s100-79 100-151C200 44 155 0 100 0z" fill="#fff"/><g transform="translate(3.5,-4.7) scale(.38)"><polygon points="75,133 215,185 215,370 75,433" fill="#0B3266"/><polygon points="133,124 236,76 426,152 323,198" fill="#C49A4A"/><polygon points="333,220 433,180 433,425 333,377" fill="#0B3266"/></g></svg>FEVAL <span style="color:#E2C27E">GO</span></div><div class="titulo">${codsRuta(S.vehiculo).length ? esc(codTit(codsRuta(S.vehiculo))) : 'Camión ' + S.vehiculo} · ${esc(fechaCorta(S.fecha))}</div>${nomRuta(S.vehiculo) ? `<div style="font-size:13px;font-weight:600;opacity:.9;margin-top:1px">${esc(nomRuta(S.vehiculo))}</div>` : ''}<div style="margin-top:3px"><span style="font-size:12px;font-weight:900;background:#fff;color:#0B3266;border-radius:6px;padding:1px 7px">Camión ${S.vehiculo}${patRuta(S.vehiculo) ? ' · ' + esc(patRuta(S.vehiculo)) : ''}${codsRuta(S.vehiculo).length > 2 ? ' · ' + esc(codsRuta(S.vehiculo).join(', ')) : ''}</span></div></div>
+      <div style="flex:1"><div class="marca" style="display:flex;align-items:center;gap:6px"><svg viewBox="0 0 200 250" width="22" height="28"><path d="M100 0C45 0 0 44 0 99c0 72 100 151 100 151s100-79 100-151C200 44 155 0 100 0z" fill="#fff"/><g transform="translate(3.5,-4.7) scale(.38)"><polygon points="75,133 215,185 215,370 75,433" fill="#0B3266"/><polygon points="133,124 236,76 426,152 323,198" fill="#C49A4A"/><polygon points="333,220 433,180 433,425 333,377" fill="#0B3266"/></g></svg>FEVAL <span style="color:#E2C27E">GO</span></div><div class="titulo">${codsRuta(S.vehiculo).length ? esc(codTit(codsRuta(S.vehiculo))) : 'Camión ' + S.vehiculo} · ${esc(fechaCorta(S.fecha))}</div>${nomRuta(S.vehiculo) ? `<div style="font-size:13px;font-weight:600;opacity:.9;margin-top:1px">${esc(nomRuta(S.vehiculo))}</div>` : ''}<div style="margin-top:3px"><span style="font-size:12px;font-weight:900;background:#fff;color:#0B3266;border-radius:6px;padding:1px 7px">Camión ${S.vehiculo}${patRuta(S.vehiculo) ? ' · ' + esc(patRuta(S.vehiculo)) : ''}${codsRuta(S.vehiculo).length > 2 ? ' · ' + esc(codsRuta(S.vehiculo).join(', ')) : ''}${recsRuta().length ? ' · Recorrido ' + esc(recsRuta().join(', ')) : ''}</span></div></div>
       <button class="icono refr" id="refrescar" title="Actualizar" aria-label="Actualizar">⟳</button>
       ${S.soloLectura ? '' : '<button class="icono" id="bsalir">Salir</button>'}
     </div>
@@ -768,6 +779,42 @@ function pintarRuta(){
   else if (S.tab === 'liq') pintarLiq();
   else pintarMapa();
   if (S.tab !== 'carga' && S.tab !== 'liq' && cargaPend() && $('#cont')) { $('#cont').insertAdjacentHTML('afterbegin', `<div class="cg-aviso" style="background:#FFF6E0;color:#7A4B00"><b>📦 Antes de salir:</b> ${valHecha() ? 'arma tu carga por factura' : 'valida tu pedido y arma tu carga'}. Hasta entonces no puedes registrar entregas.<button class="btn" id="circ" style="margin-top:8px">Ir a Carga</button></div>`); $('#circ').onclick = () => { S.tab = 'carga'; pintarRuta(); }; }
+}
+/* v79: recorrido de Disvet (el número que pide el ruteador) y datos para bodega */
+function recsRuta(){ return [...new Set((S.paradas || []).map(p => String(p.Recorrido || '')).filter(Boolean))]; }
+function copiar(t, b){ const ok = () => { if (b) { const o = b.textContent; b.textContent = '✓ Copiado'; setTimeout(() => b.textContent = o, 1500); } };
+  try { navigator.clipboard.writeText(String(t)).then(ok, () => { prompt('Copia el número:', t); }); } catch (e) { prompt('Copia el número:', t); } }
+function bodegaHTML(d){
+  if (!d.rec && !d.pdis && !d.pbees) return '';
+  const g = [['Factura', d.fac], ['Ruta Disvet', d.cod], ['Pedido Disvet', d.pdis], ['Pedido BEES', d.pbees], ['Fecha pedido', d.fped], ['Camión', d.cam]].filter(x => x[1]);
+  return `<div class="bod">${d.tit ? '<div class="t">Datos para bodega y ruteador</div>' : ''}
+    ${d.rec ? `<div class="rec"><div><span>Recorrido</span><b>${esc(d.rec)}</b></div><button type="button" onclick="event.stopPropagation();copiar('${esc(d.rec)}', this)">Copiar</button></div>` : ''}
+    ${g.length ? `<div class="g">${g.map(x => `<div><span>${x[0]}</span><b>${esc(x[1])}</b></div>`).join('')}</div>` : ''}</div>`;
+}
+function bodegaParada(p){ const una = nDocs(p) <= 1 && p.docs && p.docs[0] && p.docs[0].tipo === 'Factura';
+  return bodegaHTML({ tit: true, rec: p.Recorrido, fac: una ? p.Pedido : '', cod: p.CodRuta, pdis: p.PedidoDisvet, pbees: p.PedidoBees, fped: p.FechaPedido,
+    cam: S.vehiculo ? S.vehiculo + (nomRuta(S.vehiculo) ? ' · ' + nomRuta(S.vehiculo) : '') : '' }); }
+async function buscarFactura(){
+  const m = document.createElement('div'); m.className = 'modal';
+  m.innerHTML = `<div class="hoja"><div class="asa"></div><div class="card"><div class="cliente" style="font-size:18px">🔎 Buscar factura</div>
+    <div class="mini" style="margin-bottom:8px">N° de factura, recorrido, RUT o nombre del cliente (últimos 15 días)</div>
+    <input class="bf-in" id="bfq" inputmode="search" autocomplete="off" placeholder="Ej: 2555"><div id="bfres"></div></div>
+    <button class="btn sec" id="bfc" style="width:100%">Cerrar</button></div>`;
+  m.onclick = e => { if (e.target === m) m.remove(); }; document.body.appendChild(m);
+  m.querySelector('#bfc').onclick = () => m.remove();
+  const inp = m.querySelector('#bfq'), out = m.querySelector('#bfres'); let t = 0, n = 0; inp.focus();
+  inp.oninput = () => { clearTimeout(t); const q = inp.value.trim(); if (q.length < 3) { out.innerHTML = ''; return; }
+    t = setTimeout(async () => { const my = ++n; out.innerHTML = '<div class="mini bf-r">Buscando…</div>';
+      let r; try { r = await api('apiBuscarFactura', S.pin, q); } catch (e) { out.innerHTML = '<div class="mini bf-r">Sin conexión</div>'; return; }
+      if (my !== n) return;
+      const L = (r && r.res) || [];
+      out.innerHTML = !L.length ? '<div class="mini bf-r">No encontré esa factura en los últimos 15 días.</div>' : L.map(x => { const una = /^\d{3,7}$/.test(String(x.pedido)); return `<div class="bf-r">
+        <div class="cliente" style="font-size:16px;margin:0">${una ? 'Factura ' + esc(x.pedido) + ' · ' : ''}${esc(x.cliente)}</div>
+        <div class="mini">${esc(x.dir)}, ${esc(x.com)} · ${pesos(x.monto)}${x.pago ? ' · ' + esc(x.pago) : ''} · ${esc(fechaCorta(x.fecha))}</div>
+        ${una ? '' : `<div class="mini">Facturas: ${esc(x.pedido)}</div>`}
+        ${bodegaHTML({ rec: x.recorrido || '—', cod: x.codRuta, pdis: x.pedidoDisvet, pbees: x.pedidoBees, cam: x.veh + ' · parada ' + x.parada })}
+        <div class="chip ${x.estado === 'ENTREGADO' ? 'good' : x.estado === 'PARCIAL' ? 'warn' : x.estado === 'PENDIENTE' ? '' : 'bad'}" style="display:inline-block;margin-top:8px">${esc(ESTADOS[claseEst(x.estado)] || x.estado)}${x.hora ? ' a las ' + esc(x.hora) : ''}</div></div>`; }).join('');
+    }, 400); };
 }
 function tarjeta(p, conBoton){
   const tel = telefono(p);
@@ -803,6 +850,7 @@ function tarjeta(p, conBoton){
     <div class="chips">${chips.join('')}</div>
     <div class="mini" style="margin-top:8px">${nDocs(p) > 1 ? (p.docs[0].tipo === 'Pedido' ? 'Pedidos ' : 'Facturas ') : (p.docs && p.docs[0] && p.docs[0].tipo === 'Factura' ? 'Factura ' : 'Pedido ')}${esc(p.Pedido)}${p.RUT ? ' · RUT ' + esc(p.RUT) : ''}${p.Vendedor ? ' · Vendedor ' + esc(p.Territorio) + ' ' + esc(p.Vendedor) : ''}</div>
     ${docsHTML(p)}
+    ${bodegaParada(p)}
     ${(() => { const t = [...new Set((p.items || []).map(it => notaProd(it.n)).filter(Boolean))]; return t.length ? `<div class="cg-nota" style="margin:8px 0">${t.map(esc).join('<br>')}</div>` : ''; })()}
     ${p.cobro ? `<div class="monto"><span class="mini">${p.cobroApp ? 'Monto factura (corregido)' : (nDocs(p) > 1 ? 'Total ' + nDocs(p) + ' facturas' : 'Monto factura')}${p.items && p.items.length ? ' · ' + p.items.length + ' productos' : ''}</span><b>${pesos(p.cobro)}</b></div>` : ''}${p.items && p.items.length ? `<button class="vfac" data-fac="${p.Parada}">🧾 Ver factura completa</button>` : ''}
     ${est}${pcob}
@@ -2110,6 +2158,7 @@ async function verSeguimiento(fecha){
     <select id="sfecha">${fechas.slice().reverse().map(f => `<option value="${f}" ${f===S.fecha?'selected':''}>${esc(fechaLarga(f))}</option>`).join('')}</select>
     <div style="height:10px"></div>
     ${autBloque(r.aut || [])}
+    ${r.buscar ? '<button class="btn sec" id="bbuscar" style="width:100%;margin-bottom:12px">🔎 Buscar factura (recorrido, camión y estado)</button>' : ''}
     ${efectivoBloque(r)}
     ${r.vehiculos.length ? avanceSeg(tot) : ''}
     ${r.vehiculos.length ? r.vehiculos.map(v => {
@@ -2133,6 +2182,7 @@ async function verSeguimiento(fecha){
   if ($('#sdev')) $('#sdev').onclick = () => { clearInterval(timerSeg); verDevoluciones(); };
   if (S.modo === 'adm') ponerBarra('seg');
   $('#srefr').onclick = () => verSeguimiento();
+  if ($('#bbuscar')) $('#bbuscar').onclick = buscarFactura;   /* v79 */
   $('#ssalir').onclick = () => { clearInterval(timerSeg); salir(); };
   $('#sfecha').onchange = e => verSeguimiento(e.target.value);
   document.querySelectorAll('[data-vv]').forEach(b => b.onclick = () => { clearInterval(timerSeg); S.soloLectura = true; S.vehiculo = +b.dataset.vv;
