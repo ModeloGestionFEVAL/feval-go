@@ -2142,11 +2142,12 @@ function efectivoBloque(r){
     ${sobre ? `<div class="ef-alerta">🔴 ${sobre} camión${sobre > 1 ? 'es pasaron' : ' pasó'} el tope de ${pesos(T)}. Contáctalos primero.</div>` : ''}</div>
     ${act.map(tarj).join('')}`;
 }
-async function verSeguimiento(fecha){
+async function verSeguimiento(fecha, cache){
   S.rol = 'sup'; if (fecha) S.fecha = fecha;
   if (!S.seg) $('#app').innerHTML = '<div class="vacio">Cargando seguimiento…</div>';
   let r;
-  try { r = await api('apiSeguimiento', S.pin, S.fecha); } catch(e) { toast('Sin conexión'); return; }
+  if (cache && S.seg) r = S.seg;   /* v81: cambiar de pestaña no vuelve a pedir datos */
+  else try { r = await api('apiSeguimiento', S.pin, S.fecha); } catch(e) { toast('Sin conexión'); return; }
   if (!r.ok) return salir();
   S.seg = r;
   const fechas = (S.inicio && S.inicio.fechas) || [S.fecha];
@@ -2157,12 +2158,13 @@ async function verSeguimiento(fecha){
   <div class="top"><div class="fila"><div style="flex:1"><div class="marca" style="display:flex;align-items:center;gap:6px"><svg viewBox="0 0 200 250" width="22" height="28"><path d="M100 0C45 0 0 44 0 99c0 72 100 151 100 151s100-79 100-151C200 44 155 0 100 0z" fill="#fff"/><g transform="translate(3.5,-4.7) scale(.38)"><polygon points="75,133 215,185 215,370 75,433" fill="#0B3266"/><polygon points="133,124 236,76 426,152 323,198" fill="#C49A4A"/><polygon points="333,220 433,180 433,425 333,377" fill="#0B3266"/></g></svg>FEVAL <span style="color:#E2C27E">GO</span></div><div class="titulo">${S.modo === 'adm' ? 'Auditoría · Rutas y liquidación' : 'Torre de control'}</div></div>
     <button class="icono refr" id="srefr" aria-label="Actualizar">⟳</button><button class="icono" id="ssalir">Salir</button></div>
     <div class="resumen"><span>${pct}% entregado · ${tot.pendiente||0} paradas sin registro</span><span>Act. ${esc(r.actualizado)}</span></div></div>
+  ${r.topeEf != null ? `<div class="tabs"><button data-stab="seg" class="${S.segTab !== 'ef' ? 'act' : ''}">📋 Seguimiento</button><button data-stab="ef" class="${S.segTab === 'ef' ? 'act' : ''}">💵 Efectivo</button></div>` : ''}
   <div class="cont">
     <select id="sfecha">${fechas.slice().reverse().map(f => `<option value="${f}" ${f===S.fecha?'selected':''}>${esc(fechaLarga(f))}</option>`).join('')}</select>
     <div style="height:10px"></div>
     ${autBloque(r.aut || [])}
+    ${S.segTab === 'ef' && r.topeEf != null ? (efectivoBloque(r) || '<div class="vacio">Todavía no hay efectivo cobrado en la calle.</div>') : `
     ${r.buscar ? '<button class="btn sec" id="bbuscar" style="width:100%;margin-bottom:12px">🔎 Buscar factura (recorrido, camión y estado)</button>' : ''}
-    ${efectivoBloque(r)}
     ${r.vehiculos.length ? avanceSeg(tot) : ''}
     ${r.vehiculos.length ? r.vehiculos.map(v => {
       const t = v.total || 1, u = v.ultima;
@@ -2180,8 +2182,9 @@ async function verSeguimiento(fecha){
     ${r.incidencias.length ? `<div class="grupo">Parciales y no entregadas (${r.incidencias.length})</div><div class="card" style="padding:4px 12px">${r.incidencias.map(i => `
       <div class="fila-p"><span class="num ${claseEst(i.estado)}">${i.parada}</span>
       <div class="t"><div class="n1">V${i.vehiculo} · ${esc(i.cliente)}</div><div class="n2">${esc(i.motivo||'')}${i.comentario ? ' · ' + esc(i.comentario) : ''}</div></div>
-      <div class="h">${esc(i.hora)}${i.foto && /^http/.test(i.foto) ? `<br><a target="_blank" href="${esc(i.foto)}" style="color:var(--azul);font-weight:700">foto</a>` : ''}</div></div>`).join('')}</div>` : ''}
+      <div class="h">${esc(i.hora)}${i.foto && /^http/.test(i.foto) ? `<br><a target="_blank" href="${esc(i.foto)}" style="color:var(--azul);font-weight:700">foto</a>` : ''}</div></div>`).join('')}</div>` : ''}`}
   </div>`;
+  document.querySelectorAll('[data-stab]').forEach(b => b.onclick = () => { S.segTab = b.dataset.stab; verSeguimiento(null, true); window.scrollTo(0, 0); });   /* v81: pestañas Seguimiento / Efectivo */
   if ($('#sdev')) $('#sdev').onclick = () => { clearInterval(timerSeg); verDevoluciones(); };
   if (S.modo === 'adm') ponerBarra('seg');
   $('#srefr').onclick = () => verSeguimiento();
