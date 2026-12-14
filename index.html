@@ -61,6 +61,8 @@ a{color:inherit;text-decoration:none}
 .cg-fn{font-size:11px;color:#5B6B85;margin-top:1px;line-height:1.25}.cg-camara{background:#EAF4FB;border-left:4px solid #3A86C8;color:#0B3266}
 .cg-slots{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}.cg-slot{display:inline-flex;align-items:center;gap:4px;border:1.5px dashed #9AA8C0;border-radius:9px;padding:6px 9px;font-size:12px;font-weight:800;color:#0B3266;background:#fff;cursor:pointer}.cg-slot.ok{border-style:solid;border-color:#2E9E62;background:#DDF3E7;color:#14683F}
 .cg-nivs{display:flex;gap:6px;margin-bottom:10px;flex-wrap:wrap}.cg-nivs button{flex:1;min-width:80px;border:1.5px solid #C9D3E3;background:#fff;border-radius:10px;padding:8px 6px;font-weight:800;font-size:13px;color:#0B3266}.cg-nivs button.on{background:#0B3266;color:#fff;border-color:#0B3266}
+.cg-slot.sub{border-style:solid;border-color:#D9A400;background:#FFF6D6;color:#7A5A00}
+#fqb{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(14px + env(safe-area-inset-bottom));z-index:9999;background:#0B3266;color:#fff;font-weight:800;font-size:13px;padding:8px 14px;border-radius:20px;box-shadow:0 4px 14px rgba(0,0,0,.25)}
 .cg-pal{margin:14px 4px 6px;font-size:13px;font-weight:900;color:#0B3266;text-transform:uppercase;letter-spacing:.4px}
 .cg-nro{display:inline-block;min-width:20px;font-size:11px;font-weight:900;color:#fff;background:#0B3266;border-radius:5px;padding:0 4px;margin-right:5px;text-align:center}
 .cg-dp{font-size:12px;font-weight:700;color:#4B3A8F;background:#EFEBFB;border-radius:8px;padding:3px 7px;margin-top:4px}
@@ -556,7 +558,15 @@ async function inicio(){
     api('apiInicio').then(r => { S.inicio = r; ls.set('rep_inicio', r); }).catch(() => {});
     return cargarRuta(true);
   }
-  try { S.inicio = await api('apiInicio'); ls.set('rep_inicio', S.inicio); }
+  /* v77: sin sesión, la pantalla de entrada sale al tiro con lo último que se bajó (si es de menos de 6 h) y se refresca por detrás */
+  const ini0 = ls.get('rep_inicio', null), iniTs = +ls.get('rep_inicio_ts', 0);
+  if (!ses && ini0 && ini0.fecha && ini0.flota && Date.now() - iniTs < 6 * 3600e3) {
+    S.inicio = ini0; pintarLogin();
+    api('apiInicio').then(r => { if (!r || !r.fecha) return; const cambio = JSON.stringify(r) !== JSON.stringify(S.inicio); S.inicio = r; ls.set('rep_inicio', r); ls.set('rep_inicio_ts', Date.now());
+      const a = document.activeElement; if (cambio && !S.pin && !(a && /INPUT|SELECT|TEXTAREA/.test(a.tagName)) && !($('#lnuevo') && $('#lnuevo').style.display !== 'none') && !S.vehElegido) pintarLogin(); }).catch(() => {});
+    return;
+  }
+  try { S.inicio = await api('apiInicio'); ls.set('rep_inicio', S.inicio); ls.set('rep_inicio_ts', Date.now()); }
   catch(e){ $('#app').innerHTML = '<div class="vacio">No pude conectar. Revisa la señal y vuelve a abrir.<br><br><small>' + esc(e && e.message ? e.message : e) + '</small></div>'; return; }
   if (ses && ses.fecha === S.inicio.fecha && ses.pin) {
     S.pin = ses.pin; S.fecha = ses.fecha;
@@ -1071,10 +1081,10 @@ const fotoId = (x, lv) => { const F = (S.val && S.val.fotos) || {}, ks = [x.k].c
   return lv === 'cj' ? F[x.k] || '' : ''; };
 const driveU = (id, w) => id ? 'https://drive.google.com/thumbnail?id=' + encodeURIComponent(id) + '&sz=w' + (w || 480) : '';
 const fotoCat = k => { const i = String(k).indexOf('|'); if (i < 0) return ''; const c = k.slice(0, i).replace(/^pk·/, ''), n = CONS_N[k] || k.slice(i + 1); return packImg(c, n) || catImg(c, n); };
-const fotoNiv = (x, lv, w) => driveU(fotoId(x, lv), w) || (lv === 'un' ? fotoCat(x.k) : '');
+const fotoNiv = (x, lv, w) => { const key = x.k + '#' + lv; return (fotoSubiendo(x, lv) && FQL[key]) || driveU(fotoId(x, lv), w || 160) || FQL[key] || (lv === 'un' ? fotoCat(x.k) : ''); };
 const nivPrincipal = x => x.p && x.p[0] ? 'cj' : x.p && x.p[1] ? 'dp' : 'un';
 const fotoMain = x => fotoNiv(x, nivPrincipal(x)) || niveles(x).map(l => fotoNiv(x, l)).find(Boolean) || '';
-const fotosFaltan = x => niveles(x).filter(l => !fotoId(x, l));
+const fotosFaltan = x => niveles(x).filter(l => !fotoId(x, l) && !fotoSubiendo(x, l));
 const fotoBtn = x => { const u = fotoMain(x); return `<button class="cg-ft" data-cfoto="${esc(x.k)}" aria-label="Fotos de ${esc(x.n)}">${u ? `<img src="${u}" alt="" loading="lazy">` : '📷'}</button>`; };
 const hm = t => t ? new Date(t).toTimeString().slice(0, 5) : '';
 const durM = (a, b) => { const m = Math.max(0, Math.round((b - a) / 60000)); return m < 60 ? m + ' min' : Math.floor(m / 60) + ' h ' + (m % 60) + ' min'; };
@@ -1205,30 +1215,49 @@ function verFotoProd(x, lv0){
   if (!x) return; const L = niveles(x); let lv = L.includes(lv0) ? lv0 : L.includes(nivPrincipal(x)) ? nivPrincipal(x) : L[0];
   const m = cgModal(`<div class="card"><div id="fvb"></div><div style="font-weight:800;font-size:17px;margin-top:10px">${esc(bonito(x.n))}</div>${x.sap && x.dn && nk(x.dn) !== nk(x.n) ? `<div class="cg-fn">En factura: ${esc(bonito(x.dn))}</div>` : ''}<div class="mini">${x.sap ? 'SAP ' + esc(x.sap) + ' · ' : ''}Código ${esc(x.c)}${x.cu ? ' · caja de ' + (x.du ? x.cu + ' ' + dpLab(x.n + ' ' + x.dn, x.cu) + ' (' + x.du + ' c/u)' : x.nat ? x.cu + ' frascos' : x.cu) : ''}</div>${x.sap ? notaTag(x.n + ' ' + (x.dn || '')) : unTag(x.u, x.n)}</div>
     <button class="btn sec" id="cfx">Cerrar</button>`);
-  const pinta = () => { const u = fotoNiv(x, lv, 1000), propia = !!fotoId(x, lv), nom = nivNom(x, lv);
-    m.querySelector('#fvb').innerHTML = `<div class="cg-nivs">${L.map(l => `<button class="${l === lv ? 'on' : ''}" data-nv="${l}">${esc(nivNom(x, l))}${fotoId(x, l) ? ' ✓' : ''}</button>`).join('')}</div>
+  const pinta = () => { if (!document.body.contains(m)) return; const u = fotoNiv(x, lv, 1000), sube = fotoSubiendo(x, lv), propia = !!fotoId(x, lv) || sube, nom = nivNom(x, lv);
+    m.querySelector('#fvb').innerHTML = `<div class="cg-nivs">${L.map(l => `<button class="${l === lv ? 'on' : ''}" data-nv="${l}">${esc(nivNom(x, l))}${fotoSubiendo(x, l) ? ' ⏳' : fotoId(x, l) ? ' ✓' : ''}</button>`).join('')}</div>
       ${u ? `<img class="cg-foto" src="${u}" alt="Foto ${esc(nom.toLowerCase())} de ${esc(x.n)}">` : `<div class="vacio" style="padding:26px 10px">📦<br>Aún no hay foto de ${esc(nom.toLowerCase())}.<br><span class="mini">La saca un supervisor.</span></div>`}
-      ${u && !propia ? '<div class="mini" style="margin-top:6px;color:#7A4B00">Foto de catálogo: referencial, no es la de bodega.</div>' : ''}
+      ${sube ? '<div class="mini" style="margin-top:6px">⏳ Subiendo… puedes seguir con otra.</div>' : u && !propia ? '<div class="mini" style="margin-top:6px;color:#7A4B00">Foto de catálogo: referencial, no es la de bodega.</div>' : ''}
       ${C.sup ? `<label class="btn" style="text-align:center;margin-top:10px">📷 ${propia ? 'Cambiar' : 'Sacar'} foto · ${esc(nom)}<input type="file" accept="image/*" capture="environment" id="cfin2" style="display:none"></label>` : ''}`;
     m.querySelectorAll('[data-nv]').forEach(b => b.onclick = () => { lv = b.dataset.nv; pinta(); });
     const fi = m.querySelector('#cfin2'); if (fi) fi.onchange = () => subirFotoProd(x, fi.files[0], () => { pinta(); pintarCarga(); }, lv);
   };
   m.querySelector('#cfx').onclick = () => m.remove();
-  pinta();
+  m._pinta = pinta; pinta();
+}
+/* v77: las fotos se suben por detrás, de a una, y el supervisor sigue sacando sin esperar. Mientras sube se ve la foto tomada con ⏳. */
+const FQ = [], FQL = {}; let fqOn = false;
+/* repinta lo que esté abierto (lista de fotos, ficha del producto) y la lista de carga de fondo */
+function fotoRefrescar(){ document.querySelectorAll('.modal').forEach(mm => { try { mm._re ? mm._re() : mm._pinta && mm._pinta(); } catch (e) {} }); if (!document.querySelector('.modal') && S.tab === 'carga') pintarCarga(); }
+const fotoSubiendo = (x, lv) => FQ.some(it => it.key === x.k + '#' + lv);
+function fqAviso(){ let b = document.getElementById('fqb'); if (!FQ.length) { if (b) b.remove(); return; }
+  if (!b) { b = document.createElement('div'); b.id = 'fqb'; document.body.appendChild(b); } b.textContent = '⏳ Subiendo ' + FQ.length + (FQ.length === 1 ? ' foto…' : ' fotos…'); }
+window.addEventListener('beforeunload', e => { if (FQ.length) { e.preventDefault(); e.returnValue = 'Hay fotos subiendo'; } });
+async function fqCorrer(){
+  if (fqOn) return; fqOn = true;
+  while (FQ.length) { const it = FQ[0]; fqAviso();
+    try { const r = await apiBase('apiFotoProd', { pin: C.sup, clave: it.key, c: it.c, n: it.n, foto: it.data });
+      if (!r || !r.ok) { const er = new Error((r && r.msg) || 'No se pudo'); er.final = true; throw er; }
+      S.val.fotos = S.val.fotos || {}; S.val.fotos[it.key] = r.id; FQ.shift(); fotoRefrescar(); }
+    catch (e) { it.err = (it.err || 0) + 1;
+      if (e.final || it.err >= 3) { FQ.shift(); delete FQL[it.key]; toast('No se subió la foto de ' + it.nom + ': ' + ((e && e.message) || 'sin señal') + '. Sácala de nuevo.', 4500); fotoRefrescar(); }
+      else await new Promise(r => setTimeout(r, 4000)); } }
+  fqOn = false; fqAviso();
 }
 function subirFotoProd(x, file, listo, lv){
-  lv = lv || 'cj';
-  if (!file) return;
+  if (!file) return; lv = lv || 'cj';
   const img = new Image(), url = URL.createObjectURL(file);
-  img.onload = async () => {
+  img.onload = () => {
     const k = Math.min(1, 900 / Math.max(img.width, img.height)), cv = document.createElement('canvas'); cv.width = Math.round(img.width * k); cv.height = Math.round(img.height * k);
     cv.getContext('2d').drawImage(img, 0, 0, cv.width, cv.height); URL.revokeObjectURL(url);
-    toast('Subiendo foto…', 2000);
-    try { const r = await api('apiFotoProd', { pin: C.sup, clave: x.k + '#' + lv, c: x.sap || x.c, n: (x.n + ' · ' + nivNom(x, lv)).slice(0, 90), foto: cv.toDataURL('image/jpeg', .75) });
-      if (!r || !r.ok) throw new Error((r && r.msg) || 'No se pudo');
-      S.val.fotos = S.val.fotos || {}; S.val.fotos[x.k + '#' + lv] = r.id; toast('Foto de ' + nivNom(x, lv).toLowerCase() + ' guardada ✓'); listo && listo(); }
-    catch (e) { toast('No se subió la foto: ' + ((e && e.message) || 'sin señal'), 3500); }
+    const key = x.k + '#' + lv, data = cv.toDataURL('image/jpeg', .75);
+    for (let i = FQ.length - 1; i > 0; i--) if (FQ[i].key === key) FQ.splice(i, 1);   // si la vuelve a sacar antes de que suba, vale la última
+    FQL[key] = data;
+    FQ.push({ key, data, c: x.sap || x.c, n: (x.n + ' · ' + nivNom(x, lv)).slice(0, 90), nom: (nivNom(x, lv) + ' de ' + bonito(x.n)).slice(0, 60), listo });
+    toast('📷 ' + nivNom(x, lv) + ' lista: sube sola, sigue con la otra', 1800); fqAviso(); fotoRefrescar(); fqCorrer();
   };
+  img.onerror = () => { URL.revokeObjectURL(url); toast('No pude leer la foto. Sácala de nuevo.'); };
   img.src = url;
 }
 function abrirSupCarga(){
@@ -1266,9 +1295,10 @@ function listaFotosProd(){
       ${todo ? '<input id="cfq" type="search" placeholder="Buscar producto, marca o código" style="margin-top:8px">' : ''}
       <div class="cg-fil" style="margin-top:8px"><button class="${solo ? '' : 'on'}" id="cft0">Todos (${T.length})</button><button class="${solo ? 'on' : ''}" id="cft1">Les falta foto (${T.filter(x => fotosFaltan(x).length).length})</button></div></div>
     <div class="card" style="padding:4px 12px">${L.map(x => `<div class="cg-prod" data-txt="${esc((x.n + ' ' + x.dn + ' ' + x.c + ' ' + x.sap).toLowerCase())}">${fotoBtn(x)}<div class="cg-pn">${!todo && x.ord < 900 ? `<span class="cg-nro">${x.ord}</span>` : ''}<b>${esc(bonito(x.n))}</b>${x.sap && x.dn && nk(x.dn) !== nk(x.n) ? `<div class="cg-fn">En factura: ${esc(bonito(x.dn))}</div>` : ''}
-      ${todo ? `<div class="mini">${x.sap ? 'SAP ' + esc(x.sap) + ' · ' : ''}Cód. ${esc(x.c)} · en ${x.f} ${x.f === 1 ? 'cliente' : 'clientes'}${x.grupo === 'C' ? ' · cámara' : ''}</div>` : ''}<div class="cg-slots">${niveles(x).map(l => `<label class="cg-slot ${fotoId(x, l) ? 'ok' : ''}">${fotoId(x, l) ? '✓' : '📷'} ${esc(nivNom(x, l))}<input type="file" accept="image/*" capture="environment" data-csf="${esc(x.k)}" data-lv="${l}" style="display:none"></label>`).join('')}</div></div></div>`).join('') || '<div class="vacio">Todos los productos tienen sus fotos ✓</div>'}</div>
+      ${todo ? `<div class="mini">${x.sap ? 'SAP ' + esc(x.sap) + ' · ' : ''}Cód. ${esc(x.c)} · en ${x.f} ${x.f === 1 ? 'cliente' : 'clientes'}${x.grupo === 'C' ? ' · cámara' : ''}</div>` : ''}<div class="cg-slots">${niveles(x).map(l => `<label class="cg-slot ${fotoSubiendo(x, l) ? 'sub' : fotoId(x, l) ? 'ok' : ''}">${fotoSubiendo(x, l) ? '⏳' : fotoId(x, l) ? '✓' : '📷'} ${esc(nivNom(x, l))}<input type="file" accept="image/*" capture="environment" data-csf="${esc(x.k)}" data-lv="${l}" style="display:none"></label>`).join('')}</div></div></div>`).join('') || '<div class="vacio">Todos los productos tienen sus fotos ✓</div>'}</div>
     <button class="btn sec" id="clx">Cerrar</button>`);
-  const re = () => { const y = m.querySelector('.hoja') ? m.querySelector('.hoja').scrollTop : 0; m.remove(); listaFotosProd(); const h = document.querySelector('.modal .hoja'); if (h) h.scrollTop = y; };
+  const re = () => { if (!document.body.contains(m)) return; const y = m.querySelector('.hoja') ? m.querySelector('.hoja').scrollTop : 0; m.remove(); listaFotosProd(); const h = document.querySelector('.modal .hoja'); if (h) h.scrollTop = y; };
+  m._re = re;
   m.querySelector('#clx').onclick = () => { m.remove(); pintarCarga(); };
   m.querySelector('#cft0').onclick = () => { C.fotoFalt = false; re(); };
   m.querySelector('#cfs0').onclick = () => { C.fotoSrc = ''; re(); };
