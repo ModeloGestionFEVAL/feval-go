@@ -778,7 +778,7 @@ function pintarRuta(){
   else if (S.tab === 'lista') pintarLista();
   else if (S.tab === 'liq') pintarLiq();
   else pintarMapa();
-  if (S.tab !== 'carga' && S.tab !== 'liq' && cargaPend() && $('#cont')) { $('#cont').insertAdjacentHTML('afterbegin', `<div class="cg-aviso" style="background:#FFF6E0;color:#7A4B00"><b>📦 Antes de salir:</b> ${valHecha() ? 'arma tu carga por factura' : 'valida tu pedido y arma tu carga'}. Hasta entonces no puedes registrar entregas.<button class="btn" id="circ" style="margin-top:8px">Ir a Carga</button></div>`); $('#circ').onclick = () => { S.tab = 'carga'; pintarRuta(); }; }
+  if (S.tab !== 'carga' && S.tab !== 'liq' && cargaPend() && $('#cont')) { $('#cont').insertAdjacentHTML('afterbegin', `<div class="cg-aviso" style="background:#FFF6E0;color:#7A4B00"><b>📦 Antes de salir:</b> ${valHecha() ? 'arma tu carga por factura' : (ARM_OBLIGATORIO ? 'valida tu pedido y arma tu carga' : 'valida tu pedido')}. Hasta entonces no puedes registrar entregas.<button class="btn" id="circ" style="margin-top:8px">Ir a Carga</button></div>`); $('#circ').onclick = () => { S.tab = 'carga'; pintarRuta(); }; }
 }
 /* v79: recorrido de Disvet (el número que pide el ruteador) y datos para bodega */
 function recsRuta(){ return [...new Set((S.paradas || []).map(p => String(p.Recorrido || '')).filter(Boolean))]; }
@@ -1023,7 +1023,9 @@ function recibirCarga(r){
 }
 function valHecha(){ return !!(S.val && S.val.fin); }
 function armHecha(){ const a = S.arm || {}; if (a.estado === 'SALTADA' || a.estado === 'CONFORME') return true; const m = new Set(armLocal().marcas); return S.paradas.length > 0 && S.paradas.every(p => m.has(p.Parada)); }
-function cargaPend(){ return cargaActiva() && (!valHecha() || !armHecha()); }
+/* v80: la validación del pedido es obligatoria (candado); el armado por factura es opcional (no bloquea las entregas). Para volver a exigirlo: ARM_OBLIGATORIO = true. */
+const ARM_OBLIGATORIO = false;
+function cargaPend(){ return cargaActiva() && (!valHecha() || (ARM_OBLIGATORIO && !armHecha())); }
 function nomUn(n){ const i = String(n || '').lastIndexOf(' · '); return i > 0 ? { n: n.slice(0, i), u: n.slice(i + 3).trim() } : { n: n || '', u: '' }; }
 /* v67: en el palé NO hay packs: la bodega pickea producto completo y el pack va dentro de las cajas.
    El consolidado desarma cada pack en lo que trae y lo suma al mismo producto suelto. La composición se verificó con precios
@@ -1173,8 +1175,8 @@ async function valEnviar(){
 function pintarCarga(){
   if (!cargaActiva()) { $('#cont').innerHTML = '<div class="vacio">Este camión no tiene validación de carga.</div>'; return; }
   const v1 = valHecha(), v2 = armHecha();
-  if (!C.paso) C.paso = !v1 ? 'val' : (!v2 ? 'arm' : 'fin');
-  const cab = `<div class="cg-pasos"><button data-cp="val" class="${C.paso === 'val' ? 'on' : ''}"><b>${v1 ? '✓' : '1'}</b>Valida tu pedido</button><button data-cp="arm" class="${C.paso === 'arm' ? 'on' : ''} ${v1 ? '' : 'lock'}"><b>${v2 ? '✓' : v1 ? '2' : '🔒'}</b>Arma por factura</button><button class="cg-sup" id="csup">${C.sup ? '🔓' : '🔑'} Supervisor</button></div>`;
+  if (!C.paso) C.paso = !v1 ? 'val' : (!v2 && ARM_OBLIGATORIO ? 'arm' : (v2 ? 'fin' : 'val'));
+  const cab = `<div class="cg-pasos"><button data-cp="val" class="${C.paso === 'val' ? 'on' : ''}"><b>${v1 ? '✓' : '1'}</b>Valida tu pedido</button><button data-cp="arm" class="${C.paso === 'arm' ? 'on' : ''} ${v1 ? '' : 'lock'}"><b>${v2 ? '✓' : v1 ? '2' : '🔒'}</b>Arma por factura${ARM_OBLIGATORIO ? '' : ' <small>(opcional)</small>'}</button><button class="cg-sup" id="csup">${C.sup ? '🔓' : '🔑'} Supervisor</button></div>`;
   $('#cont').innerHTML = cab + '<div id="ccont"></div>';
   document.querySelectorAll('[data-cp]').forEach(b => b.onclick = () => { if (b.dataset.cp === 'arm' && !valHecha()) return toast('Primero valida tu pedido'); C.paso = b.dataset.cp; pintarCarga(); });
   $('#csup').onclick = abrirSupCarga;
@@ -1187,7 +1189,8 @@ function pintarValida(){
     $('#ccont').innerHTML = `<div class="card"><div class="etq">Pedido validado</div><div class="cg-big">✓ ${hm(S.val.fin)}${S.val.ini ? ' · ' + durM(S.val.ini, S.val.fin) : ''}</div>
       <div class="mini">${S.val.estado === 'SALTADA' ? 'Saltada con clave de supervisor' : tot + ' productos'}</div>
       ${S.val.pdf && /^http/.test(S.val.pdf) ? `<a class="btn sec" target="_blank" style="text-align:center" href="${esc(S.val.pdf)}">📄 Ver informe PDF</a>` : ''}
-      ${armHecha() ? '' : '<button class="btn" id="csig">Seguir: arma por factura →</button>'}</div>`;
+      ${armHecha() ? '' : ARM_OBLIGATORIO ? '<button class="btn" id="csig">Seguir: arma por factura →</button>' : '<button class="btn" id="cirr">Ir a la ruta →</button><button class="btn sec" id="csig">Armar por factura (opcional)</button>'}</div>`;
+    if ($('#cirr')) $('#cirr').onclick = () => { S.tab = 'sig'; pintarRuta(); window.scrollTo(0, 0); };
     if ($('#csig')) $('#csig').onclick = () => { C.paso = 'arm'; pintarCarga(); window.scrollTo(0, 0); };
     return;
   }
@@ -1240,8 +1243,8 @@ async function terminarValida(extra){
     const r = await api('apiValida', Object.assign({ pin: S.pin, fecha: S.fecha, vehiculo: S.vehiculo, conductor: S.conductor, v: L.v, ini: L.ini || Date.now(), ts: Date.now(), fin: Date.now(), terminar: true, cons: CONS.map(x => ({ k: x.k, c: x.sap ? x.sap + ' (ERP ' + x.erp.replace(/ /g, ', ') + ')' : x.c, n: (x.ord < 900 ? x.ord + '. ' : '') + x.n + (x.grupo === 'C' ? ' [cámara]' : ''), u: x.u, q: x.q })) }, extra || {}));
     if (!r || !r.ok) throw new Error((r && r.msg) || 'No se pudo');
     S.val.fin = r.fin || Date.now(); S.val.pdf = r.pdf; S.val.estado = r.estado;
-    toast(r.estado === 'SALTADA' ? 'Validación saltada: queda en el informe' : 'Pedido validado ✓ Informe enviado', 3500);
-    C.paso = 'arm'; pintarRuta(); window.scrollTo(0, 0);
+    toast(r.estado === 'SALTADA' ? 'Validación saltada: queda en el informe' : (ARM_OBLIGATORIO ? 'Pedido validado ✓ Informe enviado' : 'Pedido validado ✓ Ya puedes salir a ruta'), 3500);
+    C.paso = ARM_OBLIGATORIO ? 'arm' : 'val'; pintarRuta(); window.scrollTo(0, 0);
   } catch (e) { toast((e && e.message && !/servidor no respondió/.test(e.message) ? e.message : 'Sin señal') + ': intenta de nuevo', 3500); if (b) { b.disabled = false; b.textContent = 'Terminar y generar informe PDF'; } }
 }
 /* ---------- 2) Arma por factura ---------- */
@@ -1274,7 +1277,7 @@ function pintarArma(){
 }
 function pintarCargaLista(){
   $('#ccont').innerHTML = `<div class="card" style="text-align:center"><div style="font-size:40px">✅</div><div class="cg-big">Carga lista</div>
-    <div class="mini">Validación ${hm(S.val.fin)}${S.val.estado === 'SALTADA' ? ' (saltada por supervisor)' : ''} · armado ${S.arm && S.arm.estado === 'SALTADA' ? 'saltado por supervisor' : 'completo'}</div>
+    <div class="mini">Validación ${hm(S.val.fin)}${S.val.estado === 'SALTADA' ? ' (saltada por supervisor)' : ''} · armado ${S.arm && S.arm.estado === 'SALTADA' ? 'saltado por supervisor' : armHecha() ? 'completo' : 'no usado (opcional)'}</div>
     ${S.val.pdf && /^http/.test(S.val.pdf) ? `<a class="btn sec" target="_blank" style="text-align:center" href="${esc(S.val.pdf)}">📄 Ver informe de validación</a>` : ''}
     <button class="btn" id="cir">Ir a la ruta →</button></div>`;
   $('#cir').onclick = () => { S.tab = 'sig'; pintarRuta(); };
