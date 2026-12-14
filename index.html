@@ -44,6 +44,27 @@ a{color:inherit;text-decoration:none}
 .btn{display:block;width:100%;border:0;border-radius:12px;padding:15px;font-weight:750;font-size:16px;background:var(--azul);color:#fff;margin-top:12px}
 .btn.sec{background:#fff;color:var(--azul);border:1.5px solid var(--azul)}
 .btn:disabled{opacity:.5}
+/* v78: efectivo en la calle (supervisor) */
+.ef-top{background:#14213A;color:#fff;border-radius:16px;padding:16px;margin-bottom:12px}
+.ef-top .ef-lb{color:#AFC0DD}.ef-lb{font-size:11px;font-weight:700;color:var(--sub);letter-spacing:.4px;text-transform:uppercase}
+.ef-top .ef-tot{font-size:30px;font-weight:800;margin:2px 0}
+.ef-g3{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:12px}
+.ef-top .ef-g3 div{background:rgba(255,255,255,.08);border-radius:10px;padding:8px}
+.ef-g3 span{display:block;font-size:11px}.ef-top .ef-g3 span{color:#AFC0DD}.ef-g3 b{font-size:15px}
+.ef-alerta{margin-top:12px;background:#FDE4E1;color:#9B2A20;border-radius:10px;padding:8px 10px;font-weight:700;font-size:13px}
+.ef-card{border-left:6px solid var(--ok)}.ef-card.ef-rojo{border-left-color:var(--no)}.ef-card.ef-amar{border-left-color:var(--par)}
+.ef-cab{display:flex;justify-content:space-between;gap:10px}
+.ef-big{font-size:24px;font-weight:800}.ef-rojo .ef-big{color:var(--no)}.ef-amar .ef-big{color:#B87400}.ef-verde .ef-big{color:var(--ok)}
+.ef-bar{position:relative;height:9px;border-radius:9px;background:#E6E9EF;margin-top:10px;overflow:hidden}
+.ef-bar i{display:block;height:100%;background:var(--ok)}.ef-amar .ef-bar i{background:var(--par)}.ef-rojo .ef-bar i{background:var(--no)}
+.ef-bar em{position:absolute;top:0;bottom:0;left:70%;width:2px;background:#fff}
+.ef-lin{display:flex;justify-content:space-between;align-items:center;margin-top:6px}
+.ef-tag{font-size:12px;font-weight:700;padding:3px 9px;border-radius:20px}
+.ef-tag.rojo{background:#FDE4E1;color:#9B2A20}.ef-tag.amar{background:#FFF1D6;color:#8A5A00}.ef-tag.verde{background:#DDF3E8;color:#16683F}
+.ef-c3 div{background:#F5F7FA;border-radius:10px;padding:7px 8px}.ef-c3 span{color:var(--sub)}.ef-c3 b{font-size:14.5px}.ef-c3 small{display:block;font-size:11px;color:var(--sub)}
+.ef-det{margin-top:8px;font-size:13px}.ef-det summary{color:var(--azul);font-weight:700;cursor:pointer}
+.ef-v{display:grid;grid-template-columns:1fr auto auto auto;gap:8px;padding:6px 0;border-bottom:1px solid var(--linea);align-items:center}.ef-v a{color:var(--azul);font-weight:700}
+.btn.ef-wa{background:#1E8E5A;padding:11px;font-size:14px;text-align:center}
 .cab{display:flex;justify-content:space-between;align-items:center;gap:8px}
 .num{min-width:34px;height:34px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;font-weight:800;color:#fff;background:var(--pen);font-size:14px;flex:none}
 .num.PENDIENTE{background:var(--azul)}.num.ENTREGADO{background:var(--ok)}.num.PARCIAL{background:var(--par)}.num.NO_ENTREGADO{background:var(--no)}
@@ -2043,6 +2064,33 @@ document.addEventListener('click', async e => {
   } catch (er) { toast('Sin conexión'); }
   verSeguimiento();
 });
+/* v78: efectivo en la calle por ruta (solo supervisor). En mano = efectivo cobrado − depósitos con voucher. Aparece cuando el servidor es v45 o más. */
+function efectivoBloque(r){
+  if (!r || r.topeEf == null) return '';
+  const T = r.topeEf || 300000, V = (r.vehiculos || []).map(v => Object.assign({}, v, { mano: Math.max(0, (v.ef || 0) - (v.dep || 0)) }));
+  const tot = V.reduce((a, v) => { a.mano += v.mano; a.ef += v.ef || 0; a.dep += v.dep || 0; a.pend += v.efPend || 0; return a; }, { mano: 0, ef: 0, dep: 0, pend: 0 });
+  if (!tot.ef && !tot.dep && !tot.pend) return '';
+  const act = V.filter(v => v.mano > 0 || v.efPend > 0 || v.dep > 0).sort((a, b) => b.mano - a.mano || b.efPend - a.efPend);
+  const sem = m => m >= T ? 'rojo' : m >= 0.7 * T ? 'amar' : 'verde', sobre = act.filter(v => v.mano >= T).length;
+  const tag = { rojo: 'Sobre el tope · pedir depósito', amar: 'Cerca del tope', verde: 'Bajo el tope' };
+  const tarj = v => { const c = sem(v.mano), nom = (v.conductor || '').split(' ')[0];
+    const msg = (nom ? 'Hola ' + nom + ', l' : 'L') + 'levas ' + pesos(v.mano) + ' en efectivo en el camión ' + v.vehiculo + '. Deposita en la Caja Vecina o Servipag más cercana y sube el voucher en FEVAL GO. Gracias.';
+    return `<div class="card ef-card ef-${c}">
+      <div class="ef-cab"><div><div class="cliente" style="font-size:17px;margin:0">${esc(rutaTxt(v.vehiculo))}</div><div class="mini">${esc(v.conductor || 'Sin conductor registrado')}</div></div>
+      <div style="text-align:right"><div class="ef-lb">En mano</div><div class="ef-big">${pesos(v.mano)}</div></div></div>
+      <div class="ef-bar"><i style="width:${Math.min(100, 100 * v.mano / T).toFixed(1)}%"></i><em></em></div>
+      <div class="ef-lin"><span class="ef-tag ${c}">${tag[c]}</span><span class="mini">tope ${pesos(T)}</span></div>
+      <div class="ef-g3 ef-c3"><div><span>Cobrado en efectivo</span><b>${pesos(v.ef || 0)}</b></div><div><span>Depositado</span><b style="color:var(--ok)">− ${pesos(v.dep || 0)}</b></div><div><span>Le falta cobrar</span><b>${pesos(v.efPend || 0)}</b><small>${v.nEfPend || 0} paradas al contado</small></div></div>
+      <div class="mini" style="margin-top:6px">${v.ndep ? 'Último depósito ' + esc(v.udep) + ' · ' + v.ndep + ' voucher' + (v.ndep > 1 ? 's' : '') : v.ef1 ? 'Sin depósitos · cobra efectivo desde las ' + esc(v.ef1) : 'Aún no cobra efectivo'}</div>
+      ${(v.deps || []).length ? `<details class="ef-det"><summary>Ver depósitos</summary>${v.deps.map(d => `<div class="ef-v"><span>${esc(d.tipo)} · N° ${esc(d.nro)}</span><span>${esc(d.hora)}</span><b>${pesos(d.monto)}</b>${d.foto && /^http/.test(d.foto) ? `<a href="${esc(d.foto)}" target="_blank">voucher</a>` : '<span></span>'}</div>`).join('')}</details>` : ''}
+      ${v.mano > 0 ? `<a class="btn ef-wa" href="https://wa.me/?text=${encodeURIComponent(msg)}" target="_blank" rel="noopener">Avisar por WhatsApp</a>` : ''}
+    </div>`; };
+  return `<div class="ef-top"><div class="ef-lb">💵 Efectivo en la calle ahora</div><div class="ef-tot">${pesos(tot.mano)}</div>
+    <div class="mini" style="color:#C9D2E3">Cobrado en efectivo menos lo depositado con voucher · por ruta</div>
+    <div class="ef-g3"><div><span>Cobrado en efectivo</span><b>${pesos(tot.ef)}</b></div><div><span>Ya depositado</span><b style="color:#5BD49A">${pesos(tot.dep)}</b></div><div><span>Falta cobrar</span><b>${pesos(tot.pend)}</b></div></div>
+    ${sobre ? `<div class="ef-alerta">🔴 ${sobre} camión${sobre > 1 ? 'es pasaron' : ' pasó'} el tope de ${pesos(T)}. Contáctalos primero.</div>` : ''}</div>
+    ${act.map(tarj).join('')}`;
+}
 async function verSeguimiento(fecha){
   S.rol = 'sup'; if (fecha) S.fecha = fecha;
   if (!S.seg) $('#app').innerHTML = '<div class="vacio">Cargando seguimiento…</div>';
@@ -2062,6 +2110,7 @@ async function verSeguimiento(fecha){
     <select id="sfecha">${fechas.slice().reverse().map(f => `<option value="${f}" ${f===S.fecha?'selected':''}>${esc(fechaLarga(f))}</option>`).join('')}</select>
     <div style="height:10px"></div>
     ${autBloque(r.aut || [])}
+    ${efectivoBloque(r)}
     ${r.vehiculos.length ? avanceSeg(tot) : ''}
     ${r.vehiculos.length ? r.vehiculos.map(v => {
       const t = v.total || 1, u = v.ultima;
