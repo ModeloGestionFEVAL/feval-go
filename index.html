@@ -58,7 +58,9 @@ a{color:inherit;text-decoration:none}
 .cg-pn{flex:1;min-width:0;overflow-wrap:anywhere}.cg-pn b{display:block;font-size:14px;font-weight:700;line-height:1.25}
 .cg-prod{flex-wrap:wrap}.cg-prod>.cg-dp{flex-basis:100%;margin:4px 0 0 58px}.cg-prod>.cg-grp{flex-basis:100%;margin:2px 0 0 58px}.cg-q small{max-width:84px;margin-left:auto}
 .cg-q3{display:flex;flex-direction:column;align-items:flex-end;gap:2px;min-width:56px;max-width:78px}.cg-q3 span{font-size:11px;font-weight:700;color:#5B6B85;text-align:right;line-height:1.15}.cg-q3 b{display:block}.cg-mas{font-style:normal;font-size:13px;font-weight:900;color:#0B3266;line-height:1}.cg-tot{margin-top:2px;padding-top:2px;border-top:1px solid #D5DCE8;color:#0B3266!important;font-weight:900!important;white-space:nowrap}.cg-prod .cg-pn{overflow-wrap:break-word;word-break:normal}.cg-q3 b{font-size:19px;font-weight:900;color:var(--azul2);margin-right:4px}
-.cg-fn{font-size:11px;color:#5B6B85;margin-top:1px;line-height:1.25}.cg-cam{background:#EAF4FB;border-left:4px solid #3A86C8}
+.cg-fn{font-size:11px;color:#5B6B85;margin-top:1px;line-height:1.25}.cg-camara{background:#EAF4FB;border-left:4px solid #3A86C8;color:#0B3266}
+.cg-slots{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}.cg-slot{display:inline-flex;align-items:center;gap:4px;border:1.5px dashed #9AA8C0;border-radius:9px;padding:6px 9px;font-size:12px;font-weight:800;color:#0B3266;background:#fff;cursor:pointer}.cg-slot.ok{border-style:solid;border-color:#2E9E62;background:#DDF3E7;color:#14683F}
+.cg-nivs{display:flex;gap:6px;margin-bottom:10px;flex-wrap:wrap}.cg-nivs button{flex:1;min-width:80px;border:1.5px solid #C9D3E3;background:#fff;border-radius:10px;padding:8px 6px;font-weight:800;font-size:13px;color:#0B3266}.cg-nivs button.on{background:#0B3266;color:#fff;border-color:#0B3266}
 .cg-pal{margin:14px 4px 6px;font-size:13px;font-weight:900;color:#0B3266;text-transform:uppercase;letter-spacing:.4px}
 .cg-nro{display:inline-block;min-width:20px;font-size:11px;font-weight:900;color:#fff;background:#0B3266;border-radius:5px;padding:0 4px;margin-right:5px;text-align:center}
 .cg-dp{font-size:12px;font-weight:700;color:#4B3A8F;background:#EFEBFB;border-radius:8px;padding:3px 7px;margin-top:4px}
@@ -1058,7 +1060,19 @@ function packImg(c, n){
 function fotoTipo(k){ if (fotoDrive(k)) return 'caja'; const i = String(k).indexOf('|'); if (i < 0) return ''; const c = k.slice(0, i).replace(/^pk·/, ''), n = CONS_N[k] || k.slice(i + 1); return packImg(c, n) ? 'pack' : catImg(c, n) ? 'cat' : ''; }
 const fotoDrive = k => { const id = S.val && S.val.fotos && S.val.fotos[k]; return id ? 'https://drive.google.com/thumbnail?id=' + encodeURIComponent(id) + '&sz=w480' : ''; };
 const fotoUrl = k => { const d = fotoDrive(k); if (d) return d; const i = String(k).indexOf('|'); if (i < 0) return ''; const c = k.slice(0, i).replace(/^pk·/, ''), n = CONS_N[k] || k.slice(i + 1); return packImg(c, n) || catImg(c, n); };
-const fotoBtn = x => `<button class="cg-ft" data-cfoto="${esc(x.k)}" aria-label="Foto de ${esc(x.n)}">${fotoUrl(x.k) ? `<img src="${fotoUrl(x.k)}" alt="" loading="lazy">` : '📷'}</button>`;
+/* v75: fotos por nivel de empaque — caja, display/estuche/bolsa y unidad (o frasco). En REP_FOTOS_PROD la clave es la del producto + '#cj' | '#dp' | '#un';
+   una foto antigua sin '#' cuenta como la de la caja. La foto de catálogo o de pack sirve de unidad mientras no haya una propia. */
+const cap1 = t => t ? t[0].toUpperCase() + t.slice(1) : t;
+function niveles(x){ const L = []; if (x.cu || (x.p && x.p[0])) L.push('cj'); if (x.du || (x.p && x.p[1])) L.push('dp'); L.push('un'); return L; }
+function nivNom(x, lv){ return lv === 'cj' ? 'Caja' : lv === 'dp' ? cap1(dpLab(x.n + ' ' + (x.dn || ''), 1)) : x.nat ? 'Frasco' : x.pk ? 'Pack' : 'Unidad'; }
+const fotoId = (x, lv) => { const F = (S.val && S.val.fotos) || {}; return F[x.k + '#' + lv] || (lv === 'cj' ? F[x.k] || '' : ''); };
+const driveU = (id, w) => id ? 'https://drive.google.com/thumbnail?id=' + encodeURIComponent(id) + '&sz=w' + (w || 480) : '';
+const fotoCat = k => { const i = String(k).indexOf('|'); if (i < 0) return ''; const c = k.slice(0, i).replace(/^pk·/, ''), n = CONS_N[k] || k.slice(i + 1); return packImg(c, n) || catImg(c, n); };
+const fotoNiv = (x, lv, w) => driveU(fotoId(x, lv), w) || (lv === 'un' ? fotoCat(x.k) : '');
+const nivPrincipal = x => x.p && x.p[0] ? 'cj' : x.p && x.p[1] ? 'dp' : 'un';
+const fotoMain = x => fotoNiv(x, nivPrincipal(x)) || niveles(x).map(l => fotoNiv(x, l)).find(Boolean) || '';
+const fotosFaltan = x => niveles(x).filter(l => !fotoId(x, l));
+const fotoBtn = x => { const u = fotoMain(x); return `<button class="cg-ft" data-cfoto="${esc(x.k)}" aria-label="Fotos de ${esc(x.n)}">${u ? `<img src="${u}" alt="" loading="lazy">` : '📷'}</button>`; };
 const hm = t => t ? new Date(t).toTimeString().slice(0, 5) : '';
 const durM = (a, b) => { const m = Math.max(0, Math.round((b - a) / 60000)); return m < 60 ? m + ' min' : Math.floor(m / 60) + ' h ' + (m % 60) + ' min'; };
 let valTimer = null;
@@ -1108,7 +1122,7 @@ function pintarValida(){
       <div class="cg-fil"><button data-cf="todos" class="${C.filtro === 'todos' ? 'on' : ''}">Todos</button><button data-cf="pend" class="${C.filtro === 'pend' ? 'on' : ''}">Por contar (${tot - hechos})</button><button data-cf="dif" class="${C.filtro === 'dif' ? 'on' : ''}">Con diferencia (${difs.length})</button></div></div>
     <div class="cg-aviso">Mismo orden que el listado de carga de bodega (Alisio). Las cifras de un producto se suman: <b>lo suelto va fuera de caja</b> y nunca alcanza para una caja. ✓ si está exacto, ✗ si hay más o menos. 📷 muestra el producto.</div>
     ${['S', 'C'].map(g => { const LG = L.filter(x => x.grupo === g); if (!LG.length) return ''; const pendS = CONS.filter(x => x.grupo === 'S' && !V[x.k]).length;
-    return `<div class="cg-pal">${g === 'S' ? '📦 Pallet seco' : '❄️ Pallet de cámara · chocolates'} · ${LG.length} ${LG.length === 1 ? 'producto' : 'productos'}</div>${g === 'C' ? `<div class="cg-aviso cg-cam">🍫 <b>Se entrega aparte, después del seco.</b> Cuando termines de contar el pallet seco, bodega te pasa el chocolate desde la cámara de frío: cuéntalo ahí.${pendS ? ' Aún te faltan ' + pendS + ' productos del seco.' : ' ✓ El seco ya está contado: pide el pallet de cámara.'}</div>` : ''}
+    return `<div class="cg-pal">${g === 'S' ? '📦 Pallet seco' : '❄️ Pallet de cámara · chocolates'} · ${LG.length} ${LG.length === 1 ? 'producto' : 'productos'}</div>${g === 'C' ? `<div class="cg-aviso cg-camara">🍫 <b>Se entrega aparte, después del seco.</b> Cuando termines de contar el pallet seco, bodega te pasa el chocolate desde la cámara de frío: cuéntalo ahí.${pendS ? ' Aún te faltan ' + pendS + ' productos del seco.' : ' ✓ El seco ya está contado: pide el pallet de cámara.'}</div>` : ''}
     <div class="card" style="padding:4px 12px">${LG.map(x => { const r = V[x.k];
       return `<div class="cg-prod">${fotoBtn(x)}<div class="cg-pn">${x.ord < 900 ? `<span class="cg-nro">${x.ord}</span>` : ''}<b>${esc(bonito(x.n))}</b>${x.sap && x.dn && nk(x.dn) !== nk(x.n) ? `<div class="cg-fn">En factura: ${esc(bonito(x.dn))}</div>` : ''}<div class="mini">${x.sap ? 'SAP ' + esc(x.sap) + ' · ERP ' + esc(x.erp.replace(/ /g, ', ')) : 'Cód. ' + esc(x.c)} · en ${x.f} ${x.f === 1 ? 'cliente' : 'clientes'}</div>${x.sinCruce ? '<div class="cg-nota">⚠️ No está en el listado de Alisio: revísalo con bodega</div>' : ''}${x.t ? `<div class="cg-monto">${pesos(x.t)}</div>` : ''}${r && r.e === 'dif' ? `<div class="cg-dif">Contaste ${esc(cdTxt(x, r.p || partes(x, r.n)))} (${r.n > x.q ? 'sobran ' : 'faltan '}${Math.abs(r.n - x.q)} ${x.du ? 'unidades' : Math.abs(r.n - x.q) === 1 ? 'unidad' : 'unidades'})</div>` : ''}</div>
         <div class="cg-q3">${[x.p[0] ? `<span><b>${x.p[0]}</b>${x.p[0] === 1 ? 'caja' : 'cajas'}</span>` : '', x.p[1] ? `<span><b>${x.p[1]}</b>${esc(dpLab(x.n + ' ' + x.dn, x.p[1]))}</span>` : '', x.p[2] || !(x.p[0] || x.p[1]) ? `<span><b>${x.p[2]}</b>${esc(x.pk ? (x.p[2] === 1 ? 'pack' : 'packs') : usLab(x.n + ' ' + x.dn, x.p[2]))}</span>` : ''].filter(Boolean).join('<i class="cg-mas">+</i>')}${totTxt(x) ? `<span class="cg-tot">= ${esc(totTxt(x))}</span>` : ''}</div>
@@ -1184,25 +1198,32 @@ function pintarCargaLista(){
   $('#cir').onclick = () => { S.tab = 'sig'; pintarRuta(); };
 }
 /* ---------- fotos y supervisor ---------- */
-function verFotoProd(x){
-  if (!x) return; const u = fotoUrl(x.k);
-  const m = cgModal(`<div class="card">${u ? `<img class="cg-foto" src="${u.replace('sz=w480', 'sz=w1000')}" alt="Foto de ${esc(x.n)}">` : '<div class="vacio" style="padding:26px 10px">📦<br>Aún no hay foto de este producto.<br><span class="mini">La sube un supervisor.</span></div>'}
-    <div style="font-weight:800;font-size:17px;margin-top:10px">${esc(x.n)}</div><div class="mini">${x.sap ? 'SAP ' + esc(x.sap) + ' · ' : ''}Código ${esc(x.c)}${x.sap ? '' : x.u ? ' · ' + esc(unLab(x.u, x.n, 1)) : ''}</div>${x.sap ? notaTag(x.n + ' ' + (x.dn || '')) : unTag(x.u, x.n)}${fotoTipo(x.k) === 'cat' ? '<div class="mini" style="margin-top:6px;color:#7A4B00">Foto de catálogo: es el producto suelto, no la caja. Fíjate en la unidad de la factura.</div>' : fotoTipo(x.k) === 'pack' ? '<div class="mini" style="margin-top:6px">Foto del pack promocional: cuenta packs, no unidades sueltas.</div>' : ''}</div>
-    ${C.sup ? `<label class="btn" style="text-align:center">📷 ${fotoDrive(x.k) ? 'Cambiar foto' : 'Sacar foto de la caja'}<input type="file" accept="image/*" capture="environment" id="cfin2" style="display:none"></label>` : ''}
+function verFotoProd(x, lv0){
+  if (!x) return; const L = niveles(x); let lv = L.includes(lv0) ? lv0 : L.includes(nivPrincipal(x)) ? nivPrincipal(x) : L[0];
+  const m = cgModal(`<div class="card"><div id="fvb"></div><div style="font-weight:800;font-size:17px;margin-top:10px">${esc(bonito(x.n))}</div>${x.sap && x.dn && nk(x.dn) !== nk(x.n) ? `<div class="cg-fn">En factura: ${esc(bonito(x.dn))}</div>` : ''}<div class="mini">${x.sap ? 'SAP ' + esc(x.sap) + ' · ' : ''}Código ${esc(x.c)}${x.cu ? ' · caja de ' + (x.du ? x.cu + ' ' + dpLab(x.n + ' ' + x.dn, x.cu) + ' (' + x.du + ' c/u)' : x.nat ? x.cu + ' frascos' : x.cu) : ''}</div>${x.sap ? notaTag(x.n + ' ' + (x.dn || '')) : unTag(x.u, x.n)}</div>
     <button class="btn sec" id="cfx">Cerrar</button>`);
+  const pinta = () => { const u = fotoNiv(x, lv, 1000), propia = !!fotoId(x, lv), nom = nivNom(x, lv);
+    m.querySelector('#fvb').innerHTML = `<div class="cg-nivs">${L.map(l => `<button class="${l === lv ? 'on' : ''}" data-nv="${l}">${esc(nivNom(x, l))}${fotoId(x, l) ? ' ✓' : ''}</button>`).join('')}</div>
+      ${u ? `<img class="cg-foto" src="${u}" alt="Foto ${esc(nom.toLowerCase())} de ${esc(x.n)}">` : `<div class="vacio" style="padding:26px 10px">📦<br>Aún no hay foto de ${esc(nom.toLowerCase())}.<br><span class="mini">La saca un supervisor.</span></div>`}
+      ${u && !propia ? '<div class="mini" style="margin-top:6px;color:#7A4B00">Foto de catálogo: referencial, no es la de bodega.</div>' : ''}
+      ${C.sup ? `<label class="btn" style="text-align:center;margin-top:10px">📷 ${propia ? 'Cambiar' : 'Sacar'} foto · ${esc(nom)}<input type="file" accept="image/*" capture="environment" id="cfin2" style="display:none"></label>` : ''}`;
+    m.querySelectorAll('[data-nv]').forEach(b => b.onclick = () => { lv = b.dataset.nv; pinta(); });
+    const fi = m.querySelector('#cfin2'); if (fi) fi.onchange = () => subirFotoProd(x, fi.files[0], () => { pinta(); pintarCarga(); }, lv);
+  };
   m.querySelector('#cfx').onclick = () => m.remove();
-  const fi = m.querySelector('#cfin2'); if (fi) fi.onchange = () => subirFotoProd(x, fi.files[0], () => { m.remove(); verFotoProd(x); pintarCarga(); });
+  pinta();
 }
-function subirFotoProd(x, file, listo){
+function subirFotoProd(x, file, listo, lv){
+  lv = lv || 'cj';
   if (!file) return;
   const img = new Image(), url = URL.createObjectURL(file);
   img.onload = async () => {
     const k = Math.min(1, 900 / Math.max(img.width, img.height)), cv = document.createElement('canvas'); cv.width = Math.round(img.width * k); cv.height = Math.round(img.height * k);
     cv.getContext('2d').drawImage(img, 0, 0, cv.width, cv.height); URL.revokeObjectURL(url);
     toast('Subiendo foto…', 2000);
-    try { const r = await api('apiFotoProd', { pin: C.sup, clave: x.k, c: x.c, n: x.n, foto: cv.toDataURL('image/jpeg', .75) });
+    try { const r = await api('apiFotoProd', { pin: C.sup, clave: x.k + '#' + lv, c: x.sap || x.c, n: (x.n + ' · ' + nivNom(x, lv)).slice(0, 90), foto: cv.toDataURL('image/jpeg', .75) });
       if (!r || !r.ok) throw new Error((r && r.msg) || 'No se pudo');
-      S.val.fotos = S.val.fotos || {}; S.val.fotos[x.k] = r.id; toast('Foto guardada ✓'); listo && listo(); }
+      S.val.fotos = S.val.fotos || {}; S.val.fotos[x.k + '#' + lv] = r.id; toast('Foto de ' + nivNom(x, lv).toLowerCase() + ' guardada ✓'); listo && listo(); }
     catch (e) { toast('No se subió la foto: ' + ((e && e.message) || 'sin señal'), 3500); }
   };
   img.src = url;
@@ -1217,8 +1238,8 @@ function abrirSupCarga(){
       catch (e) { toast((e && e.message) || 'Sin señal'); b.disabled = false; } };
     return;
   }
-  const CONS = consolidado(), con = CONS.filter(x => fotoDrive(x.k)).length;
-  const m = cgModal(`<div class="card"><div class="etq">Supervisor</div><div class="cg-big">Fotos de caja: ${con} de ${CONS.length}</div><div class="mini">Saca la foto a la caja tal como llega en el palé. Queda para todas las rutas.</div></div>
+  const CONS = consolidado(), totF = CONS.reduce((a, x) => a + niveles(x).length, 0), con = totF - CONS.reduce((a, x) => a + fotosFaltan(x).length, 0);
+  const m = cgModal(`<div class="card"><div class="etq">Supervisor</div><div class="cg-big">Fotos: ${con} de ${totF}</div><div class="mini">Cada producto lleva foto de la caja, del display (estuche o bolsa, si tiene) y de la unidad, tal como llegan al palé. Quedan para todas las rutas.</div></div>
     <button class="btn" id="csf">📷 Fotos de productos</button>
     ${!valHecha() ? '<button class="btn sec" id="csv">Saltar validación (queda en el informe)</button>' : ''}
     ${valHecha() && !armHecha() ? '<button class="btn sec" id="csa">Saltar armado (queda registrado)</button>' : ''}
@@ -1230,14 +1251,21 @@ function abrirSupCarga(){
   const sa = m.querySelector('#csa'); if (sa) sa.onclick = () => { if (!confirm('¿Saltar el armado por factura de esta ruta? Queda registrado.')) return; m.remove(); armEnviar('SALTADA'); toast('Armado saltado: queda registrado'); C.paso = 'fin'; pintarRuta(); };
 }
 function listaFotosProd(){
-  const L = consolidado().sort((a, b) => (!!fotoDrive(a.k) - !!fotoDrive(b.k)) || b.q - a.q);
-  const m = cgModal(`<div class="card"><div class="etq">Fotos de productos</div><div class="mini">Primero los que no tienen foto, de más a menos en esta ruta.</div></div>
-    <div class="card" style="padding:4px 12px">${L.map(x => `<div class="cg-prod">${fotoBtn(x)}<div class="cg-pn"><b>${esc(bonito(x.n))}</b>${x.sap && x.dn && nk(x.dn) !== nk(x.n) ? `<div class="cg-fn">En factura: ${esc(bonito(x.dn))}</div>` : ''}<div class="mini">${x.sap ? 'SAP ' + esc(x.sap) + ' · ' : ''}Cód. ${esc(x.c)} · ${esc(x.u)}</div></div>${fotoDrive(x.k) ? '<span class="cg-tag">✓</span>' : `<label class="cg-cam">📷<input type="file" accept="image/*" capture="environment" data-csf="${esc(x.k)}" style="display:none"></label>`}</div>`).join('')}</div>
+  const T = consolidado(), solo = !!C.fotoFalt, L = solo ? T.filter(x => fotosFaltan(x).length) : T;
+  const totF = T.reduce((a, x) => a + niveles(x).length, 0), falt = T.reduce((a, x) => a + fotosFaltan(x).length, 0);
+  const m = cgModal(`<div class="card"><div class="etq">Fotos de productos</div><div class="cg-big">${totF - falt} de ${totF}</div><div class="mini">En el orden del palé. Toca 📷 en la caja, el display o la unidad para sacar esa foto; si ya tiene ✓ y la vuelves a sacar, se reemplaza. Toca la foto de la izquierda para verlas.</div>
+      <div class="cg-fil" style="margin-top:8px"><button class="${solo ? '' : 'on'}" id="cft0">Todos (${T.length})</button><button class="${solo ? 'on' : ''}" id="cft1">Les falta foto (${T.filter(x => fotosFaltan(x).length).length})</button></div></div>
+    <div class="card" style="padding:4px 12px">${L.map(x => `<div class="cg-prod">${fotoBtn(x)}<div class="cg-pn">${x.ord < 900 ? `<span class="cg-nro">${x.ord}</span>` : ''}<b>${esc(bonito(x.n))}</b>${x.sap && x.dn && nk(x.dn) !== nk(x.n) ? `<div class="cg-fn">En factura: ${esc(bonito(x.dn))}</div>` : ''}
+      <div class="cg-slots">${niveles(x).map(l => `<label class="cg-slot ${fotoId(x, l) ? 'ok' : ''}">${fotoId(x, l) ? '✓' : '📷'} ${esc(nivNom(x, l))}<input type="file" accept="image/*" capture="environment" data-csf="${esc(x.k)}" data-lv="${l}" style="display:none"></label>`).join('')}</div></div></div>`).join('') || '<div class="vacio">Todos los productos tienen sus fotos ✓</div>'}</div>
     <button class="btn sec" id="clx">Cerrar</button>`);
+  const re = () => { const y = m.querySelector('.hoja') ? m.querySelector('.hoja').scrollTop : 0; m.remove(); listaFotosProd(); const h = document.querySelector('.modal .hoja'); if (h) h.scrollTop = y; };
   m.querySelector('#clx').onclick = () => { m.remove(); pintarCarga(); };
-  m.querySelectorAll('[data-csf]').forEach(i => i.onchange = () => subirFotoProd(L.find(x => x.k === i.dataset.csf), i.files[0], () => { m.remove(); listaFotosProd(); }));
+  m.querySelector('#cft0').onclick = () => { C.fotoFalt = false; re(); };
+  m.querySelector('#cft1').onclick = () => { C.fotoFalt = true; re(); };
+  m.querySelectorAll('[data-csf]').forEach(i => i.onchange = () => subirFotoProd(L.find(x => x.k === i.dataset.csf), i.files[0], re, i.dataset.lv));
   m.querySelectorAll('[data-cfoto]').forEach(b => b.onclick = () => verFotoProd(L.find(x => x.k === b.dataset.cfoto)));
 }
+
 
 /* ======================= Mapa ======================= */
 function pintarMapa(){
