@@ -733,10 +733,10 @@ async function cargarRuta(fondo){
   }
 }
 function recibirRuta(r, offline){
-  S.paradas = r.paradas; S.radio = r.radio || 300; S.radioR = r.radioRech || 50; S.deps = r.deps || []; S.cierres = r.cierres || []; S.fecha = r.fecha; S.vehiculo = r.vehiculo; S.cobranzas = r.cobranzas || S.cobranzas || '';
+  S.paradas = r.paradas; S.radio = r.radio || 300; S.radioR = r.radioRech || 50; S.deps = r.deps || []; S.cierres = r.cierres || []; S.fecha = r.fecha; S.vehiculo = r.vehiculo; S.cobranzas = r.cobranzas || S.cobranzas || ''; S.ctas = r.ctas || S.ctas || '';
   // aplica lo que está en la cola local y aún no llegó al servidor
   cola().forEach(c => { const p = S.paradas.find(x => x.Parada == c.parada && c.fecha === S.fecha && c.vehiculo == S.vehiculo); if (p && c.tipo === 'aut') { p.aut = { estado:'PENDIENTE' }; return; } if (p) { p.estado = c.estado; p.motivo = c.motivo; p.horaReal = c.hora; p.pago = c.pagoLocal; } });
-  if (!offline && !S.soloLectura) ls.set('rep_ruta', { fecha:r.fecha, vehiculo:r.vehiculo, radio:r.radio, paradas:r.paradas, cobranzas:r.cobranzas, val:r.val, arm:r.arm });
+  if (!offline && !S.soloLectura) ls.set('rep_ruta', { fecha:r.fecha, vehiculo:r.vehiculo, radio:r.radio, paradas:r.paradas, cobranzas:r.cobranzas, ctas:r.ctas, val:r.val, arm:r.arm });
   recibirCarga(r);
   if (cargaPend() && !S.cargaVista) { S.tab = 'carga'; S.cargaVista = true; }
   S.mapa = null;
@@ -1731,6 +1731,7 @@ function pintarPago(){
     ${fotoBtnsPago('rfpago')}<div id="rprevpago">${prevPagoHtml()}</div>`;
   if (f === 'TrPend') h += `<div class="val" style="background:#FFF6E0;color:#7A4B00;margin-top:8px">Entregas y sigues tu ruta: <b>no esperes</b> la transferencia.
     Queda <b>POR COBRAR a tu nombre</b> (${pesos(aCobrar())}) hasta que subas el comprobante.<br>Cuando el cliente te lo mande: abre esta parada → <b>Cambiar registro</b> → Entregado → Transferencia → foto desde Galería.</div>`;
+  if ((f === 'Transferencia' || f === 'Mixto' || f === 'TrPend') && S.ctas) h += cajaCtas();
   if (f === 'Transferencia' || f === 'Cheque' || f === 'Mixto') h += `<label>📷 Foto del ${f === 'Cheque' ? 'cheque' : 'comprobante de transferencia'} <span class="mini">(obligatoria)</span></label>
     ${fotoBtnsPago('rfpago')}<div id="rprevpago">${prevPagoHtml()}</div>`;
   h += '<div id="rval"></div>';
@@ -1740,6 +1741,7 @@ function pintarPago(){
   if ($('#rtr')) $('#rtr').oninput = e => { R.tr = numIn(e.target.value); validarPago(); };
   if ($('#rnch')) $('#rnch').oninput = e => { R.nroCheque = e.target.value.trim(); validarPago(); };
   if ($('#rfch')) $('#rfch').onchange = e => { R.fechaCheque = e.target.value; validarPago(); };
+  if ($('#rctascop')) $('#rctascop').onclick = () => { try { navigator.clipboard.writeText(S.ctas).then(() => toast('Datos copiados'), () => toast('No se pudo copiar')); } catch (e) { toast('No se pudo copiar'); } };
   ['#rfpago','#rfpagog'].forEach(k => { if ($(k)) $(k).onchange = e => { const fs = [...(e.target.files || [])]; e.target.value = ''; agregarFotosPago(fs); }; });
   enlazarQuitarPago();
   validarPago();
@@ -1855,6 +1857,16 @@ function avisoBloqueo(it, msg){
 function fotoBtns(id){
   return `<div class="fotob"><label for="${id}" class="btn sec">📷 Sacar foto</label><label for="${id}g" class="btn sec">🖼️ Galería</label></div>
     <input type="file" id="${id}" accept="image/*" capture="environment" class="fotoin"><input type="file" id="${id}g" accept="image/*" class="fotoin">`;
+}
+/* v89: datos de la cuenta para transferir. El texto vive en REP_CONFIG.CUENTAS_TRANSFERENCIA (no en este código público):
+   el transportista lo ve, lo copia o se lo manda por WhatsApp al cliente con el monto. */
+function cajaCtas(){
+  const tel = telefono(R.p), monto = aCobrar() || montoBase();
+  const msg = 'Hola, le escribe el transportista de FEVAL. Para pagar ' + (R.p.Pedido ? 'la factura ' + R.p.Pedido : 'su pedido') + (monto ? ' por ' + pesos(monto) : '') + ', transfiera a:\n\n' + S.ctas + '\n\nPor favor envíeme el comprobante por aquí. ¡Gracias!';
+  return `<div class="val" style="background:#E8F0FB;color:#123B6D;margin-top:8px;text-align:left">
+    <b>🏦 Datos para transferir</b><div style="white-space:pre-wrap;margin:6px 0 8px;font-size:14px">${esc(S.ctas)}</div>
+    <div class="fotob"><button type="button" class="btn sec" id="rctascop">📋 Copiar datos</button>
+    <a class="btn sec ${tel ? '' : 'off'}" target="_blank" rel="noopener" href="${tel ? 'https://wa.me/' + tel + '?text=' + encodeURIComponent(msg) : '#'}">💬 Enviar al cliente</a></div></div>`;
 }
 /* v87: el cliente puede pagar con varias transferencias (o cheques): se suman hasta 4 comprobantes
    y se juntan en UNA sola imagen, una debajo de otra. El servidor recibe una foto como siempre (no cambia nada allá). */
