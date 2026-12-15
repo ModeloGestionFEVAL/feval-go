@@ -795,7 +795,8 @@ function bodegaHTML(d){
     ${d.rec ? `<div class="rec"><div><span>Recorrido</span><b>${esc(d.rec)}</b></div><button type="button" onclick="event.stopPropagation();copiar('${esc(d.rec)}', this)">Copiar</button></div>` : ''}
     ${g.length ? `<div class="g">${g.map(x => `<div><span>${x[0]}</span><b>${esc(x[1])}</b></div>`).join('')}</div>` : ''}</div>`;
 }
-function bodegaParada(p){ const una = nDocs(p) <= 1 && p.docs && p.docs[0] && p.docs[0].tipo === 'Factura';
+function bodegaParada(p){ if (S.rol === 'tra') return '';   /* v84: el transportista no ve los datos de bodega y ruteador (confundían) */
+  const una = nDocs(p) <= 1 && p.docs && p.docs[0] && p.docs[0].tipo === 'Factura';
   return bodegaHTML({ tit: true, rec: p.Recorrido, fac: una ? p.Pedido : '', cod: p.CodRuta, pdis: p.PedidoDisvet, pbees: p.PedidoBees, fped: p.FechaPedido,
     cam: S.vehiculo ? S.vehiculo + (nomRuta(S.vehiculo) ? ' · ' + nomRuta(S.vehiculo) : '') : '' }); }
 async function buscarFactura(){
