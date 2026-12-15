@@ -654,10 +654,11 @@ function pintarLogin(msg){
     <label>¿Qué ruta te toca hoy?</label>
     ${I.flota && I.flota.length ? `<div class="vehs lista">${I.flota.map(f => `<button data-v="${f.v}" class="${f.v==S.vehiculo?'sel':''}">
       <span class="vc"><b>Camión ${f.v}</b></span>
-      <span class="cam">${f.patente ? `<i class="pat">${esc(f.patente)}</i>` : ''}</span>
       <span class="vr">${esc(f.nombre || f.rutas.join(' · ') || 'Sin ruta')}</span>
       <span class="vd">${f.paradas} paradas · ${f.kg} kg</span></button>`).join('')}</div>` :
     `<div class="vehs">${I.vehiculos.map(v => `<button data-v="${v}" class="${v==S.vehiculo?'sel':''}">${v}</button>`).join('') || '<div class="mini">No hay rutas cargadas para este día.</div>'}</div>`}
+    <label>Patente del camión <span class="mini">(obligatoria)</span></label>
+    <input id="lpat" value="" placeholder="Ej: WGRH-61" autocomplete="off" autocapitalize="characters" style="text-transform:uppercase">
     <label>PIN</label>
     <input id="lpin" type="password" inputmode="numeric" placeholder="••••">
     <div class="err" id="lerr">${esc(msg||'')}</div>
@@ -679,7 +680,7 @@ function rutValido(r){ r = String(r || '').replace(/[^0-9kK]/g, '').toUpperCase(
 function rutFormato(r){ r = String(r || '').replace(/[^0-9kK]/g, '').toUpperCase(); return r.slice(0, -1).replace(/\B(?=(\d{3})+(?!\d))/g, '.') + '-' + r.slice(-1); }
 async function entrar(){
   const pin = $('#lpin').value.trim(), M = S.modoLogin || 'tra';
-  let nom = $('#lnombre') ? $('#lnombre').value.trim() : '', nuevo = null;
+  let nom = $('#lnombre') ? $('#lnombre').value.trim() : '', nuevo = null, pat = '';
   if (nom === '__nuevo') {
     nom = ($('#lnnom').value || '').replace(/\s+/g, ' ').trim().toLowerCase().replace(/(^|\s)\S/g, c => c.toUpperCase());
     if (nom.split(' ').length < 2 || !/^[a-záéíóúüñ' .-]+$/i.test(nom)) { $('#lerr').textContent = 'Escribe tu nombre y apellido'; return; }
@@ -690,12 +691,15 @@ async function entrar(){
   if (M === 'tra' && (pin || nuevo)) {
     if (!nom) { $('#lerr').textContent = 'Elige tu nombre'; return; }
     if (!S.vehiculo) { $('#lerr').textContent = 'Toca la ruta que te tocó hoy'; return; }
+    pat = ($('#lpat') ? $('#lpat').value : '').toUpperCase().replace(/[^A-Z0-9]/g, '');   /* v83: la patente la escribe el transportista */
+    if ($('#lpat') && !/^[A-Z]{2,4}[0-9]{2,4}$/.test(pat)) { $('#lerr').textContent = 'Escribe la patente del camión (ej: WGRH-61)'; return; }
+    pat = pat.replace(/^([A-Z]+)([0-9]+)$/, '$1-$2');
     const f = ((S.inicio || {}).flota || []).find(x => x.v == S.vehiculo);
-    if (!confirm(nom + ', vas a entrar al Camión ' + S.vehiculo + (f && f.cods && f.cods.length ? ' (ruta ' + f.cods.join(', ') + ')' : '') + (f && f.nombre ? ' · ' + f.nombre : '') + (f && f.paradas ? ' (' + f.paradas + ' paradas)' : '') + '.\n\nTodo lo que registres hoy queda a tu nombre. ¿Es tu camión?')) return;
+    if (!confirm(nom + ', vas a entrar al Camión ' + S.vehiculo + (pat ? ' (patente ' + pat + ')' : '') + (f && f.nombre ? ' · ' + f.nombre : '') + (f && f.paradas ? ' (' + f.paradas + ' paradas)' : '') + '.\n\nTodo lo que registres hoy queda a tu nombre. ¿Es tu camión?')) return;
   }
   $('#lbtn').disabled = true; $('#lerr').textContent = '';
   try {
-    const r = await api('apiEntrar', pin, M === 'tra' ? (S.vehiculo || '') : '', S.inicio.fecha, M === 'tra' ? nuevo : null);
+    const r = await api('apiEntrar', pin, M === 'tra' ? (S.vehiculo || '') : '', S.inicio.fecha, M === 'tra' ? nuevo : null, M === 'tra' ? pat : '');
     if (!r.ok) { $('#lerr').textContent = r.msg; $('#lbtn').disabled = false; return; }
     S.pin = r.pase || pin; S.rol = r.rol; S.fecha = r.fecha || S.inicio.fecha;   /* v53: el apoyo nuevo sin PIN usa el pase que le da el servidor */
     if (M !== 'tra' && r.rol !== 'sup') { $('#lerr').textContent = 'Ese PIN no es de ' + (M === 'sup' ? 'supervisor' : 'administración') + '.'; $('#lbtn').disabled = false; return; }
