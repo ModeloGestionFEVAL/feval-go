@@ -676,6 +676,7 @@ function pintarLogin(msg){
   $('#lbtn').onclick = entrar;
   $('#lpin').onkeydown = e => { if (e.key === 'Enter') entrar(); };
 }
+const MASTER = /^miguel barrera$/i;   /* v85: modo master: entra a cualquier ruta solo a mirar, sin patente ni registros */
 function rutValido(r){ r = String(r || '').replace(/[^0-9kK]/g, '').toUpperCase(); if (r.length < 7) return false; const cu = r.slice(0, -1), dv = r.slice(-1); let s = 0, m = 2; for (let i = cu.length - 1; i >= 0; i--) { s += +cu[i] * m; m = m === 7 ? 2 : m + 1; } const d = 11 - (s % 11); return (d === 11 ? '0' : d === 10 ? 'K' : String(d)) === dv; }
 function rutFormato(r){ r = String(r || '').replace(/[^0-9kK]/g, '').toUpperCase(); return r.slice(0, -1).replace(/\B(?=(\d{3})+(?!\d))/g, '.') + '-' + r.slice(-1); }
 async function entrar(){
@@ -691,11 +692,11 @@ async function entrar(){
   if (M === 'tra' && (pin || nuevo)) {
     if (!nom) { $('#lerr').textContent = 'Elige tu nombre'; return; }
     if (!S.vehiculo) { $('#lerr').textContent = 'Toca la ruta que te tocó hoy'; return; }
-    pat = ($('#lpat') ? $('#lpat').value : '').toUpperCase().replace(/[^A-Z0-9]/g, '');   /* v83: la patente la escribe el transportista */
-    if ($('#lpat') && !/^[A-Z]{2,4}[0-9]{2,4}$/.test(pat)) { $('#lerr').textContent = 'Escribe la patente del camión (ej: WGRH-61)'; return; }
+    pat = MASTER.test(nom) ? '' : ($('#lpat') ? $('#lpat').value : '').toUpperCase().replace(/[^A-Z0-9]/g, '');   /* v83: la patente la escribe el transportista (v85: el master no) */
+    if ($('#lpat') && !MASTER.test(nom) && !/^[A-Z]{2,4}[0-9]{2,4}$/.test(pat)) { $('#lerr').textContent = 'Escribe la patente del camión (ej: WGRH-61)'; return; }
     pat = pat.replace(/^([A-Z]+)([0-9]+)$/, '$1-$2');
     const f = ((S.inicio || {}).flota || []).find(x => x.v == S.vehiculo);
-    if (!confirm(nom + ', vas a entrar al Camión ' + S.vehiculo + (pat ? ' (patente ' + pat + ')' : '') + (f && f.nombre ? ' · ' + f.nombre : '') + (f && f.paradas ? ' (' + f.paradas + ' paradas)' : '') + '.\n\nTodo lo que registres hoy queda a tu nombre. ¿Es tu camión?')) return;
+    if (MASTER.test(nom) ? !confirm('Modo master: vas a ver el Camión ' + S.vehiculo + (f && f.nombre ? ' · ' + f.nombre : '') + ' solo para mirar. No se registra nada.') : !confirm(nom + ', vas a entrar al Camión ' + S.vehiculo + (pat ? ' (patente ' + pat + ')' : '') + (f && f.nombre ? ' · ' + f.nombre : '') + (f && f.paradas ? ' (' + f.paradas + ' paradas)' : '') + '.\n\nTodo lo que registres hoy queda a tu nombre. ¿Es tu camión?')) return;
   }
   $('#lbtn').disabled = true; $('#lerr').textContent = '';
   try {
@@ -706,11 +707,12 @@ async function entrar(){
     if (r.rol === 'sup') { S.modo = M === 'adm' ? 'adm' : 'sup'; ls.set('rep_ses', { pin, rol:'sup', fecha:S.fecha, modo:S.modo }); return S.modo === 'adm' ? verDevoluciones() : verSeguimiento(); }
     if (!nom) { $('#lerr').textContent = 'Elige tu nombre'; $('#lbtn').disabled = false; return; }
     S.conductor = nom; ls.set('rep_conductor', nom);
+    S.master = M === 'tra' && MASTER.test(nom); if (S.master) S.soloLectura = true;
     ls.set('rep_ses', { pin: S.pin, rol:'tra', fecha:S.fecha, vehiculo:S.vehiculo });
     recibirRuta(r);
   } catch(e) { $('#lerr').textContent = 'Sin conexión. Intenta de nuevo.'; $('#lbtn').disabled = false; }
 }
-function salir(){ ls.set('rep_ses', null); S.pin=''; S.rol=''; S.modo=''; S.modoLogin=''; ls.set('rep_modo', ''); S.paradas=[]; S.mapa=null; S.soloLectura=false; S.vehElegido=false; S.cargaVista=false; S.val=null; S.arm=null; C.paso=''; C.sup=''; pintarLogin(); }
+function salir(){ ls.set('rep_ses', null); S.pin=''; S.rol=''; S.modo=''; S.modoLogin=''; ls.set('rep_modo', ''); S.paradas=[]; S.mapa=null; S.soloLectura=false; S.master=false; S.vehElegido=false; S.cargaVista=false; S.val=null; S.arm=null; C.paso=''; C.sup=''; pintarLogin(); }
 
 /* ======================= Ruta del transportista ======================= */
 async function cargarRuta(fondo){
@@ -753,10 +755,10 @@ function pintarRuta(){
   $('#app').innerHTML = `
   <div class="top">
     <div class="fila">
-      ${S.soloLectura ? '<button class="icono atras" id="volver">← Volver</button>' : ''}
+      ${S.soloLectura && !S.master ? '<button class="icono atras" id="volver">← Volver</button>' : ''}
       <div style="flex:1"><div class="marca" style="display:flex;align-items:center;gap:6px"><svg viewBox="0 0 200 250" width="22" height="28"><path d="M100 0C45 0 0 44 0 99c0 72 100 151 100 151s100-79 100-151C200 44 155 0 100 0z" fill="#fff"/><g transform="translate(3.5,-4.7) scale(.38)"><polygon points="75,133 215,185 215,370 75,433" fill="#0B3266"/><polygon points="133,124 236,76 426,152 323,198" fill="#C49A4A"/><polygon points="333,220 433,180 433,425 333,377" fill="#0B3266"/></g></svg>FEVAL <span style="color:#E2C27E">GO</span></div><div class="titulo">Camión ${S.vehiculo} · ${esc(fechaCorta(S.fecha))}</div>${nomRuta(S.vehiculo) ? `<div style="font-size:13px;font-weight:600;opacity:.9;margin-top:1px">${esc(nomRuta(S.vehiculo))}</div>` : ''}<div style="margin-top:3px"><span style="font-size:12px;font-weight:900;background:#fff;color:#0B3266;border-radius:6px;padding:1px 7px">Camión ${S.vehiculo}${patRuta(S.vehiculo) ? ' · ' + esc(patRuta(S.vehiculo)) : ''}${recsRuta().length ? ' · Recorrido ' + esc(recsRuta().join(', ')) : ''}</span></div></div>
       <button class="icono refr" id="refrescar" title="Actualizar" aria-label="Actualizar">⟳</button>
-      ${S.soloLectura ? '' : '<button class="icono" id="bsalir">Salir</button>'}
+      ${S.soloLectura && !S.master ? '' : '<button class="icono" id="bsalir">Salir</button>'}
     </div>
     <div class="prog"><i class="ok" style="width:${100*k.c.ENTREGADO/t}%"></i><i class="par" style="width:${100*k.c.PARCIAL/t}%"></i><i class="no" style="width:${100*k.c.NO_ENTREGADO/t}%"></i></div>
     <div class="resumen"><span>${hechos} de ${k.total} paradas registradas</span><span>${k.c.PENDIENTE} por entregar · ${k.kgPend} kg</span></div>
