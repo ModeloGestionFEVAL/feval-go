@@ -2199,7 +2199,7 @@ async function verSeguimiento(fecha, cache){
   $('#ssalir').onclick = () => { clearInterval(timerSeg); salir(); };
   $('#sfecha').onchange = e => verSeguimiento(e.target.value);
   document.querySelectorAll('[data-vv]').forEach(b => b.onclick = () => { clearInterval(timerSeg); S.soloLectura = true; S.vehiculo = +b.dataset.vv;
-    S.condSeg = ((r.vehiculos || []).find(v => v.vehiculo == S.vehiculo) || {}).conductor || ''; S.tab = 'lista'; cargarRuta(); });
+    S.condSeg = (vv => vv && !vv.asignado ? vv.conductor || '' : '')((r.vehiculos || []).find(v => v.vehiculo == S.vehiculo)); S.tab = 'lista'; cargarRuta(); });
   clearInterval(timerSeg); timerSeg = setInterval(() => { if (S.rol === 'sup' && !S.soloLectura && !document.querySelector('.modal')) verSeguimiento(); }, 60000);
 }
 
