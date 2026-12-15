@@ -1437,7 +1437,7 @@ let R = null;
 function abrirRegistro(n){
   if (cargaPend()) { toast('Antes de entregar: valida y arma tu carga (pestaña Carga)', 3500); S.tab = 'carga'; pintarRuta(); return; }
   const p = S.paradas.find(x => x.Parada === n); if (!p) return;
-  R = { p, estado:'', motivo:'', foto:'', fotoPago:'', items:{}, noEntManual:0, forma:'', ef:0, tr:0, ch:0, nroCheque:'', ncr:0, fechaCheque:'', mf: p.cobroApp ? (p.cobro || 0) : 0 };
+  R = { p, estado:'', motivo:'', foto:'', fotoPago:'', fotosPago:[], items:{}, noEntManual:0, forma:'', ef:0, tr:0, ch:0, nroCheque:'', ncr:0, fechaCheque:'', mf: p.cobroApp ? (p.cobro || 0) : 0 };
   const m = document.createElement('div'); m.className = 'modal'; m.id = 'mreg';
   m.innerHTML = `<div class="hoja"><div class="asa"></div>
     <div class="card">
@@ -1712,11 +1712,11 @@ function pintarPago(){
   if (f === 'Vendedor') h += `<div class="val" style="background:#FFF6E0;color:#7A4B00;margin-top:8px">No cobras nada: la condición de pago es <b>cheque cobro vendedor</b> y el cheque lo retira el vendedor.
     Queda en tu liquidación como <b>Crédito</b> (${pesos(aCobrar())}) y se avisa a Cobranzas.</div>
     <label>📷 Foto de la factura donde se lea la condición de pago <span class="mini">(obligatoria)</span></label>
-    ${fotoBtns('rfpago')}<div id="rprevpago">${R.fotoPago ? `<img src="${R.fotoPago}" style="width:100%;border-radius:10px;margin-top:8px">` : ''}</div>`;
+    ${fotoBtnsPago('rfpago')}<div id="rprevpago">${prevPagoHtml()}</div>`;
   if (f === 'TrPend') h += `<div class="val" style="background:#FFF6E0;color:#7A4B00;margin-top:8px">Entregas y sigues tu ruta: <b>no esperes</b> la transferencia.
     Queda <b>POR COBRAR a tu nombre</b> (${pesos(aCobrar())}) hasta que subas el comprobante.<br>Cuando el cliente te lo mande: abre esta parada → <b>Cambiar registro</b> → Entregado → Transferencia → foto desde Galería.</div>`;
   if (f === 'Transferencia' || f === 'Cheque' || f === 'Mixto') h += `<label>📷 Foto del ${f === 'Cheque' ? 'cheque' : 'comprobante de transferencia'} <span class="mini">(obligatoria)</span></label>
-    ${fotoBtns('rfpago')}<div id="rprevpago">${R.fotoPago ? `<img src="${R.fotoPago}" style="width:100%;border-radius:10px;margin-top:8px">` : ''}</div>`;
+    ${fotoBtnsPago('rfpago')}<div id="rprevpago">${prevPagoHtml()}</div>`;
   h += '<div id="rval"></div>';
   d.innerHTML = h;
   if (f === 'Cheque' && !R.fechaCheque && !R.p.chequeAFecha) R.fechaCheque = S.fecha;
@@ -1724,7 +1724,8 @@ function pintarPago(){
   if ($('#rtr')) $('#rtr').oninput = e => { R.tr = numIn(e.target.value); validarPago(); };
   if ($('#rnch')) $('#rnch').oninput = e => { R.nroCheque = e.target.value.trim(); validarPago(); };
   if ($('#rfch')) $('#rfch').onchange = e => { R.fechaCheque = e.target.value; validarPago(); };
-  ['#rfpago','#rfpagog'].forEach(k => { if ($(k)) $(k).onchange = e => comprimir(e.target.files[0], 'fotoPago', '#rprevpago', validarPago); });
+  ['#rfpago','#rfpagog'].forEach(k => { if ($(k)) $(k).onchange = e => { const fs = [...(e.target.files || [])]; e.target.value = ''; agregarFotosPago(fs); }; });
+  enlazarQuitarPago();
   validarPago();
 }
 /** Devuelve '' si el cobro cuadra, o el texto del problema. Efectivo: exacto o con redondeo legal, ni un peso más ni menos. */
@@ -1838,6 +1839,53 @@ function avisoBloqueo(it, msg){
 function fotoBtns(id){
   return `<div class="fotob"><label for="${id}" class="btn sec">📷 Sacar foto</label><label for="${id}g" class="btn sec">🖼️ Galería</label></div>
     <input type="file" id="${id}" accept="image/*" capture="environment" class="fotoin"><input type="file" id="${id}g" accept="image/*" class="fotoin">`;
+}
+/* v87: el cliente puede pagar con varias transferencias (o cheques): se suman hasta 4 comprobantes
+   y se juntan en UNA sola imagen, una debajo de otra. El servidor recibe una foto como siempre (no cambia nada allá). */
+const MAX_COMPROB = 4;
+function fotoBtnsPago(id){
+  return `<div class="fotob"><label for="${id}" class="btn sec">📷 Sacar foto</label><label for="${id}g" class="btn sec">🖼️ Galería</label></div>
+    <input type="file" id="${id}" accept="image/*" capture="environment" class="fotoin"><input type="file" id="${id}g" accept="image/*" multiple class="fotoin">
+    <div class="mini" style="margin-top:4px">¿Pagó con varias transferencias? Agrega cada comprobante (hasta ${MAX_COMPROB}): quedan todos en una sola foto.</div>`;
+}
+function prevPagoHtml(){
+  if (!R.fotoPago) return '';
+  const n = (R.fotosPago || []).length || 1;
+  return `<img src="${R.fotoPago}" style="width:100%;border-radius:10px;margin-top:8px">
+    <div class="mini" style="margin-top:4px">${n} comprobante${n > 1 ? 's' : ''} en esta foto · <a href="#" id="rquitarpago">Quitar y empezar de nuevo</a></div>`;
+}
+function enlazarQuitarPago(){
+  const a = $('#rquitarpago'); if (!a) return;
+  a.onclick = e => { e.preventDefault(); R.fotosPago = []; R.fotoPago = ''; $('#rprevpago').innerHTML = ''; validarPago(); };
+}
+function leerImg_(file){
+  return new Promise(ok => { const img = new Image(), url = URL.createObjectURL(file);
+    img.onload = () => { const max = 1100, k = Math.min(1, max / Math.max(img.width, img.height));
+      const c = document.createElement('canvas'); c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
+      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); URL.revokeObjectURL(url); ok(c); };
+    img.onerror = () => { URL.revokeObjectURL(url); ok(null); };
+    img.src = url; });
+}
+async function agregarFotosPago(files){
+  if (!files.length) return;
+  R.fotosPago = R.fotosPago || [];
+  if (R.fotoPago && !R.fotosPago.length) {   /* ya había una foto (registro anterior): se conserva como la primera */
+    const c0 = await new Promise(ok => { const im = new Image(); im.onload = () => { const c = document.createElement('canvas'); c.width = im.width; c.height = im.height; c.getContext('2d').drawImage(im, 0, 0); ok(c); }; im.onerror = () => ok(null); im.src = R.fotoPago; });
+    if (c0) R.fotosPago.push(c0);
+  }
+  for (const f of files) { if (R.fotosPago.length >= MAX_COMPROB) { toast('Máximo ' + MAX_COMPROB + ' comprobantes por parada'); break; } const c = await leerImg_(f); if (c) R.fotosPago.push(c); }
+  const L = R.fotosPago; if (!L.length) return;
+  if (L.length === 1) R.fotoPago = L[0].toDataURL('image/jpeg', 0.6);
+  else {
+    const W = 900, sep = 14, alto = L.reduce((a, c) => a + Math.round(c.height * W / c.width), 0) + sep * (L.length - 1);
+    const k = Math.min(1, 5200 / alto), out = document.createElement('canvas');
+    out.width = Math.round(W * k); out.height = Math.round(alto * k);
+    const g = out.getContext('2d'); g.fillStyle = '#1D2433'; g.fillRect(0, 0, out.width, out.height);
+    let y = 0; L.forEach(c => { const h = Math.round(c.height * W / c.width * k); g.drawImage(c, 0, y, out.width, h); y += h + Math.round(sep * k); });
+    R.fotoPago = out.toDataURL('image/jpeg', 0.6);
+  }
+  if ($('#rprevpago')) { $('#rprevpago').innerHTML = prevPagoHtml(); enlazarQuitarPago(); }
+  validarPago();
 }
 function comprimir(file, campo, prev, cb){
   campo = campo || 'foto'; prev = prev || '#rprev';
