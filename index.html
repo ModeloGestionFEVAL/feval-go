@@ -1508,14 +1508,23 @@ function pintarParcial(){
     return;
   }
   if (!R.fc) R.fc = {}; if (!R.cm) R.cm = {};
-  el.innerHTML = `<label>Toca cada producto que NO llegó completo al cliente</label>
+  /* v88: parada con varias facturas: marcar una factura completa de un toque (no vino en el camión / el cliente no la quiso) */
+  const docs = [...new Set(its.map(it => it.d).filter(Boolean))];
+  const docSel = d => its.every((it, i) => it.d !== d || (R.items[i] >= it.q));
+  const bloqueDocs = docs.length > 1 ? `<label>¿Una factura completa no se entregó?</label>
+    <div class="mini" style="margin:-4px 0 6px">Toca la que corresponda y se marcan todos sus productos.</div>
+    ${docs.map(d => { const tot = its.reduce((a, it) => a + (it.d === d ? it.t : 0), 0), sel = docSel(d), nv = sel && its.every((it, i) => it.d !== d || R.fc[i]);
+      return `<div class="card" style="padding:10px 12px;margin:0 0 8px"><b>Factura N° ${esc(d)}</b> · ${its.filter(it => it.d === d).length} prod. · ${pesos(tot)}
+        <div class="pqm" style="margin-top:6px"><button data-docnv="${esc(d)}" class="${sel && nv ? 'on' : ''}">No vino en el camión<small>faltó en la carga, no vuelve</small></button>
+        <button data-docrc="${esc(d)}" class="${sel && !nv ? 'on' : ''}">El cliente no la quiso<small>vuelve a bodega</small></button></div></div>`; }).join('')}` : '';
+  el.innerHTML = bloqueDocs + `<label>${docs.length > 1 ? 'O toca cada producto que NO llegó completo al cliente' : 'Toca cada producto que NO llegó completo al cliente'}</label>
     <div class="mini" style="margin:-4px 0 8px">Si entregaste una parte (ej.: la factura dice 15 y entregaste 10), toca el producto y anota cuántas entregaste. Los packs se abren por producto.</div>
     <div class="items">${its.map((it, i) => {
     const q = R.items[i], cs = compsDe(it), pu = it.q ? it.t / it.q : 0, falt = R.cm[i] || [];
     const nf = falt.reduce((a, x) => a + (x || 0), 0), esPack = cs.length > 1 || cs[0].u > 1;
     return `<div class="it ${q ? (q >= it.q ? 'x' : 'px') : ''}" data-it="${i}" style="flex-wrap:wrap">
       <span class="bx">${q ? '✕' : ''}</span>
-      <div class="nm">${esc(it.n)}<small>Factura: ${it.q} un · ${pesos(it.t)}${esPack ? ' · trae ' + cs.map(c => c.u * it.q + ' ' + esc(c.n || 'un')).join(' + ') : ''}</small></div>
+      <div class="nm">${esc(it.n)}<small>${docs.length > 1 && it.d ? 'N° ' + esc(it.d) + ' · ' : ''}Factura: ${it.q} un · ${pesos(it.t)}${esPack ? ' · trae ' + cs.map(c => c.u * it.q + ' ' + esc(c.n || 'un')).join(' + ') : ''}</small></div>
       ${q ? `<div class="pq" data-noclick="1">
         ${cs.map((c, j) => { const U = c.u * it.q, ent = U - (falt[j] || 0);
           return `<div class="pqf">${cs.length > 1 ? `<span class="pqc">${esc(c.n)}</span>` : `<span>${esPack ? '¿Cuántas unidades entregaste?' : '¿Cuántas entregaste?'}</span>`}
@@ -1543,6 +1552,13 @@ function pintarParcial(){
   el.querySelectorAll('[data-mas]').forEach(b => b.onclick = () => fijar(+b.dataset.mas, +b.dataset.j, entDe(+b.dataset.mas, +b.dataset.j) + 1));
   el.querySelectorAll('[data-ent]').forEach(inp => inp.onchange = () => fijar(+inp.dataset.ent, +inp.dataset.j, inp.value));
   el.querySelectorAll('[data-fc]').forEach(b => b.onclick = () => { const i = +b.dataset.fc; if (b.dataset.v === '1') R.fc[i] = true; else delete R.fc[i]; pintarParcial(); });
+  const marcarDoc = (d, nv) => { const ya = docSel(d) && its.every((it, i) => it.d !== d || !!R.fc[i] === nv);
+    its.forEach((it, i) => { if (it.d !== d) return;
+      if (ya) { delete R.items[i]; delete R.fc[i]; delete R.cm[i]; }
+      else { R.cm[i] = compsDe(it).map(c => c.u * it.q); R.items[i] = it.q; if (nv) R.fc[i] = true; else delete R.fc[i]; } });
+    pintarParcial(); pintarPago(); };
+  el.querySelectorAll('[data-docnv]').forEach(b => b.onclick = () => marcarDoc(b.dataset.docnv, true));
+  el.querySelectorAll('[data-docrc]').forEach(b => b.onclick = () => marcarDoc(b.dataset.docrc, false));
 }
 /* v15: abre un pack en sus productos. "PK 10 Triton Vainilla + 5 Triton Chocolate +15%" = 10 Triton Vainilla y 5 Triton Chocolate.
    Si no se puede leer, el producto se cuenta como viene en la factura. */
