@@ -2542,16 +2542,16 @@ function pintarMotivos(){
     b.disabled = false; b.textContent = '⬇️ Descargar planilla (Excel)'; };
 }
 /* ======================= v93: Entregadas + informe del día (administración) ======================= */
-S.inf = { fecha: '', data: null, est: 'ENTREGADO', veh: 0, q: '', abierto: {} };
+S.inf = { fecha: '', data: null, est: 'ENTREGADO', veh: 0, q: '', abierto: {}, modo: 'reparto' };
 const INF_EST = { ENTREGADO: ['Entregadas', '✅'], PARCIAL: ['Parciales', '⚠️'], NO_ENTREGADO: ['Rechazadas', '❌'], PENDIENTE: ['Pendientes', '⏳'], TODAS: ['Todas', '📋'] };
 const infEstTxt = e => ({ ENTREGADO: 'Entregada', PARCIAL: 'Parcial', NO_ENTREGADO: 'Rechazada', PENDIENTE: 'Pendiente' }[e] || e);
 const infMonto = (f, est) => est === 'PARCIAL' ? f.ent : est === 'NO_ENTREGADO' ? f.no : f.monto;
 async function verEntregadas(recargar){
   clearInterval(timerSeg); clearInterval(dpTimer);
   const I = S.inf; if (!I.fecha) I.fecha = S.fecha;
-  if (!I.data || recargar || I.data.fecha !== I.fecha) {
+  if (!I.data || recargar || I.data.fecha !== I.fecha || (I.data.modo || 'reparto') !== I.modo) {
     $('#app').innerHTML = `<div class="top"><div class="fila"><div style="flex:1">${MARCA_GO}<div class="titulo">Facturas del día</div></div></div></div><div class="vacio">Cargando…</div>`; ponerBarra('ent');
-    let r; try { r = await api('apiInformeDia', S.pin, I.fecha); } catch (e) { r = { ok: false, msg: (e && e.message) || 'Sin conexión' }; }
+    let r; try { r = await api('apiInformeDia', S.pin, I.fecha, I.modo); } catch (e) { r = { ok: false, msg: (e && e.message) || 'Sin conexión' }; }
     if (!r || !r.ok) { const v = $('#app').querySelector('.vacio'); if (v) v.textContent = (r && /no permitid/i.test(r.msg || '')) ? 'Falta publicar el servidor v61 para ver este informe.' : ((r && r.msg) || 'No se pudo cargar'); return; }
     I.data = r; I.abierto = {};
   }
@@ -2571,7 +2571,10 @@ function pintarEntregadas(){
   const I = S.inf, r = I.data, F = infFiltradas(), T = infTotales(r.filas.filter(f => !I.veh || f.veh === I.veh));
   const tot = F.reduce((a, f) => a + infMonto(f, I.est === 'TODAS' ? 'TODAS' : f.est), 0), clientes = new Set(F.map(f => f.rut || f.cli)).size;
   const vehs = [...new Set(r.filas.map(f => f.veh))].sort((a, b) => a - b);
-  const porV = {}; F.forEach(f => { const o = porV[f.veh] = porV[f.veh] || { ruta: f.ruta, cond: f.cond, n: 0, m: 0, filas: [] }; o.n++; o.m += infMonto(f, I.est === 'TODAS' ? 'TODAS' : f.est); o.filas.push(f); if (!o.cond && f.cond) o.cond = f.cond; });
+  const porV = {}; F.forEach(f => { const k = (f.frep || r.fecha) + '|' + f.veh, o = porV[k] = porV[k] || { veh: f.veh, frep: f.frep || r.fecha, ruta: f.ruta, cond: f.cond, liq: f.liq, n: 0, m: 0, filas: [] }; o.n++; o.m += infMonto(f, I.est === 'TODAS' ? 'TODAS' : f.est); o.filas.push(f); if (!o.cond && f.cond) o.cond = f.cond; });
+  const fac = I.modo === 'factura', claves = Object.keys(porV).sort((a, b) => (porV[a].frep !== r.fecha) - (porV[b].frep !== r.fecha) || porV[a].frep.localeCompare(porV[b].frep) || porV[a].veh - porV[b].veh);
+  const fc = d => String(d || '').slice(8, 10) + '-' + String(d || '').slice(5, 7);
+  const nMov = F.filter(f => f.frep && f.frep !== r.fecha).length;
   const pct = (a, b) => b ? Math.round(100 * a / b) + '%' : '0%';
   $('#app').innerHTML = `
   <div class="top"><div class="fila"><div style="flex:1">${MARCA_GO}<div class="titulo">Facturas del día</div></div>
@@ -2579,12 +2582,15 @@ function pintarEntregadas(){
     <div class="resumen"><span>${esc(fechaLarga(r.fecha))}</span><span>Act. ${esc(r.actualizado || '')}</span></div></div>
   <div class="cont" style="padding-bottom:90px">
     <div class="card">
-      <div class="mofil"><div><label style="margin-top:0">Día</label><input type="date" id="infecha" value="${esc(I.fecha)}"></div>
+      <label style="margin-top:0">Ver por</label>
+      <div class="seg3" style="grid-template-columns:1fr 1fr;margin:4px 0 10px">${[['reparto', '🚚 Día de reparto'], ['factura', '🧾 Día de factura']].map(([k, t]) => `<button data-imodo="${k}" class="${I.modo === k ? 'on' : ''}">${t}</button>`).join('')}</div>
+      <div class="mofil"><div><label style="margin-top:0">${fac ? 'Facturas del día' : 'Día de reparto'}</label><input type="date" id="infecha" value="${esc(I.fecha)}"></div>
         <div><label style="margin-top:0">Camión</label><select id="inveh"><option value="0">Todos</option>${vehs.map(v => `<option value="${v}" ${v === I.veh ? 'selected' : ''}>Camión ${v}</option>`).join('')}</select></div></div>
       <div class="seg3">${Object.keys(INF_EST).map(k => `<button data-ie="${k}" class="${I.est === k ? 'on' : ''}">${INF_EST[k][1]} ${INF_EST[k][0]}</button>`).join('')}</div>
       <label>🔎 Buscar</label><input id="inq" type="search" autocomplete="off" value="${esc(I.q || '')}" placeholder="Cliente, RUT, factura o chofer">
     </div>
-    <div class="grupo">Resumen del día${I.veh ? ' · Camión ' + I.veh : ''}</div>
+    ${fac ? `<div class="mini" style="margin:-4px 2px 10px">Todas las facturas del ${esc(fechaCorta(r.fecha))}, también las que se repartieron otro día (reprogramadas o reenviadas). Cada factura sale <b>una sola vez</b>, con su último estado. La plata se cierra en la liquidación del camión y día en que se repartió.</div>` : ''}
+    <div class="grupo">${fac ? 'Facturas del ' + esc(fechaCorta(r.fecha)) : 'Resumen del día'}${I.veh ? ' · Camión ' + I.veh : ''}</div>
     <div class="card" style="padding:6px 12px"><table class="vtab"><tr><th>Estado</th><th class="n">Facturas</th><th class="n">Monto</th><th class="n">%</th></tr>
       ${['ENTREGADO', 'PARCIAL', 'NO_ENTREGADO', 'PENDIENTE'].map(k => `<tr><td>${INF_EST[k][1]} ${INF_EST[k][0]}${k === 'PARCIAL' ? ' <span class="mini">(lo entregado)</span>' : k === 'NO_ENTREGADO' ? ' <span class="mini">(lo devuelto)</span>' : ''}</td><td class="n"><b>${T[k].n}</b></td><td class="n">${pesos(T[k].m)}</td><td class="n">${pct(T[k].n, T.n)}</td></tr>`).join('')}
       <tr><td><b>Total del día</b></td><td class="n"><b>${T.n}</b></td><td class="n"><b>${pesos(T.monto)}</b></td><td class="n"></td></tr>
@@ -2592,11 +2598,12 @@ function pintarEntregadas(){
     <div class="kpis"><div><span>Facturas</span><b>${F.length}</b></div><div><span>Monto</span><b>${pesos(tot)}</b></div><div><span>Clientes</span><b>${clientes}</b></div></div>
     <div class="grupo">${INF_EST[I.est][1]} ${INF_EST[I.est][0]} por camión</div>
     ${Object.keys(porV).length ? `<div class="card" style="padding:6px 12px"><table class="vtab"><tr><th>Camión</th><th class="n">Fact.</th><th class="n">Monto</th></tr>
-      ${Object.keys(porV).sort((a, b) => a - b).map(v => { const o = porV[v], ab = I.abierto[v] || !!I.q;
-        return `<tr class="vh" data-iv="${v}"><td><b>${ab ? '▾' : '▸'} Camión ${v}</b><div class="mini">${esc(o.ruta || '')}${o.cond ? ' · ' + esc(o.cond) : ''}</div></td><td class="n"><b>${o.n}</b></td><td class="n">${pesos(o.m)}</td></tr>`
+      ${claves.map((v, ix) => { const o = porV[v], ab = I.abierto[v] || !!I.q, otro = o.frep !== r.fecha;
+        const sep = fac && nMov && (ix === 0 || (otro && porV[claves[ix - 1]].frep === r.fecha)) ? `<tr><td colspan="3" style="padding-top:10px"><b>${otro ? '↪ Movidas a otro día' : 'Repartidas el mismo día'}</b></td></tr>` : '';
+        return sep + `<tr class="vh" data-iv="${v}"${otro ? ' style="background:#FFF6E0"' : ''}><td><b>${ab ? '▾' : '▸'} Camión ${o.veh}</b>${otro ? ` <span class="mini" style="color:#7A4B00"><b>repartidas el ${fc(o.frep)}</b></span>` : ''}<div class="mini">${esc(o.ruta || '')}${o.cond ? ' · ' + esc(o.cond) : ''}<br>${o.liq ? '✓ liquidada ' + esc(o.liq) : '⏳ liquidación sin cerrar'}</div></td><td class="n"><b>${o.n}</b></td><td class="n">${pesos(o.m)}</td></tr>`
           + (ab ? o.filas.map(f => `<tr class="det"><td colspan="3">P${f.par} · <b>Fact. ${esc(f.fac || f.ped)}</b> · ${esc(f.cli)}<br>
             ${I.est === 'TODAS' ? INF_EST[f.est] ? INF_EST[f.est][1] + ' ' + infEstTxt(f.est) + ' · ' : '' : ''}<b>${pesos(f.monto)}</b>${f.est === 'PARCIAL' ? ' · entregado ' + pesos(f.ent) + ' · devuelto ' + pesos(f.no) : ''}
-            ${f.forma ? ' · ' + esc(f.forma) : f.est === 'PENDIENTE' && f.cpago ? ' · cond. ' + esc(f.cpago) : ''}${f.hora ? ' · ' + esc(f.hora) : ''}${f.mot ? '<br>Motivo: ' + esc(f.mot) : ''}</td></tr>`).join('') : '');
+            ${f.forma ? ' · ' + esc(f.forma) : f.est === 'PENDIENTE' && f.cpago ? ' · cond. ' + esc(f.cpago) : ''}${f.hora ? ' · ' + esc(f.hora) : ''}${f.mot ? '<br>Motivo: ' + esc(f.mot) : ''}${!fac && f.mov ? `<br><span style="color:#7A4B00">↪ Factura del ${fc(f.ffac)}</span>` : ''}${(f.hist || []).map(h => `<br><span class="mini">Antes: ${fc(h.f)} · Camión ${h.veh} P${h.par} · ${infEstTxt(h.est)}</span>`).join('')}</td></tr>`).join('') : '');
       }).join('')}</table></div>` : '<div class="vacio">No hay facturas con este filtro.</div>'}
     <button class="btn sec" id="inxls">⬇️ Descargar informe del día (Excel)</button>
     <div class="mini" style="text-align:center;margin-top:8px">El Excel trae todas las facturas del día con camión, chofer, cliente y estado. Contiene datos de clientes de FEVAL: no reenviar fuera de FEVAL.</div>
@@ -2606,6 +2613,7 @@ function pintarEntregadas(){
   $('#insalir').onclick = salir;
   $('#infecha').onchange = e => { if (!e.target.value) return; I.fecha = e.target.value; I.veh = 0; verEntregadas(true); };
   $('#inveh').onchange = e => { I.veh = +e.target.value; I.abierto = {}; pintarEntregadas(); };
+  document.querySelectorAll('[data-imodo]').forEach(b => b.onclick = () => { if (I.modo === b.dataset.imodo) return; I.modo = b.dataset.imodo; I.veh = 0; I.abierto = {}; verEntregadas(true); });
   document.querySelectorAll('[data-ie]').forEach(b => b.onclick = () => { I.est = b.dataset.ie; I.abierto = {}; pintarEntregadas(); });
   document.querySelectorAll('[data-iv]').forEach(b => b.onclick = () => { const v = b.dataset.iv; if (I.abierto[v]) delete I.abierto[v]; else I.abierto[v] = 1; pintarEntregadas(); });
   const q = $('#inq'); let tq = null;
@@ -2622,7 +2630,7 @@ async function planillaInforme(){
   const hoja = (nombre, anchos, sub) => { const ws = wb.addWorksheet(nombre, { pageSetup: { paperSize: 9, orientation: 'landscape', fitToPage: true, fitToWidth: 1, fitToHeight: 0 }, views: [{ state: 'frozen', ySplit: 4, showGridLines: false }] });
     ws.columns = anchos.map(w => ({ width: w })); const n = anchos.length;
     ws.mergeCells(1, 1, 1, n); ws.mergeCells(2, 1, 2, n); ws.mergeCells(3, 1, 3, n);
-    ws.getCell(1, 1).value = 'FEVAL GO · Informe del día · ' + fechaLarga(r.fecha); ws.getCell(1, 1).font = { name: 'Arial', size: 15, bold: true, color: { argb: 'FFFFFFFF' } };
+    ws.getCell(1, 1).value = 'FEVAL GO · ' + (r.modo === 'factura' ? 'Facturas del ' : 'Informe del día · ') + fechaLarga(r.fecha); ws.getCell(1, 1).font = { name: 'Arial', size: 15, bold: true, color: { argb: 'FFFFFFFF' } };
     ws.getCell(2, 1).value = sub; ws.getCell(2, 1).font = { name: 'Arial', size: 10.5, color: { argb: 'FFE9D7A8' } };
     ws.getCell(3, 1).value = 'Generado ' + new Date().toLocaleString('es-CL') + ' (datos al ' + (r.actualizado || '') + ') · Contiene datos de clientes de FEVAL: no reenviar fuera de FEVAL.'; ws.getCell(3, 1).font = { name: 'Arial', size: 9, italic: true, color: { argb: 'FFB9C8E3' } };
     [1, 2, 3].forEach(k => { for (let c = 1; c <= n; c++) ws.getCell(k, c).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: AZ } }; });
@@ -2640,27 +2648,28 @@ async function planillaInforme(){
   };
   const sumF = (L, k) => L.reduce((a, f) => a + (f[k] || 0), 0);
   // Resumen por camión
-  const vehs = [...new Set(F.map(f => f.veh))].sort((a, b) => a - b);
-  const R = vehs.map(v => { const L = F.filter(f => f.veh === v), c = e => L.filter(f => f.est === e);
-    return [v, (L[0] && L[0].ruta) || '', (L.find(f => f.cond) || {}).cond || '', L.length, sumF(L, 'monto'),
+  const fx = d => String(d || '').split('-').reverse().join('-');
+  const vehs = [...new Set(F.map(f => (f.frep || r.fecha) + '|' + f.veh))].sort();
+  const R = vehs.map(v => { const L = F.filter(f => (f.frep || r.fecha) + '|' + f.veh === v), c = e => L.filter(f => f.est === e);
+    return [L[0].veh, fx(L[0].frep || r.fecha), L[0].liq ? 'Cerrada ' + L[0].liq : 'Sin cerrar', (L[0] && L[0].ruta) || '', (L.find(f => f.cond) || {}).cond || '', L.length, sumF(L, 'monto'),
       c('ENTREGADO').length, sumF(c('ENTREGADO'), 'monto'), c('PARCIAL').length, sumF(c('PARCIAL'), 'ent'), c('NO_ENTREGADO').length, sumF(c('NO_ENTREGADO'), 'no'),
       c('PENDIENTE').length, sumF(c('PENDIENTE'), 'monto'), sumF(L, 'ent'), sumF(L, 'ef'), sumF(L, 'tr'), sumF(L, 'ch')]; });
-  const tot = ['Total', '', ''].concat(R[0] ? R[0].slice(3).map((_, k) => R.reduce((a, x) => a + x[k + 3], 0)) : []);
-  const ws1 = hoja('Resumen', [8, 30, 24, 9, 14, 10, 14, 9, 14, 10, 14, 10, 14, 15, 14, 14, 12], 'Resumen por camión · ' + F.length + ' facturas');
-  tabla(ws1, ['Camión', 'Ruta', 'Chofer', 'Facturas', 'Monto facturas', 'Entregadas', 'Monto entregadas', 'Parciales', 'Entregado en parciales', 'Rechazadas', 'Monto rechazado', 'Pendientes', 'Monto pendiente', 'Venta entregada', 'Efectivo', 'Transferencia', 'Cheque'],
-    R, ['n', '', '', 'n', 'clp', 'n', 'clp', 'n', 'clp', 'n', 'clp', 'n', 'clp', 'clp', 'clp', 'clp', 'clp'], tot);
+  const tot = ['Total', '', '', '', ''].concat(R[0] ? R[0].slice(5).map((_, k) => R.reduce((a, x) => a + x[k + 5], 0)) : []);
+  const ws1 = hoja('Resumen', [8, 11, 16, 30, 24, 9, 14, 10, 14, 9, 14, 10, 14, 10, 14, 15, 14, 14, 12], 'Resumen por camión y día de reparto · ' + F.length + ' facturas');
+  tabla(ws1, ['Camión', 'Día reparto', 'Liquidación', 'Ruta', 'Chofer', 'Facturas', 'Monto facturas', 'Entregadas', 'Monto entregadas', 'Parciales', 'Entregado en parciales', 'Rechazadas', 'Monto rechazado', 'Pendientes', 'Monto pendiente', 'Venta entregada', 'Efectivo', 'Transferencia', 'Cheque'],
+    R, ['n', '', '', '', '', 'n', 'clp', 'n', 'clp', 'n', 'clp', 'n', 'clp', 'n', 'clp', 'clp', 'clp', 'clp', 'clp'], tot);
   // Detalle de todas las facturas con estado
-  const cab = ['Camión', 'Ruta', 'Chofer', 'Parada', 'Factura', 'Pedido', 'Cliente', 'RUT', 'Comuna', 'Vendedor', 'Estado', 'Monto factura', 'Entregado', 'No entregado', 'Forma de pago', 'Efectivo', 'Transferencia', 'Cheque', 'Motivo', 'Hora'];
-  const fmt = ['n', '', '', 'n', '', '', '', '', '', '', '', 'clp', 'clp', 'clp', '', 'clp', 'clp', 'clp', '', ''];
-  const fila = f => [f.veh, f.ruta, f.cond, f.par, f.fac || f.ped, f.ped, f.cli, f.rut, f.com, f.vend, infEstTxt(f.est), f.monto, f.ent, f.no, f.forma || (f.est === 'PENDIENTE' ? 'cond. ' + f.cpago : ''), f.ef, f.tr, f.ch, f.mot, f.hora];
-  const totD = L => ['Total', '', '', '', '', '', L.length + ' facturas', '', '', '', '', sumF(L, 'monto'), sumF(L, 'ent'), sumF(L, 'no'), '', sumF(L, 'ef'), sumF(L, 'tr'), sumF(L, 'ch'), '', ''];
-  const anchos = [8, 26, 22, 7, 11, 11, 32, 13, 16, 20, 12, 13, 13, 13, 20, 12, 13, 11, 26, 7];
+  const cab = ['Día factura', 'Día reparto', 'Camión', 'Ruta', 'Chofer', 'Parada', 'Factura', 'Pedido', 'Cliente', 'RUT', 'Comuna', 'Vendedor', 'Estado', 'Monto factura', 'Entregado', 'No entregado', 'Forma de pago', 'Efectivo', 'Transferencia', 'Cheque', 'Motivo', 'Hora', 'Liquidación', 'Intentos anteriores'];
+  const fmt = ['', '', 'n', '', '', 'n', '', '', '', '', '', '', '', 'clp', 'clp', 'clp', '', 'clp', 'clp', 'clp', '', '', '', ''];
+  const fila = f => [fx(f.ffac || r.fecha), fx(f.frep || r.fecha), f.veh, f.ruta, f.cond, f.par, f.fac || f.ped, f.ped, f.cli, f.rut, f.com, f.vend, infEstTxt(f.est), f.monto, f.ent, f.no, f.forma || (f.est === 'PENDIENTE' ? 'cond. ' + f.cpago : ''), f.ef, f.tr, f.ch, f.mot, f.hora, f.liq ? 'Cerrada ' + f.liq : 'Sin cerrar', (f.hist || []).map(h => fx(h.f) + ' C' + h.veh + ' P' + h.par + ' ' + infEstTxt(h.est)).join(' · ')];
+  const totD = L => ['Total', '', '', '', '', '', '', '', L.length + ' facturas', '', '', '', '', sumF(L, 'monto'), sumF(L, 'ent'), sumF(L, 'no'), '', sumF(L, 'ef'), sumF(L, 'tr'), sumF(L, 'ch'), '', '', '', ''];
+  const anchos = [11, 11, 8, 26, 22, 7, 11, 11, 32, 13, 16, 20, 12, 13, 13, 13, 20, 12, 13, 11, 26, 7, 16, 30];
   const E = F.filter(f => f.est === 'ENTREGADO');
   tabla(hoja('Entregadas', anchos, 'Solo facturas entregadas completas · ' + E.length + ' facturas'), cab, E.map(fila), fmt, totD(E));
-  tabla(hoja('Todas con estado', anchos, 'Todas las facturas del día con su estado · ' + F.length + ' facturas'), cab, F.map(fila), fmt, totD(F));
+  tabla(hoja('Todas con estado', anchos, (r.modo === 'factura' ? 'Facturas del día con su último estado (también las repartidas otro día) · ' : 'Todas las facturas del día con su estado · ') + F.length + ' facturas'), cab, F.map(fila), fmt, totD(F));
   const buf = await wb.xlsx.writeBuffer();
   const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([buf], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }));
-  a.download = 'FEVAL GO Informe del dia ' + r.fecha + '.xlsx';
+  a.download = 'FEVAL GO ' + (r.modo === 'factura' ? 'Facturas del ' : 'Informe del dia ') + r.fecha + '.xlsx';
   document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 4000);
 }
 /* v41: planilla Excel con formato (encabezado azul FEVAL, filtros, montos, totales) */
