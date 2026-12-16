@@ -2571,8 +2571,16 @@ function pintarEntregadas(){
   const I = S.inf, r = I.data, F = infFiltradas(), T = infTotales(r.filas.filter(f => !I.veh || f.veh === I.veh));
   const tot = F.reduce((a, f) => a + infMonto(f, I.est === 'TODAS' ? 'TODAS' : f.est), 0), clientes = new Set(F.map(f => f.rut || f.cli)).size;
   const vehs = [...new Set(r.filas.map(f => f.veh))].sort((a, b) => a - b);
-  const porV = {}; F.forEach(f => { const k = (f.frep || r.fecha) + '|' + f.veh, o = porV[k] = porV[k] || { veh: f.veh, frep: f.frep || r.fecha, ruta: f.ruta, cond: f.cond, liq: f.liq, n: 0, m: 0, filas: [] }; o.n++; o.m += infMonto(f, I.est === 'TODAS' ? 'TODAS' : f.est); o.filas.push(f); if (!o.cond && f.cond) o.cond = f.cond; });
-  const fac = I.modo === 'factura', claves = Object.keys(porV).sort((a, b) => (porV[a].frep !== r.fecha) - (porV[b].frep !== r.fecha) || porV[a].frep.localeCompare(porV[b].frep) || porV[a].veh - porV[b].veh);
+  const fac = I.modo === 'factura';
+  /* v95: por día de factura se agrupa por CAMIÓN DE ORIGEN (como los papeles de Francisco); cada factura dice dónde terminó */
+  const fueOtro = f => (f.frep || r.fecha) !== r.fecha || (f.oveh && String(f.oveh) !== String(f.veh));
+  const porV = {}; F.forEach(f => {
+    const ov = fac ? (f.oveh || f.veh) : f.veh, k = fac ? 'o|' + ov : (f.frep || r.fecha) + '|' + f.veh;
+    const o = porV[k] = porV[k] || { veh: ov, frep: fac ? r.fecha : (f.frep || r.fecha), ruta: fac ? (f.oruta || '') : f.ruta, cond: '', liq: '', mismo: 0, mov: 0, dest: {}, n: 0, m: 0, filas: [] };
+    o.n++; o.m += infMonto(f, I.est === 'TODAS' ? 'TODAS' : f.est); o.filas.push(f);
+    if (fac && fueOtro(f)) { o.mov++; const dk = 'camión ' + f.veh + ' del ' + String(f.frep).slice(8, 10) + '-' + String(f.frep).slice(5, 7); o.dest[dk] = (o.dest[dk] || 0) + 1; }
+    else { o.mismo++; if (!o.cond && f.cond) o.cond = f.cond; if (!o.liq && f.liq) o.liq = f.liq; if (!o.ruta && f.ruta) o.ruta = f.ruta; } });
+  const claves = Object.keys(porV).sort((a, b) => (porV[a].frep !== r.fecha) - (porV[b].frep !== r.fecha) || porV[a].frep.localeCompare(porV[b].frep) || Number(porV[a].veh) - Number(porV[b].veh));
   const fc = d => String(d || '').slice(8, 10) + '-' + String(d || '').slice(5, 7);
   const nMov = F.filter(f => f.frep && f.frep !== r.fecha).length;
   const pct = (a, b) => b ? Math.round(100 * a / b) + '%' : '0%';
@@ -2599,11 +2607,13 @@ function pintarEntregadas(){
     <div class="grupo">${INF_EST[I.est][1]} ${INF_EST[I.est][0]} por camión</div>
     ${Object.keys(porV).length ? `<div class="card" style="padding:6px 12px"><table class="vtab"><tr><th>Camión</th><th class="n">Fact.</th><th class="n">Monto</th></tr>
       ${claves.map((v, ix) => { const o = porV[v], ab = I.abierto[v] || !!I.q, otro = o.frep !== r.fecha;
-        const sep = fac && nMov && (ix === 0 || (otro && porV[claves[ix - 1]].frep === r.fecha)) ? `<tr><td colspan="3" style="padding-top:10px"><b>${otro ? '↪ Movidas a otro día' : 'Repartidas el mismo día'}</b></td></tr>` : '';
-        return sep + `<tr class="vh" data-iv="${v}"${otro ? ' style="background:#FFF6E0"' : ''}><td><b>${ab ? '▾' : '▸'} Camión ${o.veh}</b>${otro ? ` <span class="mini" style="color:#7A4B00"><b>repartidas el ${fc(o.frep)}</b></span>` : ''}<div class="mini">${esc(o.ruta || '')}${o.cond ? ' · ' + esc(o.cond) : ''}<br>${o.liq ? '✓ liquidada ' + esc(o.liq) : '⏳ liquidación sin cerrar'}</div></td><td class="n"><b>${o.n}</b></td><td class="n">${pesos(o.m)}</td></tr>`
+        const cab = fac
+          ? `<div class="mini">${esc(o.ruta || '')}${o.cond ? ' · ' + esc(o.cond) : ''}<br>${o.mismo} repartida${o.mismo === 1 ? '' : 's'} el ${fc(r.fecha)}${o.mismo ? (o.liq ? ' · ✓ liquidada ' + esc(o.liq) : ' · ⏳ liquidación sin cerrar') : ''}${o.mov ? `<br><span style="color:#7A4B00">↪ ${o.mov} movida${o.mov === 1 ? '' : 's'}: ${Object.keys(o.dest).map(d => o.dest[d] + ' al ' + d).join(', ')}</span>` : ''}</div>`
+          : `<div class="mini">${esc(o.ruta || '')}${o.cond ? ' · ' + esc(o.cond) : ''}<br>${o.liq ? '✓ liquidada ' + esc(o.liq) : '⏳ liquidación sin cerrar'}</div>`;
+        return `<tr class="vh" data-iv="${v}"${fac && o.mov && !o.mismo ? ' style="background:#FFF6E0"' : ''}><td><b>${ab ? '▾' : '▸'} Camión ${esc(String(o.veh))}</b>${!fac && otro ? ` <span class="mini" style="color:#7A4B00"><b>repartidas el ${fc(o.frep)}</b></span>` : ''}${cab}</td><td class="n"><b>${o.n}</b></td><td class="n">${pesos(o.m)}</td></tr>`
           + (ab ? o.filas.map(f => `<tr class="det"><td colspan="3">P${f.par} · <b>Fact. ${esc(f.fac || f.ped)}</b> · ${esc(f.cli)}<br>
             ${I.est === 'TODAS' ? INF_EST[f.est] ? INF_EST[f.est][1] + ' ' + infEstTxt(f.est) + ' · ' : '' : ''}<b>${pesos(f.monto)}</b>${f.est === 'PARCIAL' ? ' · entregado ' + pesos(f.ent) + ' · devuelto ' + pesos(f.no) : ''}
-            ${f.forma ? ' · ' + esc(f.forma) : f.est === 'PENDIENTE' && f.cpago ? ' · cond. ' + esc(f.cpago) : ''}${f.hora ? ' · ' + esc(f.hora) : ''}${f.mot ? '<br>Motivo: ' + esc(f.mot) : ''}${!fac && f.mov ? `<br><span style="color:#7A4B00">↪ Factura del ${fc(f.ffac)}</span>` : ''}${(f.hist || []).map(h => `<br><span class="mini">Antes: ${fc(h.f)} · Camión ${h.veh} P${h.par} · ${infEstTxt(h.est)}</span>`).join('')}</td></tr>`).join('') : '');
+            ${f.forma ? ' · ' + esc(f.forma) : f.est === 'PENDIENTE' && f.cpago ? ' · cond. ' + esc(f.cpago) : ''}${f.hora ? ' · ' + esc(f.hora) : ''}${f.mot ? '<br>Motivo: ' + esc(f.mot) : ''}${!fac && f.mov ? `<br><span style="color:#7A4B00">↪ Factura del ${fc(f.ffac)}${f.oveh ? ' · camión ' + esc(String(f.oveh)) + (f.oruta ? ' (' + esc(f.oruta) + ')' : '') : ''}</span>` : ''}${fac && fueOtro(f) ? `<br><span style="color:#7A4B00">↪ Se repartió el ${fc(f.frep)} en el camión ${f.veh}${f.cond ? ' (' + esc(f.cond) + ')' : ''} · ${f.liq ? 'liquidada ' + esc(f.liq) : 'liquidación sin cerrar'}</span>` : ''}${(f.hist || []).map(h => `<br><span class="mini">Antes: ${fc(h.f)} · Camión ${h.veh} P${h.par} · ${infEstTxt(h.est)}</span>`).join('')}</td></tr>`).join('') : '');
       }).join('')}</table></div>` : '<div class="vacio">No hay facturas con este filtro.</div>'}
     <button class="btn sec" id="inxls">⬇️ Descargar informe del día (Excel)</button>
     <div class="mini" style="text-align:center;margin-top:8px">El Excel trae todas las facturas del día con camión, chofer, cliente y estado. Contiene datos de clientes de FEVAL: no reenviar fuera de FEVAL.</div>
@@ -2659,11 +2669,11 @@ async function planillaInforme(){
   tabla(ws1, ['Camión', 'Día reparto', 'Liquidación', 'Ruta', 'Chofer', 'Facturas', 'Monto facturas', 'Entregadas', 'Monto entregadas', 'Parciales', 'Entregado en parciales', 'Rechazadas', 'Monto rechazado', 'Pendientes', 'Monto pendiente', 'Venta entregada', 'Efectivo', 'Transferencia', 'Cheque'],
     R, ['n', '', '', '', '', 'n', 'clp', 'n', 'clp', 'n', 'clp', 'n', 'clp', 'n', 'clp', 'clp', 'clp', 'clp', 'clp'], tot);
   // Detalle de todas las facturas con estado
-  const cab = ['Día factura', 'Día reparto', 'Camión', 'Ruta', 'Chofer', 'Parada', 'Factura', 'Pedido', 'Cliente', 'RUT', 'Comuna', 'Vendedor', 'Estado', 'Monto factura', 'Entregado', 'No entregado', 'Forma de pago', 'Efectivo', 'Transferencia', 'Cheque', 'Motivo', 'Hora', 'Liquidación', 'Intentos anteriores'];
-  const fmt = ['', '', 'n', '', '', 'n', '', '', '', '', '', '', '', 'clp', 'clp', 'clp', '', 'clp', 'clp', 'clp', '', '', '', ''];
-  const fila = f => [fx(f.ffac || r.fecha), fx(f.frep || r.fecha), f.veh, f.ruta, f.cond, f.par, f.fac || f.ped, f.ped, f.cli, f.rut, f.com, f.vend, infEstTxt(f.est), f.monto, f.ent, f.no, f.forma || (f.est === 'PENDIENTE' ? 'cond. ' + f.cpago : ''), f.ef, f.tr, f.ch, f.mot, f.hora, f.liq ? 'Cerrada ' + f.liq : 'Sin cerrar', (f.hist || []).map(h => fx(h.f) + ' C' + h.veh + ' P' + h.par + ' ' + infEstTxt(h.est)).join(' · ')];
-  const totD = L => ['Total', '', '', '', '', '', '', '', L.length + ' facturas', '', '', '', '', sumF(L, 'monto'), sumF(L, 'ent'), sumF(L, 'no'), '', sumF(L, 'ef'), sumF(L, 'tr'), sumF(L, 'ch'), '', '', '', ''];
-  const anchos = [11, 11, 8, 26, 22, 7, 11, 11, 32, 13, 16, 20, 12, 13, 13, 13, 20, 12, 13, 11, 26, 7, 16, 30];
+  const cab = ['Día factura', 'Camión origen', 'Ruta origen', 'Día reparto', 'Camión', 'Ruta', 'Chofer', 'Parada', 'Factura', 'Pedido', 'Cliente', 'RUT', 'Comuna', 'Vendedor', 'Estado', 'Monto factura', 'Entregado', 'No entregado', 'Forma de pago', 'Efectivo', 'Transferencia', 'Cheque', 'Motivo', 'Hora', 'Liquidación', 'Intentos anteriores'];
+  const fmt = ['', 'n', '', '', 'n', '', '', 'n', '', '', '', '', '', '', '', 'clp', 'clp', 'clp', '', 'clp', 'clp', 'clp', '', '', '', ''];
+  const fila = f => [fx(f.ffac || r.fecha), f.oveh ? Number(f.oveh) : f.veh, f.oruta || '', fx(f.frep || r.fecha), f.veh, f.ruta, f.cond, f.par, f.fac || f.ped, f.ped, f.cli, f.rut, f.com, f.vend, infEstTxt(f.est), f.monto, f.ent, f.no, f.forma || (f.est === 'PENDIENTE' ? 'cond. ' + f.cpago : ''), f.ef, f.tr, f.ch, f.mot, f.hora, f.liq ? 'Cerrada ' + f.liq : 'Sin cerrar', (f.hist || []).map(h => fx(h.f) + ' C' + h.veh + ' P' + h.par + ' ' + infEstTxt(h.est)).join(' · ')];
+  const totD = L => ['Total', '', '', '', '', '', '', '', '', '', L.length + ' facturas', '', '', '', '', sumF(L, 'monto'), sumF(L, 'ent'), sumF(L, 'no'), '', sumF(L, 'ef'), sumF(L, 'tr'), sumF(L, 'ch'), '', '', '', ''];
+  const anchos = [11, 9, 20, 11, 8, 26, 22, 7, 11, 11, 32, 13, 16, 20, 12, 13, 13, 13, 20, 12, 13, 11, 26, 7, 16, 30];
   const E = F.filter(f => f.est === 'ENTREGADO');
   tabla(hoja('Entregadas', anchos, 'Solo facturas entregadas completas · ' + E.length + ' facturas'), cab, E.map(fila), fmt, totD(E));
   tabla(hoja('Todas con estado', anchos, (r.modo === 'factura' ? 'Facturas del día con su último estado (también las repartidas otro día) · ' : 'Todas las facturas del día con su estado · ') + F.length + ' facturas'), cab, F.map(fila), fmt, totD(F));
