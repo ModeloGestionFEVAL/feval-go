@@ -129,6 +129,7 @@ a{color:inherit;text-decoration:none}
 .fila-p .h{font-size:13px;color:var(--sub);text-align:right;flex:none}
 .est{font-size:11.5px;font-weight:700}
 .est.ENTREGADO{color:var(--ok)}.est.PARCIAL{color:var(--par)}.est.NO_ENTREGADO{color:var(--no)}
+.num.TRANSF{background:#F2C511!important;color:#3A2E00!important}.est.TRANSF{background:#FFF0A8;color:#6B5200;border-radius:6px;padding:1px 6px;font-weight:800}
 .grupo{font-size:12px;font-weight:700;color:var(--sub);margin:14px 4px 4px;text-transform:uppercase}
 #mapa{height:calc(100vh - 150px);border-radius:14px;overflow:hidden}
 .pin .turno{position:absolute;top:-9px;right:-12px;background:#fff;color:#1B2430;font-style:normal;font-size:10px;font-weight:800;border-radius:8px;padding:0 4px;line-height:15px;box-shadow:0 1px 3px rgba(0,0,0,.35)}.pin.sig{border:3px solid #F5B400;font-size:14px}
@@ -382,7 +383,7 @@ label{font-weight:700;font-size:13.5px;color:#26314A}
 /* ======================= Estado ======================= */
 const S = { pin:'', rol:'', fecha:'', vehiculo:0, conductor:'', paradas:[], radio:300, tab:'sig',
             pos:null, soloLectura:false, inicio:null, seg:null, mapa:null, capaPins:null, yo:null };
-const ESTADOS = { ENTREGADO:'Entregado', PARCIAL:'Parcial', NO_ENTREGADO:'No entregado', PENDIENTE:'Pendiente' };
+const ESTADOS = { ENTREGADO:'Entregado', PARCIAL:'Parcial', NO_ENTREGADO:'No entregado', PENDIENTE:'Pendiente', TRANSF:'Transf. pendiente' };
 const MOTIVOS = {
   PARCIAL: ['Quiebre de stock (faltó producto)','Producto no solicitado','Cliente rechazó parte','Precio no corresponde','Producto dañado','Sin dinero para todo','Otro'],
   NO_ENTREGADO: ['Pedido no solicitado','Local cerrado','Sin dinero / sin cheque','Precio no corresponde','Pedido duplicado','No encontré la dirección','Fuera de horario de recepción','No alcancé (fin de jornada)','Otro']
@@ -463,6 +464,8 @@ function fmtDist(m){ return m==null ? '' : (m < 1000 ? m + ' m' : (m/1000).toFix
 function porCobrar(p){ return !!(p && p.pago && p.estado !== 'NO_ENTREGADO' && p.estado !== 'PENDIENTE' && /pendiente/i.test(p.pago.forma || '')); }   /* v44 */
 function pendientesCobro(){ return (S.paradas || []).filter(porCobrar); }
 function claseEst(e){ return String(e||'PENDIENTE').replace(' ','_'); }
+/* v99: color visible de la parada: amarillo si quedó con transferencia por cobrar (pedido de los transportistas) */
+function visEst(p){ return porCobrar(p) ? 'TRANSF' : claseEst(p.estado); }
 function pesos(n){ return '$' + Math.round(n||0).toString().replace(/\B(?=(\d{3})+(?!\d))/g,'.'); }
 function numIn(v){ const d = String(v||'').replace(/\D/g,''); return d ? parseInt(d,10) : 0; }
 function redondeo(m){ const r = m % 10; return r <= 5 ? m - r : m + (10 - r); }
@@ -963,7 +966,7 @@ function tarjeta(p, conBoton){
     : p.aut.estado === 'RECHAZADA' ? `<div class="chip bad" style="display:inline-block;margin-top:10px">✖ Autorización rechazada${p.aut.obs ? ': ' + esc(p.aut.obs) : ''}. Tienes que ir al cliente.</div>` : '') : '';
   return `
   <div class="card">${autc}
-    <div class="cab"><span class="etq">Parada ${p.Parada} de ${S.paradas.length}${dist}</span><span class="num ${claseEst(p.estado)}">${p.Parada}</span></div>
+    <div class="cab"><span class="etq">Parada ${p.Parada} de ${S.paradas.length}${dist}</span><span class="num ${visEst(p)}">${p.Parada}</span></div>
     <div class="cliente">${esc(p.Cliente)}</div>
     ${p.Fantasia && p.Fantasia !== p.Cliente ? `<div class="fant">${esc(p.Fantasia)}</div>` : ''}
     <div class="dir">📍 ${esc(p.Direccion)}, ${esc(p.Comuna)}</div>
@@ -1009,9 +1012,9 @@ function pintarSiguiente(){
 }
 function filaParada(p){
   return `<div class="fila-p" data-ver="${p.Parada}">
-    <span class="num ${claseEst(p.estado)}">${p.Parada}</span>
+    <span class="num ${visEst(p)}">${p.Parada}</span>
     <div class="t"><div class="n1">${esc(p.Cliente || p.Fantasia)}</div>${p.Fantasia && p.Fantasia !== p.Cliente ? `<div class="n3">${esc(p.Fantasia)}</div>` : ''}<div class="n2">${nDocs(p) > 1 ? `<span class="b2">📄 ${nDocs(p)} fact.</span> ` : ''}${esc(p.Direccion)} · ${esc(p.Comuna)}</div></div>
-    <div class="h">${p.estado === 'PENDIENTE' ? esc(S.etaDist && S.etaDist[p.Parada] != null ? '~' + hhmm(S.etaDist[p.Parada]) : p.Llega) : `<span class="est ${claseEst(p.estado)}">${ESTADOS[claseEst(p.estado)]}</span><br>${esc(p.horaReal||'')}`}</div>
+    <div class="h">${p.estado === 'PENDIENTE' ? esc(S.etaDist && S.etaDist[p.Parada] != null ? '~' + hhmm(S.etaDist[p.Parada]) : p.Llega) : `<span class="est ${visEst(p)}">${ESTADOS[visEst(p)]}</span><br>${esc(p.horaReal||'')}`}</div>
   </div>`;
 }
 function enlazarFilas(){ document.querySelectorAll('[data-ver]').forEach(f => f.onclick = () => verParada(+f.dataset.ver)); }
@@ -1517,7 +1520,7 @@ function dibujarMapa(){
   const m = L.map('mapa', { zoomControl:true });
   L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom:19, attribution:'© OpenStreetMap' }).addTo(m);
   const pts = [];
-  const color = { PENDIENTE:'#184F95', ENTREGADO:'#1E8E5A', PARCIAL:'#D98E04', NO_ENTREGADO:'#C8372D' };
+  const color = { PENDIENTE:'#184F95', ENTREGADO:'#1E8E5A', PARCIAL:'#D98E04', NO_ENTREGADO:'#C8372D', TRANSF:'#F2C511' };
   /* v47: el número grande es la parada (igual que en la lista); la etiqueta chica es el turno de visita según el orden elegido */
   const ORD = S.soloLectura ? S.paradas.filter(p => p.estado === 'PENDIENTE') : pendOrden(), turno = {};
   ORD.forEach((p, i) => turno[p.Parada] = i + 1);
@@ -1526,7 +1529,7 @@ function dibujarMapa(){
     if (!geoOk(p)) return;
     const t = turno[p.Parada], sig = t === 1 && !S.soloLectura, pend = p.estado === 'PENDIENTE';
     const tam = sig ? 36 : (pend ? 28 : 22);
-    const html = `<div class="pin${sig ? ' sig' : ''}" style="background:${color[claseEst(p.estado)]};width:${tam}px;height:${tam}px;${pend ? '' : 'opacity:.7;font-size:10px'}">${p.Parada}${t && !S.soloLectura ? `<i class="turno">${t}º</i>` : ''}</div>`;
+    const html = `<div class="pin${sig ? ' sig' : ''}" style="background:${color[visEst(p)]};${visEst(p) === 'TRANSF' ? 'color:#3A2E00;' : ''}width:${tam}px;height:${tam}px;${pend ? '' : (visEst(p) === 'TRANSF' ? 'font-size:10px' : 'opacity:.7;font-size:10px')}">${p.Parada}${t && !S.soloLectura ? `<i class="turno">${t}º</i>` : ''}</div>`;
     const ic = L.divIcon({ className:'', html, iconSize:[tam,tam], iconAnchor:[tam/2,tam/2] });
     L.marker([p.Lat, p.Lng], { icon:ic, zIndexOffset: sig ? 1000 : (pend ? 500 - (t || 0) : 0) }).addTo(m).on('click', () => verParada(p.Parada));
     pts.push([p.Lat, p.Lng]);
@@ -2232,7 +2235,7 @@ function pintarLiq(){
     : !(S.cierres||[]).length ? `<div class="card"><div class="cliente" style="font-size:16px;margin:0 0 4px">Esta ruta no ha cerrado su liquidación</div><div class="mini">El transportista no tocó "Cerrar liquidación". Puedes cerrarla tú: el documento sale a nombre de ${S.condSeg ? '<b>' + esc(S.condSeg) + '</b> (quien registró las entregas)' : 'el conductor anotado en REP_VEHICULOS'} y queda marcado "Cerrada desde Seguimiento".</div><label>Observación <span class="mini">(opcional)</span></label><textarea id="lobs"></textarea><button class="btn" id="lcerrar">Cerrar liquidación (supervisor)</button><div id="lpdf"></div></div>` : ''}
   <div class="card" style="padding:8px 6px"><div style="overflow-x:auto"><table class="tliq" style="min-width:640px;font-size:12px">
   <tr><th>RUT · Nombre</th><th>Factura</th><th>Valor</th><th>Efect.</th><th>Transf.</th><th>Cheque</th><th>Fecha</th><th>Ret. parcial</th><th>Nula</th><th>NCR</th></tr>
-  ${filas.map(f => `<tr><td><span class="est ${claseEst(f.p.estado)}">${f.p.Parada}</span> ${esc((f.p.Cliente||f.p.Fantasia||'').slice(0,24))}<br><span class="mini">${esc(f.p.RUT||'')}</span></td><td>${esc(f.p.fac || f.p.Pedido)}</td><td>${pesos(f.v)}</td><td>${$$(f.ef)}</td><td>${$$(f.tr)}${porCobrar(f.p) ? ' ⏳' : ''}</td><td>${$$(f.ch)}</td><td>${esc(f.fch)}</td><td>${$$(f.ret)}</td><td>${$$(f.nul)}</td><td>${$$(f.ncr)}</td></tr>`).join('')}
+  ${filas.map(f => `<tr><td><span class="est ${visEst(f.p)}">${f.p.Parada}</span> ${esc((f.p.Cliente||f.p.Fantasia||'').slice(0,24))}<br><span class="mini">${esc(f.p.RUT||'')}</span></td><td>${esc(f.p.fac || f.p.Pedido)}</td><td>${pesos(f.v)}</td><td>${$$(f.ef)}</td><td>${$$(f.tr)}${porCobrar(f.p) ? ' ⏳' : ''}</td><td>${$$(f.ch)}</td><td>${esc(f.fch)}</td><td>${$$(f.ret)}</td><td>${$$(f.nul)}</td><td>${$$(f.ncr)}</td></tr>`).join('')}
   </table></div></div>`;
   enlazarDep();
   enlazarPendAud();
