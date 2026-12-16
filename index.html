@@ -390,7 +390,7 @@ const ls = { get(k,d){ try{ const v = localStorage.getItem(k); return v ? JSON.p
 const API_URL = 'https://script.google.com/macros/s/AKfycbwRushmNbu6oPFWqRffoAuewFarycMm_WQgrsBh0p40H7bdObWJPDII4PubSQRXKTAoMQ/exec';
 function apiBase(fn, ...args){
   /* v19: si Google deja una consulta pegada en su fila, se corta y (solo las de lectura) se repite una vez sola. */
-  const leer = ['apiInicio','apiRuta','apiSeguimiento','apiLiquidacion','apiDevoluciones','apiDevProductos','apiVerFactura','apiMotivos'].indexOf(fn) >= 0;
+  const leer = ['apiInicio','apiRuta','apiSeguimiento','apiLiquidacion','apiDevoluciones','apiDevProductos','apiVerFactura','apiMotivos','apiInformeDia'].indexOf(fn) >= 0;
   const intento = ms => { const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), ms);
     return fetch(API_URL, { method:'POST', body: JSON.stringify({ fn, args }), headers:{ 'Content-Type':'text/plain;charset=utf-8' }, signal: ctl.signal, redirect:'follow' })
       .then(r => r.json()).then(j => { clearTimeout(t); if (!j.ok) { const er = new Error(j.err || 'Error del servidor'); er.srv = true; throw er; } return j.r; })
@@ -2123,7 +2123,15 @@ async function avisarCobranzas(a){
       if (navigator.canShare({ files: [file] })) {
         const sh = m.querySelector('#washare'); sh.style.display = 'block';
         b.className = 'btn sec'; b.textContent = 'Enviar solo el texto';
-        sh.onclick = async () => { try { await navigator.share({ files: [file], text: txt }); habilitar(); } catch (e) { toast('No se envió. Toca el botón de nuevo.'); } };
+        /* v93: al compartir también cuenta como "salió a WhatsApp". Antes "Ya lo envié" dependía solo de que el teléfono
+           confirmara el envío, y WhatsApp (sobre todo en iPhone) muchas veces no lo confirma: había que repetir 3-5 veces. */
+        let oculto = false;
+        const alOcultar = () => { if (document.visibilityState === 'hidden') oculto = true; };
+        document.addEventListener('visibilitychange', alOcultar);
+        sh.onclick = async () => { marcarSalida(); const t0 = Date.now();
+          try { await navigator.share({ files: [file], text: txt }); habilitar(); }
+          catch (e) { const cancelo = e && e.name === 'AbortError' && !oculto && Date.now() - t0 < 3000;
+            if (cancelo) toast('No se envió. Toca el botón de nuevo.'); else habilitar(); } };
       }
     }
   } catch (e) {}
@@ -2533,6 +2541,128 @@ function pintarMotivos(){
     try { await planillaMotivos(base, fil); } catch (e) { toast('No se pudo armar la planilla: ' + (e && e.message || e), 4000); }
     b.disabled = false; b.textContent = '⬇️ Descargar planilla (Excel)'; };
 }
+/* ======================= v93: Entregadas + informe del día (administración) ======================= */
+S.inf = { fecha: '', data: null, est: 'ENTREGADO', veh: 0, q: '', abierto: {} };
+const INF_EST = { ENTREGADO: ['Entregadas', '✅'], PARCIAL: ['Parciales', '⚠️'], NO_ENTREGADO: ['Rechazadas', '❌'], PENDIENTE: ['Pendientes', '⏳'], TODAS: ['Todas', '📋'] };
+const infEstTxt = e => ({ ENTREGADO: 'Entregada', PARCIAL: 'Parcial', NO_ENTREGADO: 'Rechazada', PENDIENTE: 'Pendiente' }[e] || e);
+const infMonto = (f, est) => est === 'PARCIAL' ? f.ent : est === 'NO_ENTREGADO' ? f.no : f.monto;
+async function verEntregadas(recargar){
+  clearInterval(timerSeg); clearInterval(dpTimer);
+  const I = S.inf; if (!I.fecha) I.fecha = S.fecha;
+  if (!I.data || recargar || I.data.fecha !== I.fecha) {
+    $('#app').innerHTML = `<div class="top"><div class="fila"><div style="flex:1">${MARCA_GO}<div class="titulo">Facturas del día</div></div></div></div><div class="vacio">Cargando…</div>`; ponerBarra('ent');
+    let r; try { r = await api('apiInformeDia', S.pin, I.fecha); } catch (e) { r = { ok: false, msg: (e && e.message) || 'Sin conexión' }; }
+    if (!r || !r.ok) { const v = $('#app').querySelector('.vacio'); if (v) v.textContent = (r && /no permitid/i.test(r.msg || '')) ? 'Falta publicar el servidor v61 para ver este informe.' : ((r && r.msg) || 'No se pudo cargar'); return; }
+    I.data = r; I.abierto = {};
+  }
+  pintarEntregadas();
+}
+function infFiltradas(){
+  const I = S.inf, q = norm(I.q || '');
+  return I.data.filas.filter(f => (I.est === 'TODAS' || f.est === I.est) && (!I.veh || f.veh === I.veh) &&
+    (!q || norm(f.cli + ' ' + f.rut + ' ' + f.fac + ' ' + f.ped + ' ' + f.cond).indexOf(q) >= 0));
+}
+function infTotales(F){
+  const t = { n: F.length, monto: 0 }; Object.keys(INF_EST).forEach(k => t[k] = { n: 0, m: 0 });
+  F.forEach(f => { t.monto += f.monto; const o = t[f.est] || (t[f.est] = { n: 0, m: 0 }); o.n++; o.m += infMonto(f, f.est); });
+  t.ent = F.reduce((a, f) => a + f.ent, 0); return t;
+}
+function pintarEntregadas(){
+  const I = S.inf, r = I.data, F = infFiltradas(), T = infTotales(r.filas.filter(f => !I.veh || f.veh === I.veh));
+  const tot = F.reduce((a, f) => a + infMonto(f, I.est === 'TODAS' ? 'TODAS' : f.est), 0), clientes = new Set(F.map(f => f.rut || f.cli)).size;
+  const vehs = [...new Set(r.filas.map(f => f.veh))].sort((a, b) => a - b);
+  const porV = {}; F.forEach(f => { const o = porV[f.veh] = porV[f.veh] || { ruta: f.ruta, cond: f.cond, n: 0, m: 0, filas: [] }; o.n++; o.m += infMonto(f, I.est === 'TODAS' ? 'TODAS' : f.est); o.filas.push(f); if (!o.cond && f.cond) o.cond = f.cond; });
+  const pct = (a, b) => b ? Math.round(100 * a / b) + '%' : '0%';
+  $('#app').innerHTML = `
+  <div class="top"><div class="fila"><div style="flex:1">${MARCA_GO}<div class="titulo">Facturas del día</div></div>
+    <button class="icono refr" id="inrefr" aria-label="Actualizar">⟳</button><button class="icono" id="insalir">Salir</button></div>
+    <div class="resumen"><span>${esc(fechaLarga(r.fecha))}</span><span>Act. ${esc(r.actualizado || '')}</span></div></div>
+  <div class="cont" style="padding-bottom:90px">
+    <div class="card">
+      <div class="mofil"><div><label style="margin-top:0">Día</label><input type="date" id="infecha" value="${esc(I.fecha)}"></div>
+        <div><label style="margin-top:0">Camión</label><select id="inveh"><option value="0">Todos</option>${vehs.map(v => `<option value="${v}" ${v === I.veh ? 'selected' : ''}>Camión ${v}</option>`).join('')}</select></div></div>
+      <div class="seg3">${Object.keys(INF_EST).map(k => `<button data-ie="${k}" class="${I.est === k ? 'on' : ''}">${INF_EST[k][1]} ${INF_EST[k][0]}</button>`).join('')}</div>
+      <label>🔎 Buscar</label><input id="inq" type="search" autocomplete="off" value="${esc(I.q || '')}" placeholder="Cliente, RUT, factura o chofer">
+    </div>
+    <div class="grupo">Resumen del día${I.veh ? ' · Camión ' + I.veh : ''}</div>
+    <div class="card" style="padding:6px 12px"><table class="vtab"><tr><th>Estado</th><th class="n">Facturas</th><th class="n">Monto</th><th class="n">%</th></tr>
+      ${['ENTREGADO', 'PARCIAL', 'NO_ENTREGADO', 'PENDIENTE'].map(k => `<tr><td>${INF_EST[k][1]} ${INF_EST[k][0]}${k === 'PARCIAL' ? ' <span class="mini">(lo entregado)</span>' : k === 'NO_ENTREGADO' ? ' <span class="mini">(lo devuelto)</span>' : ''}</td><td class="n"><b>${T[k].n}</b></td><td class="n">${pesos(T[k].m)}</td><td class="n">${pct(T[k].n, T.n)}</td></tr>`).join('')}
+      <tr><td><b>Total del día</b></td><td class="n"><b>${T.n}</b></td><td class="n"><b>${pesos(T.monto)}</b></td><td class="n"></td></tr>
+      <tr><td colspan="4" class="mini">Venta entregada (entregadas + lo entregado de parciales): <b>${pesos(T.ent)}</b> · ${pct(T.ent, T.monto)} del monto</td></tr></table></div>
+    <div class="kpis"><div><span>Facturas</span><b>${F.length}</b></div><div><span>Monto</span><b>${pesos(tot)}</b></div><div><span>Clientes</span><b>${clientes}</b></div></div>
+    <div class="grupo">${INF_EST[I.est][1]} ${INF_EST[I.est][0]} por camión</div>
+    ${Object.keys(porV).length ? `<div class="card" style="padding:6px 12px"><table class="vtab"><tr><th>Camión</th><th class="n">Fact.</th><th class="n">Monto</th></tr>
+      ${Object.keys(porV).sort((a, b) => a - b).map(v => { const o = porV[v], ab = I.abierto[v] || !!I.q;
+        return `<tr class="vh" data-iv="${v}"><td><b>${ab ? '▾' : '▸'} Camión ${v}</b><div class="mini">${esc(o.ruta || '')}${o.cond ? ' · ' + esc(o.cond) : ''}</div></td><td class="n"><b>${o.n}</b></td><td class="n">${pesos(o.m)}</td></tr>`
+          + (ab ? o.filas.map(f => `<tr class="det"><td colspan="3">P${f.par} · <b>Fact. ${esc(f.fac || f.ped)}</b> · ${esc(f.cli)}<br>
+            ${I.est === 'TODAS' ? INF_EST[f.est] ? INF_EST[f.est][1] + ' ' + infEstTxt(f.est) + ' · ' : '' : ''}<b>${pesos(f.monto)}</b>${f.est === 'PARCIAL' ? ' · entregado ' + pesos(f.ent) + ' · devuelto ' + pesos(f.no) : ''}
+            ${f.forma ? ' · ' + esc(f.forma) : f.est === 'PENDIENTE' && f.cpago ? ' · cond. ' + esc(f.cpago) : ''}${f.hora ? ' · ' + esc(f.hora) : ''}${f.mot ? '<br>Motivo: ' + esc(f.mot) : ''}</td></tr>`).join('') : '');
+      }).join('')}</table></div>` : '<div class="vacio">No hay facturas con este filtro.</div>'}
+    <button class="btn sec" id="inxls">⬇️ Descargar informe del día (Excel)</button>
+    <div class="mini" style="text-align:center;margin-top:8px">El Excel trae todas las facturas del día con camión, chofer, cliente y estado. Contiene datos de clientes de FEVAL: no reenviar fuera de FEVAL.</div>
+  </div>`;
+  ponerBarra('ent');
+  $('#inrefr').onclick = () => verEntregadas(true);
+  $('#insalir').onclick = salir;
+  $('#infecha').onchange = e => { if (!e.target.value) return; I.fecha = e.target.value; I.veh = 0; verEntregadas(true); };
+  $('#inveh').onchange = e => { I.veh = +e.target.value; I.abierto = {}; pintarEntregadas(); };
+  document.querySelectorAll('[data-ie]').forEach(b => b.onclick = () => { I.est = b.dataset.ie; I.abierto = {}; pintarEntregadas(); });
+  document.querySelectorAll('[data-iv]').forEach(b => b.onclick = () => { const v = b.dataset.iv; if (I.abierto[v]) delete I.abierto[v]; else I.abierto[v] = 1; pintarEntregadas(); });
+  const q = $('#inq'); let tq = null;
+  q.oninput = () => { clearTimeout(tq); tq = setTimeout(() => { I.q = q.value; pintarEntregadas(); const n = $('#inq'); if (n) { n.focus(); n.setSelectionRange(n.value.length, n.value.length); } }, 350); };
+  $('#inxls').onclick = async () => { const b = $('#inxls'); b.disabled = true; b.textContent = 'Armando planilla…';
+    try { await planillaInforme(); } catch (e) { toast('No se pudo armar la planilla: ' + (e && e.message || e), 4000); }
+    b.disabled = false; b.textContent = '⬇️ Descargar informe del día (Excel)'; };
+}
+async function planillaInforme(){
+  await cargarExcelJS();
+  const r = S.inf.data, F = r.filas, AZ = 'FF0B2A55', AZ2 = 'FF184F95', ORO = 'FFC49A4A', ZEB = 'FFF3F6FB', LIN = 'FFDDE3EC', CLP = '"$"#,##0';
+  const borde = { top: { style: 'thin', color: { argb: LIN } }, bottom: { style: 'thin', color: { argb: LIN } }, left: { style: 'thin', color: { argb: LIN } }, right: { style: 'thin', color: { argb: LIN } } };
+  const wb = new ExcelJS.Workbook(); wb.creator = 'FEVAL GO'; wb.created = new Date();
+  const hoja = (nombre, anchos, sub) => { const ws = wb.addWorksheet(nombre, { pageSetup: { paperSize: 9, orientation: 'landscape', fitToPage: true, fitToWidth: 1, fitToHeight: 0 }, views: [{ state: 'frozen', ySplit: 4, showGridLines: false }] });
+    ws.columns = anchos.map(w => ({ width: w })); const n = anchos.length;
+    ws.mergeCells(1, 1, 1, n); ws.mergeCells(2, 1, 2, n); ws.mergeCells(3, 1, 3, n);
+    ws.getCell(1, 1).value = 'FEVAL GO · Informe del día · ' + fechaLarga(r.fecha); ws.getCell(1, 1).font = { name: 'Arial', size: 15, bold: true, color: { argb: 'FFFFFFFF' } };
+    ws.getCell(2, 1).value = sub; ws.getCell(2, 1).font = { name: 'Arial', size: 10.5, color: { argb: 'FFE9D7A8' } };
+    ws.getCell(3, 1).value = 'Generado ' + new Date().toLocaleString('es-CL') + ' (datos al ' + (r.actualizado || '') + ') · Contiene datos de clientes de FEVAL: no reenviar fuera de FEVAL.'; ws.getCell(3, 1).font = { name: 'Arial', size: 9, italic: true, color: { argb: 'FFB9C8E3' } };
+    [1, 2, 3].forEach(k => { for (let c = 1; c <= n; c++) ws.getCell(k, c).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: AZ } }; });
+    ws.getRow(1).height = 26; return ws; };
+  const tabla = (ws, cab, datos, fmt, totales) => {
+    const hr = ws.getRow(4); cab.forEach((h, k) => { const c = hr.getCell(k + 1); c.value = h; c.font = { name: 'Arial', bold: true, size: 10, color: { argb: 'FFFFFFFF' } };
+      c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: AZ2 } }; c.alignment = { vertical: 'middle', horizontal: fmt[k] ? 'right' : 'left', wrapText: true }; c.border = borde; }); hr.height = 30;
+    datos.forEach((d, n) => { const rw = ws.getRow(5 + n); d.forEach((v, k) => { const c = rw.getCell(k + 1); c.value = v; c.font = { name: 'Arial', size: 10 }; c.border = borde;
+      if (fmt[k] === 'clp') c.numFmt = CLP; c.alignment = { vertical: 'top', horizontal: fmt[k] ? 'right' : 'left' };
+      if (n % 2) c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: ZEB } }; }); });
+    const u = 5 + datos.length;
+    if (totales) totales.forEach((v, k) => { const c = ws.getRow(u).getCell(k + 1); c.value = v; c.font = { name: 'Arial', bold: true, size: 10.5, color: { argb: AZ } };
+      c.border = { top: { style: 'medium', color: { argb: ORO } } }; if (fmt[k] === 'clp') c.numFmt = CLP; c.alignment = { horizontal: fmt[k] ? 'right' : 'left' }; });
+    ws.autoFilter = { from: { row: 4, column: 1 }, to: { row: 4 + datos.length, column: cab.length } };
+  };
+  const sumF = (L, k) => L.reduce((a, f) => a + (f[k] || 0), 0);
+  // Resumen por camión
+  const vehs = [...new Set(F.map(f => f.veh))].sort((a, b) => a - b);
+  const R = vehs.map(v => { const L = F.filter(f => f.veh === v), c = e => L.filter(f => f.est === e);
+    return [v, (L[0] && L[0].ruta) || '', (L.find(f => f.cond) || {}).cond || '', L.length, sumF(L, 'monto'),
+      c('ENTREGADO').length, sumF(c('ENTREGADO'), 'monto'), c('PARCIAL').length, sumF(c('PARCIAL'), 'ent'), c('NO_ENTREGADO').length, sumF(c('NO_ENTREGADO'), 'no'),
+      c('PENDIENTE').length, sumF(c('PENDIENTE'), 'monto'), sumF(L, 'ent'), sumF(L, 'ef'), sumF(L, 'tr'), sumF(L, 'ch')]; });
+  const tot = ['Total', '', ''].concat(R[0] ? R[0].slice(3).map((_, k) => R.reduce((a, x) => a + x[k + 3], 0)) : []);
+  const ws1 = hoja('Resumen', [8, 30, 24, 9, 14, 10, 14, 9, 14, 10, 14, 10, 14, 15, 14, 14, 12], 'Resumen por camión · ' + F.length + ' facturas');
+  tabla(ws1, ['Camión', 'Ruta', 'Chofer', 'Facturas', 'Monto facturas', 'Entregadas', 'Monto entregadas', 'Parciales', 'Entregado en parciales', 'Rechazadas', 'Monto rechazado', 'Pendientes', 'Monto pendiente', 'Venta entregada', 'Efectivo', 'Transferencia', 'Cheque'],
+    R, ['n', '', '', 'n', 'clp', 'n', 'clp', 'n', 'clp', 'n', 'clp', 'n', 'clp', 'clp', 'clp', 'clp', 'clp'], tot);
+  // Detalle de todas las facturas con estado
+  const cab = ['Camión', 'Ruta', 'Chofer', 'Parada', 'Factura', 'Pedido', 'Cliente', 'RUT', 'Comuna', 'Vendedor', 'Estado', 'Monto factura', 'Entregado', 'No entregado', 'Forma de pago', 'Efectivo', 'Transferencia', 'Cheque', 'Motivo', 'Hora'];
+  const fmt = ['n', '', '', 'n', '', '', '', '', '', '', '', 'clp', 'clp', 'clp', '', 'clp', 'clp', 'clp', '', ''];
+  const fila = f => [f.veh, f.ruta, f.cond, f.par, f.fac || f.ped, f.ped, f.cli, f.rut, f.com, f.vend, infEstTxt(f.est), f.monto, f.ent, f.no, f.forma || (f.est === 'PENDIENTE' ? 'cond. ' + f.cpago : ''), f.ef, f.tr, f.ch, f.mot, f.hora];
+  const totD = L => ['Total', '', '', '', '', '', L.length + ' facturas', '', '', '', '', sumF(L, 'monto'), sumF(L, 'ent'), sumF(L, 'no'), '', sumF(L, 'ef'), sumF(L, 'tr'), sumF(L, 'ch'), '', ''];
+  const anchos = [8, 26, 22, 7, 11, 11, 32, 13, 16, 20, 12, 13, 13, 13, 20, 12, 13, 11, 26, 7];
+  const E = F.filter(f => f.est === 'ENTREGADO');
+  tabla(hoja('Entregadas', anchos, 'Solo facturas entregadas completas · ' + E.length + ' facturas'), cab, E.map(fila), fmt, totD(E));
+  tabla(hoja('Todas con estado', anchos, 'Todas las facturas del día con su estado · ' + F.length + ' facturas'), cab, F.map(fila), fmt, totD(F));
+  const buf = await wb.xlsx.writeBuffer();
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([buf], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }));
+  a.download = 'FEVAL GO Informe del dia ' + r.fecha + '.xlsx';
+  document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 4000);
+}
 /* v41: planilla Excel con formato (encabezado azul FEVAL, filtros, montos, totales) */
 function cargarExcelJS(){ return window.ExcelJS ? Promise.resolve() : new Promise((ok, no) => { const sc = document.createElement('script');
   sc.src = 'https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js'; sc.onload = ok; sc.onerror = () => no(new Error('sin conexión para descargar el generador de Excel')); document.head.appendChild(sc); }); }
@@ -2614,10 +2744,11 @@ async function planillaMotivos(base, fil){
 function ponerBarra(act){
   const v = document.getElementById('barrasup'); if (v) v.remove();
   const b = document.createElement('nav'); b.id = 'barrasup'; b.className = 'barrasup';
-  b.innerHTML = `<button data-bs="dev" class="${act==='dev'?'on':''}">📦<span>Devoluciones</span></button><button data-bs="mot" class="${act==='mot'?'on':''}">📊<span>Rechazos</span></button><button data-bs="seg" class="${act==='seg'?'on':''}">🧾<span>Rutas y liquidación</span></button>`;
+  b.innerHTML = `<button data-bs="dev" class="${act==='dev'?'on':''}">📦<span>Devoluciones</span></button><button data-bs="ent" class="${act==='ent'?'on':''}">✅<span>Entregadas</span></button><button data-bs="mot" class="${act==='mot'?'on':''}">📊<span>Rechazos</span></button><button data-bs="seg" class="${act==='seg'?'on':''}">🧾<span>Rutas y liquidación</span></button>`;
   document.getElementById('app').appendChild(b);
   b.querySelector('[data-bs="seg"]').onclick = () => { if (act !== 'seg') verSeguimiento(); };
   b.querySelector('[data-bs="dev"]').onclick = () => { if (act !== 'dev') { clearInterval(timerSeg); verDevoluciones(); } };
+  b.querySelector('[data-bs="ent"]').onclick = () => { if (act !== 'ent') { clearInterval(timerSeg); clearInterval(dpTimer); verEntregadas(); } };
   b.querySelector('[data-bs="mot"]').onclick = () => { if (act !== 'mot') { clearInterval(timerSeg); clearInterval(dpTimer); verMotivos(); } };
 }
 S.dpCola = ls.get('rep_dpcola', {}) || {};
