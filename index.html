@@ -2215,6 +2215,7 @@ function pintarLiq(){
   </div>
   ${depCard()}
   ${cierresCard()}
+  ${pendAudCard(filas)}
   <div class="card"><button class="btn sec" id="lborr" style="margin-top:0">🖨️ Imprimir borrador (sin cerrar)</button>
     <div class="mini" style="margin-top:4px">Documento marcado <b>BORRADOR</b> con lo registrado hasta ahora. <b>No cierra</b> la liquidación: sirve para revisar o imprimir mientras quedan facturas pendientes.</div><div id="lborrpdf"></div></div>
   ${!S.soloLectura ? `<div class="card"><label style="margin-top:0">Observación <span class="mini">(opcional)</span></label><textarea id="lobs"></textarea><button class="btn" id="lcerrar">Cerrar liquidación y generar documento</button><div id="lpdf"></div></div>`
@@ -2224,6 +2225,7 @@ function pintarLiq(){
   ${filas.map(f => `<tr><td><span class="est ${claseEst(f.p.estado)}">${f.p.Parada}</span> ${esc((f.p.Cliente||f.p.Fantasia||'').slice(0,24))}<br><span class="mini">${esc(f.p.RUT||'')}</span></td><td>${esc(f.p.fac || f.p.Pedido)}</td><td>${pesos(f.v)}</td><td>${$$(f.ef)}</td><td>${$$(f.tr)}${porCobrar(f.p) ? ' ⏳' : ''}</td><td>${$$(f.ch)}</td><td>${esc(f.fch)}</td><td>${$$(f.ret)}</td><td>${$$(f.nul)}</td><td>${$$(f.ncr)}</td></tr>`).join('')}
   </table></div></div>`;
   enlazarDep();
+  enlazarPendAud();
   /* v96: borrador de liquidación sin cerrar */
   if ($('#lborr')) $('#lborr').onclick = async () => { const b = $('#lborr'); b.disabled = true; b.textContent = 'Armando borrador…';
     try { if (!S.soloLectura) { await vaciarCola(); if (cola().length) throw new Error('Hay entregas sin enviar: busca señal y vuelve a intentar.'); }
@@ -2244,6 +2246,43 @@ function pintarLiq(){
       if (r.pdf && /^http/.test(r.pdf)) $('#lpdf').innerHTML = `<a class="btn sec" target="_blank" href="${esc(r.pdf)}" style="text-align:center">📄 Abrir documento de liquidación</a>`;
     } catch(e) { toast(e.message || 'Sin conexión'); $('#lcerrar').disabled = false; }
   };
+}
+/* v97: desde Auditoría/Seguimiento (supervisor o administración), cada factura SIN REGISTRO se puede pasar a otro día
+   (sale de la ruta al camión de espera 90) o cerrar como no entregada con motivo. Solo se ve con S.soloLectura + rol sup. */
+let PA = { pasar: 0, cerrar: 0 };
+function pendAudCard(filas){
+  if (!S.soloLectura || S.rol !== 'sup' || Number(S.vehiculo) === 90) return '';
+  const P = filas.map(f => f.p).filter(p => p.estado === 'PENDIENTE');
+  if (!P.length) return '';
+  return `<div class="card" id="pendaud"><div class="cliente" style="font-size:16px;margin:0 0 4px">⏳ ${P.length} factura${P.length > 1 ? 's' : ''} sin registro</div>
+    <div class="mini" style="margin-bottom:8px">Para cerrar la liquidación sin ellas: <b>pásala a otro día</b> (sale de esta ruta y queda en espera para mañana) o <b>ciérrala</b> como no entregada (la mercadería vuelve en la devolución).</div>
+    ${P.map(p => `<div style="border:1px solid var(--linea);border-radius:12px;padding:10px;margin-bottom:8px">
+      <div><b>P${p.Parada} · ${esc((p.Cliente || p.Fantasia || '').slice(0, 34))}</b></div>
+      <div class="mini">Fact. ${esc(p.fac || p.Pedido)} · ${pesos(p.cobro || 0)}</div>
+      ${PA.cerrar === p.Parada ? `<select id="pamot" style="margin-top:8px"><option value="">Motivo…</option>${MOTIVOS.NO_ENTREGADO.map(m => `<option>${esc(m)}</option>`).join('')}</select>
+        <div class="fila" style="gap:6px;margin-top:6px"><button class="btn" data-pacok="${p.Parada}" style="margin:0">✖️ Confirmar cierre</button><button class="btn sec" data-pacan="1" style="margin:0">Cancelar</button></div>`
+      : `<div class="fila" style="gap:6px;margin-top:8px"><button class="btn sec" data-papas="${p.Parada}" style="margin:0;${PA.pasar === p.Parada ? 'border-color:#C98A00;color:#7A4B00;background:#FFF6E0' : ''}">${PA.pasar === p.Parada ? 'Toca otra vez para confirmar' : '⏭️ Pasar a otro día'}</button>
+        <button class="btn sec" data-pacer="${p.Parada}" style="margin:0">✖️ Cerrar cliente</button></div>`}
+    </div>`).join('')}</div>`;
+}
+function enlazarPendAud(){
+  const box = document.getElementById('pendaud'); if (!box) return;
+  const re = () => { const y = window.scrollY; pintarLiq(); window.scrollTo(0, y); };
+  const tras = async (msg) => { PA = { pasar: 0, cerrar: 0 }; toast(msg, 3500); await cargarRuta(true); if (S.tab === 'liq') re(); };
+  box.querySelectorAll('[data-papas]').forEach(b => b.onclick = async () => {
+    const par = +b.dataset.papas;
+    if (PA.pasar !== par) { PA = { pasar: par, cerrar: 0 }; re(); setTimeout(() => { if (PA.pasar === par) { PA.pasar = 0; if (document.getElementById('pendaud')) re(); } }, 6000); return; }
+    b.disabled = true; b.textContent = 'Pasando…';
+    try { const r = await api('apiPasarOtroDia', S.pin, S.fecha, S.vehiculo, par); if (!r || !r.ok) throw new Error((r && r.msg) || 'No se pudo');
+      await tras('P' + par + ' pasó a pendientes · sale otro día'); } catch (e) { PA.pasar = 0; toast(e.message || 'Sin conexión', 4000); re(); } });
+  box.querySelectorAll('[data-pacer]').forEach(b => b.onclick = () => { PA = { pasar: 0, cerrar: +b.dataset.pacer }; re(); });
+  box.querySelectorAll('[data-pacan]').forEach(b => b.onclick = () => { PA = { pasar: 0, cerrar: 0 }; re(); });
+  box.querySelectorAll('[data-pacok]').forEach(b => b.onclick = async () => {
+    const par = +b.dataset.pacok, mot = ($('#pamot') || {}).value || '';
+    if (!mot) { toast('Elige el motivo'); return; }
+    b.disabled = true; b.textContent = 'Cerrando…';
+    try { const r = await api('apiCerrarCliente', S.pin, S.fecha, S.vehiculo, par, mot, ls.get('rep_bodega', '') || 'Auditoría'); if (!r || !r.ok) throw new Error((r && r.msg) || 'No se pudo');
+      await tras('P' + par + ' cerrada como no entregada'); } catch (e) { toast(e.message || 'Sin conexión', 4000); b.disabled = false; b.textContent = '✖️ Confirmar cierre'; } });
 }
 /* v26: cierres ya hechos de esta ruta: abrir o volver a imprimir el documento */
 function cierresCard(){
