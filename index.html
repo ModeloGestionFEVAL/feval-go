@@ -1231,10 +1231,31 @@ function consolidado(){
     const tot = comp.reduce((a, cp) => a + cp[1], 0) || 1;
     comp.forEach(([cc, cq, kind, nombre, rx, uni]) => meter(cc, nombre, kind === 'DSPL' ? 'DSPL' : (uni || 'UN'), q * cq, t * cq / tot, p.Parada, true, kind === 'DSPL'));
   }));
-  return Object.values(m).map(x => {
+  const L = Object.values(m).map(x => {
     delete x._p; const base = x.cu ? x.CJ * x.cu * (x.du || 1) + x.D * (x.du || 1) + x.U : x.CJ + x.D + x.U;
     x.q = base; x.p = partes(x, base); x.u = cdTxt(x, x.p); return x;
-  }).sort((a, b) => (a.grupo === b.grupo ? 0 : a.grupo === 'S' ? -1 : 1) || a.ord - b.ord || a.n.localeCompare(b.n, 'es'));
+  });
+  const A = S.val && S.val.alisio;
+  return (A && A.length ? consAlisio(A, L) : L).sort((a, b) => (a.grupo === b.grupo ? 0 : a.grupo === 'S' ? -1 : 1) || a.ord - b.ord || a.n.localeCompare(b.n, 'es'));
+}
+/* v100: si bodega cargó el listado de carga consolidado de Alisio para este camión (REP_ALISIO), la validación muestra
+   EXACTAMENTE esas líneas: mismo producto, mismo orden, mismas cajas / displays sueltos / unidades sueltas y pallet seco o de cámara.
+   De las facturas solo se toma lo que sirve para mostrar (fotos, monto, clientes, tamaño de caja). Nada se separa ni se agrega. */
+function consAlisio(A, L){
+  const porSap = {}; L.forEach(x => { if (x.sap && !porSap[x.sap]) porSap[x.sap] = x; });
+  return A.map(a => {
+    const b = porSap[a.sap], i = SAPT.r.findIndex(r => r[0] === a.sap), r = i >= 0 ? SAPT.r[i] : null;
+    const c = b ? b.c : r ? r[7] : sinCero(String(a.erp || '').split(/\s+/)[0]);
+    const x = { k: b ? b.k : c + '|SAP' + a.sap, c, sap: a.sap, n: a.n, grupo: /c[aá]mara/i.test(a.g) ? 'C' : 'S', ord: a.o,
+      cu: b ? b.cu : r ? r[4] : 0, du: b ? b.du : r ? r[5] : 0, nat: b ? b.nat : 0, erp: a.erp || (b ? b.erp : ''), dn: b ? b.dn : a.n,
+      dks: b ? b.dks : {}, t: b ? b.t : 0, f: b ? b.f : 0, qp: 0, CJ: a.cj, D: a.dp, U: a.un, alisio: true };
+    if (x.nat && x.D) { x.cu = b.cu / x.nat; x.du = x.nat; x.nat = 0; }   // Naturnes: si Alisio lo trae en displays, se cuenta como displays
+    x.q = x.cu ? x.CJ * x.cu * (x.du || 1) + x.D * (x.du || 1) + x.U : x.CJ + x.D + x.U;
+    if (b && b.qp && b.q === x.q) x.qp = b.qp;
+    x.p = [x.CJ, x.D, x.U]; x.u = cdTxt(x, x.p);
+    if (!CONS_N[x.k]) CONS_N[x.k] = x.dn;
+    return x;
+  });
 }
 /* v72: total cuando hay más de una parte (1 caja + 18 frascos = 42 frascos) */
 function totTxt(x){ const n = x.p.filter(v => v).length; if (n < 2 || !x.cu) return '';
@@ -1334,7 +1355,7 @@ function pintarValida(){
     ${['S', 'C'].map(g => { const LG = L.filter(x => x.grupo === g); if (!LG.length) return ''; const pendS = CONS.filter(x => x.grupo === 'S' && !V[x.k]).length;
     return `<div class="cg-pal">${g === 'S' ? '📦 Pallet seco' : '❄️ Pallet de cámara · chocolates'} · ${LG.length} ${LG.length === 1 ? 'producto' : 'productos'}</div>${g === 'C' ? `<div class="cg-aviso cg-camara">🍫 <b>Se entrega aparte, después del seco.</b> Cuando termines de contar el pallet seco, bodega te pasa el chocolate desde la cámara de frío: cuéntalo ahí.${pendS ? ' Aún te faltan ' + pendS + ' productos del seco.' : ' ✓ El seco ya está contado: pide el pallet de cámara.'}</div>` : ''}
     <div class="card" style="padding:4px 12px">${LG.map(x => { const r = V[x.k];
-      return `<div class="cg-prod">${fotoBtn(x)}<div class="cg-pn">${x.ord < 900 ? `<span class="cg-nro">${x.ord}</span>` : ''}<b>${esc(bonito(x.n))}</b>${x.sap && x.dn && nk(x.dn) !== nk(x.n) ? `<div class="cg-fn">En factura: ${esc(bonito(x.dn))}</div>` : ''}<div class="mini">${x.sap ? 'SAP ' + esc(x.sap) + ' · ERP ' + esc(x.erp.replace(/ /g, ', ')) : 'Cód. ' + esc(x.c)} · en ${x.f} ${x.f === 1 ? 'cliente' : 'clientes'}</div>${x.sinCruce ? '<div class="cg-nota">⚠️ No está en el listado de Alisio: revísalo con bodega</div>' : ''}${x.t ? `<div class="cg-monto">${pesos(x.t)}</div>` : ''}${r && r.e === 'dif' ? `<div class="cg-dif">Contaste ${esc(cdTxt(x, r.p || partes(x, r.n)))} (${r.n > x.q ? 'sobran ' : 'faltan '}${Math.abs(r.n - x.q)} ${x.du ? 'unidades' : Math.abs(r.n - x.q) === 1 ? 'unidad' : 'unidades'})</div>` : ''}</div>
+      return `<div class="cg-prod">${fotoBtn(x)}<div class="cg-pn">${x.ord < 900 ? `<span class="cg-nro">${x.ord}</span>` : ''}<b>${esc(bonito(x.n))}</b>${x.sap && x.dn && nk(x.dn) !== nk(x.n) ? `<div class="cg-fn">En factura: ${esc(bonito(x.dn))}</div>` : ''}<div class="mini">${x.sap ? 'SAP ' + esc(x.sap) + ' · ERP ' + esc(x.erp.replace(/ /g, ', ')) : 'Cód. ' + esc(x.c)}${x.f ? ' · en ' + x.f + (x.f === 1 ? ' cliente' : ' clientes') : ''}</div>${x.sinCruce ? '<div class="cg-nota">⚠️ No está en el listado de Alisio: revísalo con bodega</div>' : ''}${x.t ? `<div class="cg-monto">${pesos(x.t)}</div>` : ''}${r && r.e === 'dif' ? `<div class="cg-dif">Contaste ${esc(cdTxt(x, r.p || partes(x, r.n)))} (${r.n > x.q ? 'sobran ' : 'faltan '}${Math.abs(r.n - x.q)} ${x.du ? 'unidades' : Math.abs(r.n - x.q) === 1 ? 'unidad' : 'unidades'})</div>` : ''}</div>
         <div class="cg-q3">${[x.p[0] ? `<span><b>${x.p[0]}</b>${x.p[0] === 1 ? 'caja' : 'cajas'}</span>` : '', x.p[1] ? `<span><b>${x.p[1]}</b>${esc(dpLab(x.n + ' ' + x.dn, x.p[1]))}</span>` : '', x.p[2] || !(x.p[0] || x.p[1]) ? `<span><b>${x.p[2]}</b>${esc(x.pk ? (x.p[2] === 1 ? 'pack' : 'packs') : usLab(x.n + ' ' + x.dn, x.p[2]))}</span>` : ''].filter(Boolean).join('<i class="cg-mas">+</i>')}${totTxt(x) ? `<span class="cg-tot">= ${esc(totTxt(x))}</span>` : ''}</div>
         <div class="cg-mk"><button class="si ${r && r.e === 'ok' ? 'on' : ''}" data-cok="${esc(x.k)}" aria-label="Está completo">✓</button><button class="no ${r && r.e === 'dif' ? 'on' : ''}" data-cdif="${esc(x.k)}" aria-label="Hay diferencia">✗</button></div>${x.cu ? `<div class="cg-dp">📦 Caja de ${x.du ? x.cu + ' ' + dpLab(x.n + ' ' + x.dn, x.cu) + ' (' + x.du + ' c/u)' : x.nat ? x.cu + ' frascos (' + x.cu / x.nat + ' packs de ' + x.nat + ')' : x.cu}${x.nat && x.p[2] >= x.nat ? ' · los ' + x.p[2] + ' frascos sueltos son ' + Math.floor(x.p[2] / x.nat) + (Math.floor(x.p[2] / x.nat) === 1 ? ' pack' : ' packs') + ' de ' + x.nat + (x.p[2] % x.nat ? ' + ' + (x.p[2] % x.nat) + ' suelto' + (x.p[2] % x.nat === 1 ? '' : 's') : '') : ''}${x.qp ? ' · 🧩 ' + (x.qp === x.q ? 'todo viene' : x.qp + ' de ' + x.q + ' vienen') + ' de packs (van dentro de las cajas, no armados)' : ''}</div>` : x.qp ? `<div class="cg-dp">🧩 ${x.qp === x.q ? 'Todo viene' : x.qp + ' de ' + x.q + ' vienen'} de packs: van dentro de las cajas, no armados</div>` : ''}${notaTag(x.n + ' ' + x.dn)}</div>`; }).join('')}</div>`; }).join('') || '<div class="card vacio">Nada en este filtro.</div>'}
     <button class="btn" id="cfin" ${hechos < tot ? 'disabled' : ''} style="${hechos < tot ? '' : 'background:var(--ok)'}">${hechos < tot ? 'Faltan ' + (tot - hechos) + ' productos por contar' : 'Terminar y generar informe PDF'}</button>`;
