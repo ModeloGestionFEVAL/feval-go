@@ -801,7 +801,112 @@ function bodegaParada(p){ if (S.rol === 'tra') return '';   /* v84: el transport
   const una = nDocs(p) <= 1 && p.docs && p.docs[0] && p.docs[0].tipo === 'Factura';
   return bodegaHTML({ tit: true, rec: p.Recorrido, fac: una ? p.Pedido : '', cod: p.CodRuta, pdis: p.PedidoDisvet, pbees: p.PedidoBees, fped: p.FechaPedido,
     cam: S.vehiculo ? S.vehiculo + (nomRuta(S.vehiculo) ? ' · ' + nomRuta(S.vehiculo) : '') : '' }); }
-async function buscarFactura(){
+async /* ================= v91: Panel del día (Torre de control) =================
+   Choferes y patentes (con "fijo"), alertas de la mañana (ubicar por dirección) y cierre de ayer. Requiere servidor v60. */
+let PANEL = null, PTAB = 'cho', PQ = '';
+async function verPanel(tab){
+  if (tab) PTAB = tab;
+  let m = document.getElementById('panelm');
+  if (!m) { m = document.createElement('div'); m.className = 'modal'; m.id = 'panelm'; document.body.appendChild(m);
+    m.onclick = e => { if (e.target === m) m.remove(); }; m.addEventListener('click', panelClick); m.addEventListener('change', panelChange); m.addEventListener('input', e => { if (e.target.id === 'pq') { PQ = e.target.value; pintarPanel(true); } }); }
+  m.innerHTML = '<div class="hoja"><div class="asa"></div><div class="card"><div class="mini">Cargando panel…</div></div></div>';
+  let r; try { r = await api('apiPanel', S.pin, S.fecha); } catch (e) { toast('Sin conexión'); m.remove(); return; }
+  if (!r || !r.ok) { toast((r && r.msg) || 'No se pudo cargar'); m.remove(); return; }
+  PANEL = r; pintarPanel();
+}
+function pintarPanel(soloLista){
+  const r = PANEL, m = document.getElementById('panelm'); if (!r || !m) return;
+  const C = r.camiones, sinCh = C.filter(c => c.paradas && !c.conductor), sinGeo = C.reduce((a, c) => a + c.sinGeo.length, 0);
+  const valPend = C.filter(c => c.val === 'SIN EMPEZAR' || c.val === 'CONTANDO').length;
+  const ayerMal = r.ayer ? r.ayer.camiones.filter(x => x.sinReg || !x.liquidada || x.dif).length : 0;
+  const nAl = sinCh.length + r.patRep.length + sinGeo + r.factRep.length;
+  if (soloLista && PTAB === 'cho') { const L = m.querySelector('#plista'); if (L) { L.innerHTML = choLista(); return; } }
+  const tb = (k, t, n) => `<button class="${PTAB === k ? '' : 'sec '}btn" data-pt="${k}" style="flex:1;padding:8px 4px;font-size:13px">${t}${n ? ' <b style="color:' + (PTAB === k ? '#fff' : 'var(--no)') + '">(' + n + ')</b>' : ''}</button>`;
+  let h = `<div class="hoja" style="max-height:92vh;overflow:auto"><div class="asa"></div>
+    <div class="card"><div class="cliente" style="font-size:18px;margin:0">🗂️ Panel del día</div><div class="mini">${esc(fechaLarga(r.fecha))}</div>
+    <div style="display:flex;gap:6px;margin-top:10px">${tb('cho', '🚚 Choferes', sinCh.length + valPend)}${tb('al', '⚠ Alertas', nAl)}${tb('ay', '📋 Ayer', ayerMal)}</div></div>`;
+  if (PTAB === 'cho') {
+    h += `<div class="card"><input class="bf-in" id="pq" inputmode="search" autocomplete="off" placeholder="Buscar camión, ruta, comuna o chofer" value="${esc(PQ)}">
+      <datalist id="pchof">${r.choferes.map(n => `<option value="${esc(n)}">`).join('')}</datalist>
+      <div class="mini" style="margin-top:6px">Cambia chofer o patente y toca Guardar. <b>Fijo</b> = queda asignado los días siguientes. La patente no se puede repetir entre camiones.</div></div>
+      <div id="plista">${choLista()}</div>`;
+  } else if (PTAB === 'al') {
+    const lin = (ok, t) => `<div style="padding:6px 0;border-top:1px solid var(--linea,#E3E7EE)">${ok ? '✅' : '⚠️'} ${t}</div>`;
+    h += `<div class="card"><div class="cliente" style="font-size:16px;margin:0 0 4px">Revisión de la mañana</div>
+      ${lin(!sinCh.length, sinCh.length ? '<b>Camiones sin chofer:</b> ' + sinCh.map(c => c.veh).join(', ') : 'Todos los camiones con chofer')}
+      ${lin(!r.patRep.length, r.patRep.length ? '<b>Patentes repetidas:</b> ' + r.patRep.map(x => esc(x.patente) + ' (camiones ' + x.vehs.join(' y ') + ')').join(' · ') : 'Sin patentes repetidas')}
+      ${lin(!r.factRep.length, r.factRep.length ? '<b>Facturas en dos paradas:</b> ' + r.factRep.map(x => esc(x.factura) + ' (' + x.en.join(', ') + ')').join(' · ') : 'Ninguna factura repetida')}
+      ${lin(!sinGeo, sinGeo ? '<b>' + sinGeo + ' puntos sin ubicación</b> (no salen en el mapa del chofer): ubícalos abajo' : 'Todos los puntos con ubicación')}
+      ${lin(!valPend, valPend ? '<b>' + valPend + ' camiones sin terminar la validación de carga</b> (ver Choferes)' : 'Validaciones de carga al día')}</div>`;
+    C.filter(c => c.sinGeo.length).forEach(c => c.sinGeo.forEach(p => {
+      const k = c.veh + '-' + p.parada, u = (PANEL.ub || {})[k];
+      h += `<div class="card"><div class="cliente" style="font-size:15px;margin:0">Camión ${c.veh} · parada ${p.parada} · ${esc(p.cliente)}</div><div class="mini">📍 ${esc(p.dir)}, ${esc(p.com)}</div>
+        ${!u ? `<button class="btn sec" style="margin-top:6px" data-ub="${k}">📍 Ubicar por dirección</button>`
+          : u.guardado ? `<div class="val ok" style="margin-top:6px">✓ Ubicación guardada: ${esc(u.dir)}</div>`
+          : `<div class="mini" style="margin-top:6px">Google encontró: <b>${esc(u.dir)}</b>${!u.exacta ? ' <b style="color:var(--no)">· ubicación aproximada</b>' : ''}${!u.comuna ? ' <b style="color:var(--no)">· otra comuna</b>' : ''}</div>
+             <div style="display:flex;gap:6px;margin-top:6px"><a class="btn sec" style="flex:1;text-align:center" target="_blank" href="${esc(u.mapa)}">Ver en mapa</a><button class="btn" style="flex:1" data-ubok="${k}">Guardar ubicación</button></div>`}</div>`; }));
+    const tel = C.filter(c => c.sinTel);
+    if (tel.length) h += `<div class="card"><div class="cliente" style="font-size:15px;margin:0 0 4px">Clientes sin teléfono</div><div class="mini">${tel.map(c => 'Camión ' + c.veh + ': ' + c.sinTel).join(' · ')}</div><div class="mini" style="margin-top:4px">El chofer no los puede llamar si no está el local. Pide el teléfono a cada vendedor.</div></div>`;
+  } else {
+    const A = r.ayer;
+    if (!A) h += '<div class="card"><div class="mini">No hay un día anterior con reparto.</div></div>';
+    else { h += `<div class="card"><div class="cliente" style="font-size:16px;margin:0">Cierre del ${esc(fechaLarga(A.fecha))}</div>
+      <table class="tliq" style="margin-top:8px;font-size:13px"><tr><th style="text-align:left">Camión</th><th>Sin registro</th><th>Liquidación</th></tr>
+      ${A.camiones.map(x => `<tr><td style="text-align:left">${x.veh}${x.conductor ? ' · ' + esc(x.conductor.split(' ')[0]) : ''}</td>
+        <td style="color:${x.sinReg ? 'var(--no)' : 'var(--ok)'};font-weight:700">${x.sinReg ? x.sinReg + ' de ' + x.total : '✓'}</td>
+        <td style="color:${!x.liquidada || x.dif ? 'var(--no)' : 'var(--ok)'};font-weight:700">${!x.liquidada ? 'Sin cerrar' : x.dif ? 'Dif. ' + pesos(x.dif) : 'Cuadra ✓'}</td></tr>`).join('')}</table>
+      <div class="mini" style="margin-top:8px">Para corregir una liquidación: Rutas y liquidación → elige la fecha y el camión → Liquidación → "Cerrar de nuevo con datos actuales".</div></div>`; }
+  }
+  h += '<button class="btn sec" id="pcerrar" style="width:100%">Cerrar</button></div>';
+  m.innerHTML = h; m.querySelector('#pcerrar').onclick = () => m.remove();
+  const q = m.querySelector('#pq'); if (q && soloLista !== undefined) { q.focus(); q.setSelectionRange(q.value.length, q.value.length); }
+}
+function choLista(){
+  const r = PANEL, q = norm(PQ);
+  const L = r.camiones.filter(c => !q || norm([c.veh, 'camion ' + c.veh, c.ruta, c.comunas.join(' '), c.conductor, c.patente].join(' ')).indexOf(q) >= 0);
+  const rep = {}; r.patRep.forEach(x => x.vehs.forEach(v => rep[v] = 1));
+  if (!L.length) return '<div class="card"><div class="mini">Nada coincide con la búsqueda.</div></div>';
+  return L.map(c => `<div class="card" data-veh="${c.veh}">
+    <div class="cliente" style="font-size:16px;margin:0">Camión ${c.veh} · ${esc(c.ruta || 'sin ruta hoy')}</div>
+    <div class="mini">${c.paradas ? c.paradas + ' paradas · ' + esc(c.comunas.slice(0, 3).join(', ')) : 'Sin paradas hoy'}</div>
+    <div style="display:flex;gap:6px;margin-top:8px;flex-wrap:wrap">
+      <input class="bf-in" list="pchof" data-f="cond" value="${esc(c.conductor)}" placeholder="Chofer" style="flex:2;min-width:150px;margin:0${c.paradas && !c.conductor ? ';border-color:var(--no)' : ''}">
+      <input class="bf-in" data-f="pat" value="${esc(c.patente)}" placeholder="Patente" style="flex:1;min-width:90px;margin:0;text-transform:uppercase${rep[c.veh] ? ';border-color:var(--no)' : ''}">
+    </div>
+    <div style="display:flex;gap:10px;align-items:center;margin-top:8px">
+      <label style="display:flex;gap:6px;align-items:center;margin:0;font-size:14px"><input type="checkbox" data-f="fijo" ${c.fijo ? 'checked' : ''}> Fijo</label>
+      <button class="btn" data-guardar="${c.veh}" style="flex:1;padding:8px">Guardar</button></div>
+    ${rep[c.veh] ? '<div class="mini" style="color:var(--no);margin-top:4px">⚠ Patente repetida con otro camión</div>' : ''}
+    ${c.val ? `<div class="mini" style="margin-top:6px">Validación de carga: <b>${esc(c.val)}</b>${c.val === 'SIN EMPEZAR' || c.val === 'CONTANDO' ? ` <button class="btn sec" data-salta="${c.veh}" style="padding:4px 10px;font-size:12px;margin-left:6px">Saltar validación</button>` : ''}</div>` : ''}
+  </div>`).join('');
+}
+function norm(s){ return String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase(); }
+let panelArm = '';
+async function panelClick(e){
+  const t = e.target.closest && e.target.closest('button'); if (!t) return;
+  if (t.dataset.pt) { PTAB = t.dataset.pt; pintarPanel(); return; }
+  if (t.dataset.guardar) {
+    const card = t.closest('[data-veh]'), veh = +t.dataset.guardar, cond = card.querySelector('[data-f="cond"]').value.trim(), pat = card.querySelector('[data-f="pat"]').value.trim(), fijo = card.querySelector('[data-f="fijo"]').checked;
+    t.disabled = true; t.textContent = 'Guardando…';
+    try { const r = await api('apiAsignar', S.pin, veh, cond, pat, fijo); if (!r || !r.ok) throw new Error((r && r.msg) || 'No se pudo');
+      toast('Camión ' + veh + ' guardado ✓'); await verPanel(); } catch (x) { toast(x.message || 'Sin conexión', 4000); t.disabled = false; t.textContent = 'Guardar'; }
+    return; }
+  if (t.dataset.salta) {
+    const k = 's' + t.dataset.salta; if (panelArm !== k) { panelArm = k; t.textContent = '¿Seguro? Toca otra vez'; setTimeout(() => { if (panelArm === k) { panelArm = ''; if (t.isConnected) t.textContent = 'Saltar validación'; } }, 5000); return; }
+    panelArm = ''; t.disabled = true; t.textContent = 'Saltando…';
+    try { const r = await api('apiSaltarValida', S.pin, S.fecha, +t.dataset.salta); if (!r || !r.ok) throw new Error((r && r.msg) || 'No se pudo');
+      toast('Validación saltada ✓ El chofer debe tocar ⟳ o abrir de nuevo la app', 4500); await verPanel(); } catch (x) { toast(x.message || 'Sin conexión'); t.disabled = false; t.textContent = 'Saltar validación'; }
+    return; }
+  if (t.dataset.ub || t.dataset.ubok) {
+    const k = t.dataset.ub || t.dataset.ubok, [veh, par] = k.split('-').map(Number), conf = !!t.dataset.ubok;
+    t.disabled = true; t.textContent = conf ? 'Guardando…' : 'Buscando…';
+    try { const r = await api('apiUbicar', S.pin, S.fecha, veh, par, conf); if (!r || !r.ok) throw new Error((r && r.msg) || 'No se pudo');
+      PANEL.ub = PANEL.ub || {}; PANEL.ub[k] = r; if (conf) toast('Ubicación guardada ✓ El chofer la ve al actualizar', 3500); pintarPanel();
+    } catch (x) { toast(x.message || 'Sin conexión', 5000); t.disabled = false; t.textContent = conf ? 'Guardar ubicación' : '📍 Ubicar por dirección'; }
+  }
+}
+function panelChange(){}
+function buscarFactura(){
   const m = document.createElement('div'); m.className = 'modal';
   m.innerHTML = `<div class="hoja"><div class="asa"></div><div class="card"><div class="cliente" style="font-size:18px">🔎 Buscar factura</div>
     <div class="mini" style="margin-bottom:8px">N° de factura, recorrido, RUT o nombre del cliente (últimos 15 días)</div>
@@ -2264,7 +2369,7 @@ async function verSeguimiento(fecha, cache){
     <div style="height:10px"></div>
     ${autBloque(r.aut || [])}
     ${S.segTab === 'ef' && r.topeEf != null ? (efectivoBloque(r) || '<div class="vacio">Todavía no hay efectivo cobrado en la calle.</div>') : `
-    ${r.buscar ? '<button class="btn sec" id="bbuscar" style="width:100%;margin-bottom:12px">🔎 Buscar factura (recorrido, camión y estado)</button>' : ''}
+    ${r.buscar ? '<button class="btn" id="bpanel" style="width:100%;margin-bottom:8px">🗂️ Panel del día · choferes, alertas y cierre de ayer</button>' : ''}${r.buscar ? '<button class="btn sec" id="bbuscar" style="width:100%;margin-bottom:12px">🔎 Buscar factura (recorrido, camión y estado)</button>' : ''}
     ${r.vehiculos.length ? avanceSeg(tot) : ''}
     ${r.vehiculos.length ? r.vehiculos.map(v => {
       const t = v.total || 1, u = v.ultima;
@@ -2288,7 +2393,7 @@ async function verSeguimiento(fecha, cache){
   if ($('#sdev')) $('#sdev').onclick = () => { clearInterval(timerSeg); verDevoluciones(); };
   if (S.modo === 'adm') ponerBarra('seg');
   $('#srefr').onclick = () => verSeguimiento();
-  if ($('#bbuscar')) $('#bbuscar').onclick = buscarFactura;   /* v79 */
+  if ($('#bbuscar')) $('#bbuscar').onclick = buscarFactura; if ($('#bpanel')) $('#bpanel').onclick = () => verPanel();   /* v79 */
   $('#ssalir').onclick = () => { clearInterval(timerSeg); salir(); };
   $('#sfecha').onchange = e => verSeguimiento(e.target.value);
   document.querySelectorAll('[data-vv]').forEach(b => b.onclick = () => { clearInterval(timerSeg); S.soloLectura = true; S.vehiculo = +b.dataset.vv;
