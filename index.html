@@ -801,7 +801,7 @@ function bodegaParada(p){ if (S.rol === 'tra') return '';   /* v84: el transport
   const una = nDocs(p) <= 1 && p.docs && p.docs[0] && p.docs[0].tipo === 'Factura';
   return bodegaHTML({ tit: true, rec: p.Recorrido, fac: una ? p.Pedido : '', cod: p.CodRuta, pdis: p.PedidoDisvet, pbees: p.PedidoBees, fped: p.FechaPedido,
     cam: S.vehiculo ? S.vehiculo + (nomRuta(S.vehiculo) ? ' · ' + nomRuta(S.vehiculo) : '') : '' }); }
-async /* ================= v91: Panel del día (Torre de control) =================
+/* ================= v91: Panel del día (Torre de control) =================
    Choferes y patentes (con "fijo"), alertas de la mañana (ubicar por dirección) y cierre de ayer. Requiere servidor v60. */
 let PANEL = null, PTAB = 'cho', PQ = '';
 async function verPanel(tab){
@@ -906,7 +906,7 @@ async function panelClick(e){
   }
 }
 function panelChange(){}
-function buscarFactura(){
+async function buscarFactura(){
   const m = document.createElement('div'); m.className = 'modal';
   m.innerHTML = `<div class="hoja"><div class="asa"></div><div class="card"><div class="cliente" style="font-size:18px">🔎 Buscar factura</div>
     <div class="mini" style="margin-bottom:8px">N° de factura, recorrido, RUT o nombre del cliente (últimos 15 días)</div>
