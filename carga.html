@@ -1,0 +1,297 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FEVAL GO · Cargar día</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<style>
+:root{--azul:#0B2A55;--azul2:#184F95;--oro:#C49A4A;--fondo:#F3F5F9;--linea:#E3E8F0;--sub:#5B6578;--ok:#1E8E5A;--no:#C8372D;--war:#B87503}
+*{box-sizing:border-box}body{margin:0;font-family:Inter,system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:var(--fondo);color:#1A2233}
+header{background:var(--azul);color:#fff;padding:12px 20px;display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+header b{font-size:18px;letter-spacing:.3px}header b span{color:#E2C27E}header .sub{color:#C9D4E8;font-size:14px}
+main{max-width:1200px;margin:0 auto;padding:20px;display:flex;flex-direction:column;gap:16px}
+.card{background:#fff;border:1px solid var(--linea);border-radius:14px;padding:16px 18px}
+h2{margin:0 0 10px;font-size:17px}.mini{font-size:13px;color:var(--sub)}
+.pasos{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:12px}
+.paso{border:1px dashed #C9D2E0;border-radius:12px;padding:12px;background:#FAFBFD}
+.paso.ok{border-style:solid;border-color:#A9D8BF;background:#F3FBF6}
+.paso b{display:block;margin-bottom:4px}.paso input[type=file]{width:100%;margin-top:8px;font:inherit;font-size:13px}
+label.f{display:flex;flex-direction:column;gap:4px;font-size:13px;font-weight:600;color:#3A4456}
+input[type=date],input[type=password]{font:inherit;font-size:15px;padding:9px 10px;border:1px solid #C9D2E0;border-radius:8px}
+.fila{display:flex;gap:12px;flex-wrap:wrap;align-items:flex-end}
+button{font:inherit;font-size:15px;font-weight:600;padding:11px 16px;border-radius:10px;border:0;background:var(--azul);color:#fff;cursor:pointer}
+button.sec{background:#fff;color:#1A2233;border:1px solid #C9D2E0;font-weight:500}button.peligro{background:#fff;color:var(--no);border:1px solid #E9B4AE}
+button:disabled{opacity:.5;cursor:default}
+.msg{padding:10px 12px;border-radius:10px;font-size:14px;margin-top:8px}.msg.err{background:#FDE4E1;color:#9B2A20}.msg.war{background:#FFF1D6;color:#7A4B00}.msg.ok{background:#DDF3E8;color:#16683F}.msg.inf{background:#E6EEF9;color:#184F95}
+table{width:100%;border-collapse:separate;border-spacing:0;font-size:14px}th{text-align:left;font-size:12px;color:var(--sub);font-weight:600;padding:8px;border-bottom:1px solid var(--linea);background:#F8FAFC}
+td{padding:8px;border-bottom:1px solid #EEF1F5}td.n,th.n{text-align:right}.tabla{overflow-x:auto}
+.sw{display:inline-block;width:12px;height:12px;border-radius:3px;vertical-align:-1px;margin-right:6px}
+#mapa{height:560px;border-radius:12px}
+.chip{display:inline-block;padding:2px 8px;border-radius:6px;font-size:12px;font-weight:600}.chip.ok{background:#DDF3E8;color:#16683F}.chip.no{background:#FDE4E1;color:#9B2A20}.chip.war{background:#FFF1D6;color:#7A4B00}
+ol.como{margin:6px 0 0;padding-left:20px;font-size:14px;line-height:1.6}
+.oculto{display:none}
+.pin{border-radius:50%;color:#fff;font-weight:700;font-size:10px;display:flex;align-items:center;justify-content:center;border:2px solid #fff;box-shadow:0 1px 3px rgba(0,0,0,.4)}
+</style>
+</head>
+<body>
+<header><b>FEVAL <span>GO</span></b><span class="sub">Cargar el día · solo supervisión</span></header>
+<main>
+  <section class="card">
+    <h2>Cómo se usa</h2>
+    <ol class="como">
+      <li>Elige el <b>día de reparto</b> y escribe la clave de supervisor.</li>
+      <li>Sube el <b>informe diario</b> de Jorge (el Excel con la hoja INF.FACT del día).</li>
+      <li>Sube el <b>listado de carga consolidado de Alisio</b> del día (Excel).</li>
+      <li>Sube los <b>PDF de facturas de Disvet</b> (Documentos → Impresión Facturas → cada lote → Imprimir). Puedes elegir todos juntos.</li>
+      <li>Aprieta <b>Revisar</b>: te muestra camiones, avisos y el mapa. Si todo está bien, aprieta <b>Cargar a FEVAL GO</b>.</li>
+    </ol>
+  </section>
+
+  <section class="card">
+    <div class="fila">
+      <label class="f">Día de reparto<input type="date" id="fecha"></label>
+      <label class="f">Clave de supervisor<input type="password" id="pin" autocomplete="off"></label>
+    </div>
+    <div class="pasos" style="margin-top:14px">
+      <div class="paso" id="p1"><b>1 · Informe diario (facturas)</b><span class="mini" id="i1">Excel de Jorge</span><input type="file" id="fInf" accept=".xlsx,.xls"></div>
+      <div class="paso" id="p2"><b>2 · Listado de Alisio</b><span class="mini" id="i2">Listado de carga consolidado</span><input type="file" id="fAli" accept=".xlsx,.xls"></div>
+      <div class="paso" id="p3"><b>3 · Facturas PDF de Disvet</b><span class="mini" id="i3">Uno o varios PDF</span><input type="file" id="fPdf" accept="application/pdf" multiple></div>
+    </div>
+    <div class="fila" style="margin-top:14px"><button id="bRev">Revisar</button><span class="mini" id="estado"></span></div>
+    <div id="avisos"></div>
+  </section>
+
+  <section class="card oculto" id="secRes">
+    <h2>Camiones del día</h2>
+    <div class="tabla"><table id="tRes"></table></div>
+    <div class="fila" style="margin-top:14px">
+      <button id="bCargar">Cargar a FEVAL GO</button>
+      <button class="peligro" id="bDeshacer">Deshacer carga del día</button>
+      <span class="mini" id="estCarga"></span>
+    </div>
+    <div id="resCarga"></div>
+  </section>
+
+  <section class="card oculto" id="secMapa">
+    <h2>Mapa</h2>
+    <div id="mapa"></div>
+    <div class="mini" style="margin-top:6px">Los clientes con ubicación dudosa no se dibujan: el chofer navega por dirección.</div>
+  </section>
+</main>
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script src="carga-parser.js?v=1"></script>
+<script>
+const API_URL = 'https://script.google.com/macros/s/AKfycbwRushmNbu6oPFWqRffoAuewFarycMm_WQgrsBh0p40H7bdObWJPDII4PubSQRXKTAoMQ/exec';
+const BOD = [-33.6284, -70.7164];
+const NOMBRES = ['', 'Oriente 1', 'Oriente 2', 'Oriente 3', 'Oriente 4', 'Oriente 5', 'Oriente 6', 'Poniente 1', 'Poniente 2', 'Poniente 3', 'Poniente 4', 'Poniente 5', 'Poniente 6', 'Poniente 7', 'SMK Oriente', 'SMK Poniente'];
+const COL = ['#1f77b4', '#d62728', '#2ca02c', '#ff7f0e', '#9467bd', '#8c564b', '#e377c2', '#17becf', '#bcbd22', '#393b79', '#e7298a', '#00897b', '#6b6ecf', '#a55194', '#637939', '#d6616b'];
+const $ = s => document.querySelector(s);
+const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const pesos = n => '$' + Math.round(n || 0).toString().replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+const rk = r => String(r || '').toUpperCase().replace(/[^0-9K]/g, '');
+const km = (a, b) => Math.hypot((a[0] - b[0]) * 111, (a[1] - b[1]) * 111 * Math.cos(33.5 * Math.PI / 180));
+const S = { inf: null, ali: null, pdf: null, plan: null };
+
+(() => { const d = new Date(Date.now() + 864e5), z = n => ('0' + n).slice(-2); $('#fecha').value = d.getFullYear() + '-' + z(d.getMonth() + 1) + '-' + z(d.getDate()); })();
+try { const p = sessionStorage.getItem('fg_carga_pin'); if (p) $('#pin').value = p; } catch (e) {}
+
+function api(fn, ...args) {
+  return fetch(API_URL, { method: 'POST', body: JSON.stringify({ fn, args }), headers: { 'Content-Type': 'text/plain;charset=utf-8' }, redirect: 'follow' })
+    .then(r => r.json()).then(j => { if (!j.ok) throw new Error(/no permitida/i.test(j.err || '') ? 'Falta actualizar el servidor de FEVAL GO (versión 67) para usar esta página.' : (j.err || 'Error del servidor')); return j.r; });
+}
+function aviso(html, tipo) { $('#avisos').insertAdjacentHTML('beforeend', `<div class="msg ${tipo || 'inf'}">${html}</div>`); }
+const ddmmyyyy = f => f.slice(8, 10) + '-' + f.slice(5, 7) + '-' + f.slice(0, 4);
+const libro = file => file.arrayBuffer().then(b => XLSX.read(b, { type: 'array' }));
+const hoja = (wb, n) => XLSX.utils.sheet_to_json(wb.Sheets[n], { header: 1, raw: true, defval: null });
+
+/* 1 · informe diario: hoja INF.FACT del día */
+async function leerInforme(file, fecha) {
+  const wb = await libro(file), f = ddmmyyyy(fecha);
+  const n = wb.SheetNames.find(x => /FACT/i.test(x) && x.includes(f));
+  if (!n) throw new Error('El informe no tiene una hoja de facturas del ' + f + '. Hojas: ' + wb.SheetNames.filter(x => /FACT/i.test(x)).slice(0, 4).join(', '));
+  const R = hoja(wb, n), hi = R.findIndex(r => r && r.some(c => /N.\s*Factura/i.test(String(c || ''))));
+  if (hi < 0) throw new Error('No encontré la columna N° Factura en la hoja ' + n);
+  const H = R[hi].map(c => String(c || '').trim()), ix = re => H.findIndex(h => re.test(h));
+  const iF = ix(/factura/i), iR = ix(/rut/i), iL = ix(/^local/i), iRec = ix(/recorrido/i), iT = ix(/tipo/i), iM = ix(/^monto/i);
+  const out = [];
+  R.slice(hi + 1).forEach(r => { if (!r || !r[iF] || !/^\d+$/.test(String(r[iF]).trim())) return; if (iT >= 0 && r[iT] && !/FACT/i.test(String(r[iT]))) return;
+    out.push({ fol: Number(r[iF]), rut: String(r[iR] || ''), loc: String(r[iL] == null ? '1' : r[iL]), rec: String(r[iRec] || ''), monto: Math.round(Number(r[iM]) || 0) }); });
+  return { hoja: n, fact: out };
+}
+/* 2 · Alisio: una hoja por ruta */
+function camionDeNombre(n) { n = String(n || '').toUpperCase(); let m;
+  if (/SMK.?ORIENTE/.test(n)) return 14; if (/SMK.?PONIENTE/.test(n)) return 15;
+  if ((m = n.match(/ORIENTE\s*(\d)/))) return +m[1]; if ((m = n.match(/PONIENTE\s*(\d)/))) return 6 + +m[1]; return 0; }
+async function leerAlisio(file) {
+  const wb = await libro(file), rutas = [];
+  wb.SheetNames.forEach(sn => {
+    const R = hoja(wb, sn), tit = String((R[0] || [])[0] || ''), l2 = String((R[1] || [])[0] || ''), l3 = String((R[2] || [])[0] || '');
+    const rec = (l2.match(/Recorrido\s+(\d+)/) || [])[1]; if (!rec) return;
+    const nombre = tit.split('·').slice(2).join('·').trim() || sn, veh = camionDeNombre(nombre);
+    const hi = R.findIndex(r => r && /^N/.test(String(r[0] || '')) && String(r[0]).length <= 4 && r.some(c => /Producto/i.test(String(c || ''))));
+    const H = (R[hi] || []).map(c => String(c || '').trim()), ix = re => H.findIndex(h => re.test(h));
+    const iG = ix(/grupo/i), iC = ix(/c[oó]digo/i), iE = ix(/^ERP/i), iP = ix(/producto/i), iCj = ix(/cajas/i), iD = ix(/display/i), iU = ix(/unidad/i);
+    const lin = R.slice(hi + 1).filter(r => r && /^\d+$/.test(String(r[0] || '').trim())).map(r => ({ o: +r[0], g: String(r[iG] || ''), sap: String(r[iC] || ''), erp: String(r[iE] || '').replace(/\s+/g, ' ').trim(), n: String(r[iP] || ''), cj: +r[iCj] || 0, dp: +r[iD] || 0, un: +r[iU] || 0 }));
+    const cli = +((l3.match(/(\d+)\s+clientes/) || [])[1] || 0), fac = +((l3.match(/(\d+)\s+facturas/) || [])[1] || 0);
+    rutas.push({ hoja: sn, nombre, rec, veh, cli, fac, lin });
+  });
+  if (!rutas.length) throw new Error('No reconocí ninguna hoja de Alisio (falta "Recorrido ..." en la segunda línea).');
+  return rutas;
+}
+/* 3 · PDF */
+async function leerPdfs(files) {
+  pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.worker.min.js';
+  const m = {}; let pag = 0;
+  for (const f of files) { const r = await FacturasPDF.leerPdf(pdfjsLib, new Uint8Array(await f.arrayBuffer())); r.forEach(x => { pag++; if (x.fol && !x.error) m[x.fol] = x; }); }
+  return { m, pag };
+}
+const vehDeCod = c => { const p = String(c || '').slice(0, 3); return { '100': 1, '101': 2, '102': 3, '103': 4, '104': 5, '105': 6, '200': 7, '201': 8, '202': 9, '203': 10, '204': 11, '205': 12, '206': 13, '300': 14, '301': 15 }[p] || 0; };
+
+function secuenciar(G) {   // G: paradas de un camión con la, lo; devuelve el orden
+  let un = G.filter(p => p.la != null), o = [], cur = BOD;
+  while (un.length) { let bi = 0; un.forEach((p, i) => { if (km(cur, [p.la, p.lo]) < km(cur, [un[bi].la, un[bi].lo])) bi = i; }); cur = [un[bi].la, un[bi].lo]; o.push(un.splice(bi, 1)[0]); }
+  const L = r => r.reduce((s, p, i) => s + km(i ? [r[i - 1].la, r[i - 1].lo] : BOD, [p.la, p.lo]), 0);
+  let mejora = true, vueltas = 0;
+  while (mejora && vueltas++ < 60) { mejora = false; const base = L(o);
+    for (let i = 0; i < o.length - 1 && !mejora; i++) for (let j = i + 1; j < o.length; j++) { const r = o.slice(0, i).concat(o.slice(i, j + 1).reverse(), o.slice(j + 1)); if (L(r) < base - 1e-6) { o = r; mejora = true; break; } } }
+  return { o: o.concat(G.filter(p => p.la == null)), km: L(o) };
+}
+const med = a => { const s = a.slice().sort((x, y) => x - y), h = Math.floor(s.length / 2); return s.length ? (s.length % 2 ? s[h] : (s[h - 1] + s[h]) / 2) : null; };
+
+async function revisar() {
+  $('#avisos').innerHTML = ''; $('#secRes').classList.add('oculto'); $('#secMapa').classList.add('oculto'); $('#resCarga').innerHTML = '';
+  const fecha = $('#fecha').value, pin = $('#pin').value.trim();
+  if (!fecha) return aviso('Elige el día de reparto.', 'err');
+  if (!pin) return aviso('Escribe la clave de supervisor.', 'err');
+  try { sessionStorage.setItem('fg_carga_pin', pin); } catch (e) {}
+  const fi = $('#fInf').files[0], fa = $('#fAli').files[0], fp = [...$('#fPdf').files];
+  if (!fi || !fa || !fp.length) return aviso('Faltan archivos: ' + [!fi && 'informe diario', !fa && 'listado de Alisio', !fp.length && 'PDF de facturas'].filter(Boolean).join(', ') + '.', 'err');
+  $('#bRev').disabled = true;
+  try {
+    $('#estado').textContent = 'Leyendo el informe…'; S.inf = await leerInforme(fi, fecha);
+    $('#p1').classList.add('ok'); $('#i1').textContent = S.inf.hoja + ' · ' + S.inf.fact.length + ' facturas';
+    $('#estado').textContent = 'Leyendo Alisio…'; S.ali = await leerAlisio(fa);
+    $('#p2').classList.add('ok'); $('#i2').textContent = S.ali.length + ' rutas · ' + S.ali.reduce((a, r) => a + r.lin.length, 0) + ' líneas';
+    $('#estado').textContent = 'Leyendo ' + fp.length + ' PDF…'; S.pdf = await leerPdfs(fp);
+    $('#p3').classList.add('ok'); $('#i3').textContent = S.pdf.pag + ' páginas · ' + Object.keys(S.pdf.m).length + ' facturas leídas';
+    await armar(fecha, pin);
+  } catch (e) { aviso(esc(e.message || e), 'err'); }
+  $('#estado').textContent = ''; $('#bRev').disabled = false;
+}
+
+async function armar(fecha, pin) {
+  const F = S.inf.fact, M = S.pdf.m, enInf = {};
+  F.forEach(f => enInf[f.fol] = f);
+  const falta = F.filter(f => !M[f.fol]), sobra = Object.keys(M).filter(k => !enInf[k]);
+  const recFalta = [...new Set(falta.map(f => f.rec))];
+  if (falta.length) aviso(`<b>Faltan ${falta.length} facturas en los PDF</b> (no se cargan): recorridos ${esc(recFalta.join(', '))}. Facturas ${esc(falta.slice(0, 15).map(f => f.fol).join(', '))}${falta.length > 15 ? '…' : ''}. Baja esos lotes en Disvet y súbelos.`, 'err');
+  if (sobra.length) aviso(`${sobra.length} facturas de los PDF no están en el informe del día y se ignoran (${esc(sobra.slice(0, 10).join(', '))}${sobra.length > 10 ? '…' : ''}).`, 'war');
+  const montoMal = F.filter(f => M[f.fol] && M[f.fol].tot != null && Math.abs(M[f.fol].tot - f.monto) > 2);
+  if (montoMal.length) aviso(`${montoMal.length} facturas con monto distinto entre el informe y el PDF (se usa el del informe): ${esc(montoMal.slice(0, 8).map(f => f.fol + ' ' + pesos(f.monto) + ' vs ' + pesos(M[f.fol].tot)).join(' · '))}`, 'war');
+  /* camión de cada recorrido: código de ruta de las facturas, confirmado con Alisio */
+  const vehRec = {}, votos = {};
+  F.forEach(f => { const x = M[f.fol]; if (!x) return; const v = vehDeCod(x.cod); (votos[f.rec] = votos[f.rec] || {})[v] = (votos[f.rec][v] || 0) + 1; });
+  Object.keys(votos).forEach(r => { vehRec[r] = +Object.entries(votos[r]).sort((a, b) => b[1] - a[1])[0][0]; });
+  S.ali.forEach(a => { if (vehRec[a.rec] && a.veh && vehRec[a.rec] !== a.veh) aviso(`El recorrido ${esc(a.rec)} es ${esc(NOMBRES[vehRec[a.rec]])} según las facturas, pero Alisio lo llama ${esc(a.nombre)}. Se usa el de las facturas.`, 'war'); });
+  const sinVeh = Object.keys(votos).filter(r => !vehRec[r]);
+  if (sinVeh.length) aviso('No reconocí la ruta de los recorridos ' + esc(sinVeh.join(', ')) + ': no se cargan.', 'err');
+  /* paradas: un cliente (RUT + local) por camión */
+  const par = {};
+  F.forEach(f => { const x = M[f.fol], v = x && vehRec[f.rec]; if (!v) return;
+    const k = v + '|' + rk(x.rut) + '|' + x.loc; const p = par[k] || (par[k] = { v, rut: x.rut, loc: x.loc, cli: x.cli, dir: x.dir, com: x.com, cod: x.cod, rec: f.rec, fped: x.fped, ped: x.ped, fols: [], monto: 0, kg: 0 });
+    p.fols.push(f.fol); p.monto += f.monto; p.kg += x.kg || 0; });
+  const P = Object.values(par); P.forEach(p => p.fols.sort((a, b) => a - b));
+  $('#estado').textContent = 'Buscando ubicaciones de ' + P.length + ' clientes…';
+  const geo = await api('apiGeoClientes', pin, P.map(p => [p.rut, p.loc]));
+  if (!geo || geo.ok === false) throw new Error((geo && geo.msg) || 'No pude leer las ubicaciones');
+  P.forEach((p, i) => { const g = geo.r[i] || {}; p.la = g.la != null ? +g.la : null; p.lo = g.lo != null ? +g.lo : null; p.fg = g.f; p.dud = g.f === 'SIN'; });
+  /* ubicación dudosa: a más de 5 km del centro de su camión (menos supermercados) */
+  const porV = {}; P.forEach(p => (porV[p.v] = porV[p.v] || []).push(p));
+  const plan = [];
+  Object.keys(porV).map(Number).sort((a, b) => a - b).forEach(v => {
+    const G = porV[v], ok = G.filter(p => p.la != null), ml = med(ok.map(p => p.la)), mo = med(ok.map(p => p.lo));
+    if (v < 14 && ml != null) ok.forEach(p => { if (km([p.la, p.lo], [ml, mo]) > 5) p.dud = true; });
+    G.forEach(p => { p.sla = p.dud ? ml : p.la; p.slo = p.dud ? mo : p.lo; });
+    const sq = secuenciar(G.map(p => ({ p, la: p.sla, lo: p.slo })));
+    let t = 8 * 60 + 35, prev = BOD;
+    sq.o.forEach((q, i) => { const p = q.p; if (q.la != null) { t += km(prev, [q.la, q.lo]) * (i ? 1.35 / 25 : 1.3 / 40) * 60; prev = [q.la, q.lo]; }
+      p.par = i + 1; p.llega = ('0' + Math.floor(t / 60)).slice(-2) + ':' + ('0' + (Math.round(t % 60) % 60)).slice(-2); t += 8; });
+    const ali = S.ali.find(a => a.veh === v) || S.ali.find(a => vehRec[a.rec] === v);
+    plan.push({ v, nombre: NOMBRES[v], G: sq.o.map(q => q.p), km: sq.km, fin: ('0' + Math.floor((t + km(prev, BOD) * 1.3 / 40 * 60) / 60)).slice(-2) + ':' + ('0' + Math.round((t + km(prev, BOD) * 1.3 / 40 * 60) % 60) % 60).slice(-2), ali });
+  });
+  S.ali.filter(a => !plan.some(x => x.ali === a)).forEach(a => aviso(`Alisio trae la ruta ${esc(a.nombre)} (recorrido ${esc(a.rec)}) pero no hay facturas de ese recorrido en el informe.`, 'war'));
+  S.plan = { fecha, plan, vehRec };
+  pintarResumen(); pintarMapa();
+}
+
+function pintarResumen() {
+  const { plan } = S.plan; let tc = 0, tf = 0, tm = 0, tk = 0, td = 0;
+  const filas = plan.map((r, i) => { const c = r.G.length, f = r.G.reduce((a, p) => a + p.fols.length, 0), m = r.G.reduce((a, p) => a + p.monto, 0), k = r.G.reduce((a, p) => a + p.kg, 0), d = r.G.filter(p => p.dud).length;
+    tc += c; tf += f; tm += m; tk += k; td += d;
+    const a = r.ali, okA = a && a.cli === c && a.fac === f;
+    return `<tr><td><span class="sw" style="background:${COL[(r.v - 1) % COL.length]}"></span><b>Camión ${r.v}</b> · ${esc(r.nombre)}</td><td class="n">${c}</td><td class="n">${f}</td><td class="n">${pesos(m)}</td><td class="n">${Math.round(k)} kg</td><td>${a ? (okA ? '<span class="chip ok">✓ ' + a.lin.length + ' líneas</span>' : `<span class="chip war">Alisio dice ${a.cli} clientes · ${a.fac} fact.</span>`) : '<span class="chip no">Sin Alisio</span>'}</td><td>${d ? `<span class="chip war">${d} dudosa${d > 1 ? 's' : ''}</span>` : ''}</td><td class="n">~${r.fin}</td></tr>`; });
+  $('#tRes').innerHTML = `<thead><tr><th>Camión</th><th class="n">Clientes</th><th class="n">Facturas</th><th class="n">Monto</th><th class="n">Kilos</th><th>Validación Alisio</th><th>Ubicación</th><th class="n">Termina</th></tr></thead><tbody>${filas.join('')}</tbody>
+    <tfoot><tr><td><b>Total</b></td><td class="n"><b>${tc}</b></td><td class="n"><b>${tf}</b></td><td class="n"><b>${pesos(tm)}</b></td><td class="n">${Math.round(tk)} kg</td><td></td><td>${td ? td + ' dudosas' : ''}</td><td></td></tr></tfoot>`;
+  const dud = plan.flatMap(r => r.G.filter(p => p.dud).map(p => `C${r.v} P${p.par} ${esc(p.cli)} · ${esc(p.dir)} · ${esc(p.com)}`));
+  if (dud.length) aviso('<b>Ubicación dudosa (navegan por dirección):</b><br>' + dud.join('<br>'), 'war');
+  aviso(`Listo para cargar: <b>${plan.length} camiones, ${tc} clientes, ${tf} facturas, ${pesos(tm)}</b>. Revisa la tabla y el mapa.`, 'ok');
+  $('#secRes').classList.remove('oculto'); $('#bCargar').disabled = false;
+}
+
+let mapa = null;
+function pintarMapa() {
+  $('#secMapa').classList.remove('oculto');
+  if (typeof L === 'undefined') { $('#mapa').innerHTML = '<div class="msg war">No cargó el mapa (sin conexión a la librería).</div>'; return; }
+  if (mapa) mapa.remove();
+  mapa = L.map('mapa'); L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '© OpenStreetMap' }).addTo(mapa);
+  const todos = [];
+  S.plan.plan.forEach(r => { const c = COL[(r.v - 1) % COL.length], pts = [BOD];
+    r.G.forEach(p => { if (p.dud || p.la == null) return; pts.push([p.la, p.lo]); todos.push([p.la, p.lo]);
+      L.marker([p.la, p.lo], { icon: L.divIcon({ className: '', html: `<div class="pin" style="background:${c};width:20px;height:20px">${p.par}</div>`, iconSize: [20, 20], iconAnchor: [10, 10] }) })
+        .bindPopup(`<b>Camión ${r.v} · ${esc(r.nombre)}</b><br>Parada ${p.par} · ~${p.llega}<br><b>${esc(p.cli)}</b><br>${esc(p.dir)} · ${esc(p.com)}<br>Factura ${esc(p.fols.join(', '))} · ${pesos(p.monto)}`).addTo(mapa); });
+    if (pts.length > 1) { L.polyline(pts.slice(0, 2), { color: c, weight: 2, opacity: .3, dashArray: '4 6' }).addTo(mapa); L.polyline(pts.slice(1), { color: c, weight: 3, opacity: .8 }).addTo(mapa); } });
+  L.marker(BOD, { icon: L.divIcon({ className: '', html: '<div style="font-size:22px">★</div>', iconAnchor: [8, 12] }) }).bindPopup('Bodega').addTo(mapa);
+  if (todos.length) mapa.fitBounds(todos, { padding: [20, 20] }); else mapa.setView(BOD, 11);
+}
+
+function datosCarga() {
+  const { fecha, plan } = S.plan, M = S.pdf.m, inf = {}; S.inf.fact.forEach(f => inf[f.fol] = f);
+  const Sx = [], Px = [], Dx = [], Ax = [];
+  plan.forEach(r => {
+    r.G.forEach(p => { const bees = (String(p.ped).match(/PedidoBees\s+(\d+)/) || [])[1] || '';
+      Sx.push([r.v, p.par, p.llega, p.fols.join(', '), r.nombre, Math.round(p.kg * 10) / 10, (p.fols.length > 1 ? 'Facturas ' : 'Factura ') + p.fols.join(', '), p.rut, p.cli, p.dir, p.com, p.dud ? '' : Math.round(p.la * 1e6) / 1e6, p.dud ? '' : Math.round(p.lo * 1e6) / 1e6, p.cod, p.rec, bees, p.fped, p.loc, p.dud ? 1 : 0]);
+      p.fols.forEach(fo => { const x = M[fo]; Px.push([fo, x.rut, '(' + x.terr + ')', inf[fo].monto]); x.prods.forEach(it => Dx.push([fo, it.cod, it.desc + ' · ' + it.um, it.cant, Math.round(it.precio), Math.round(it.total)])); }); });
+    if (r.ali) r.ali.lin.forEach(l => Ax.push([fecha, r.v, r.ali.rec, r.ali.hoja, l.o, l.g, l.sap, l.erp, l.n, l.cj, l.dp, l.un]));
+  });
+  return { fecha, S: Sx, P: Px, D: Dx, A: Ax };
+}
+async function cargar() {
+  if (!S.plan) return;
+  const b = $('#bCargar');
+  if (b.dataset.conf !== '1') { b.dataset.conf = '1'; b.textContent = 'Confirmar: cargar ' + S.plan.plan.length + ' camiones'; setTimeout(() => { b.dataset.conf = ''; b.textContent = 'Cargar a FEVAL GO'; }, 6000); return; }
+  b.dataset.conf = ''; b.disabled = true; b.textContent = 'Cargando…'; $('#resCarga').innerHTML = '';
+  try {
+    const r = await api('apiCargarDia', $('#pin').value.trim(), datosCarga());
+    if (!r || r.ok === false) throw new Error((r && r.msg) || 'No se pudo cargar');
+    $('#resCarga').innerHTML = `<div class="msg ok"><b>Cargado.</b> ${r.paradas} paradas, ${r.pedidos} facturas nuevas, ${r.detalle} líneas de productos y ${r.alisio} líneas de Alisio. Los choferes lo ven al abrir la app.</div>`;
+    b.textContent = 'Cargado ✓';
+  } catch (e) { $('#resCarga').innerHTML = `<div class="msg err">${esc(e.message || e)}</div>`; b.disabled = false; b.textContent = 'Cargar a FEVAL GO'; }
+}
+async function deshacer() {
+  const b = $('#bDeshacer'), fecha = $('#fecha').value;
+  if (b.dataset.conf !== '1') { b.dataset.conf = '1'; b.textContent = '¿Seguro? Borra la ruta del ' + ddmmyyyy(fecha) + ' (camiones 1 a 15)'; setTimeout(() => { b.dataset.conf = ''; b.textContent = 'Deshacer carga del día'; }, 6000); return; }
+  b.dataset.conf = ''; b.disabled = true;
+  try { const r = await api('apiBorrarCarga', $('#pin').value.trim(), fecha, []);
+    if (!r || r.ok === false) throw new Error((r && r.msg) || 'No se pudo deshacer');
+    $('#resCarga').innerHTML = `<div class="msg ok">Carga del ${ddmmyyyy(fecha)} borrada (${r.borradas.REP_PARADAS || 0} paradas). Puedes cargar de nuevo.</div>`; $('#bCargar').disabled = false; $('#bCargar').textContent = 'Cargar a FEVAL GO';
+  } catch (e) { $('#resCarga').innerHTML = `<div class="msg err">${esc(e.message || e)}</div>`; }
+  b.disabled = false; b.textContent = 'Deshacer carga del día';
+}
+$('#bRev').onclick = revisar; $('#bCargar').onclick = cargar; $('#bDeshacer').onclick = deshacer;
+['#fInf', '#fAli', '#fPdf', '#fecha'].forEach(s => $(s).addEventListener('change', () => { S.plan = null; $('#secRes').classList.add('oculto'); }));
+</script>
+</body>
+</html>
