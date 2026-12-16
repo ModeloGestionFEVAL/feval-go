@@ -2126,13 +2126,30 @@ function cierresCard(){
   const C = S.cierres || [];
   if (!C.length) return '';
   return `<div class="card"><div class="cliente" style="font-size:16px;margin:0 0 6px">🧾 Liquidación cerrada${C.length > 1 ? ' (' + C.length + ' cierres)' : ''}</div>
-    ${C.map(c => `<div style="border-top:1px solid var(--linea,#E3E7EE);padding:8px 0">
+    ${C.map((c, i) => `<div style="border-top:1px solid var(--linea,#E3E7EE);padding:8px 0">
       <div class="mini">${esc(fechaCorta(c.dia || S.fecha))} ${esc(c.hora)} · ${esc(c.conductor || 'sin nombre')} · Liquidado ${pesos(c.total)}${c.dif ? ' · <b style="color:var(--no)">Dif. ' + pesos(c.dif) + '</b>' : ' · Cuadra ✓'}</div>
       ${c.pdf ? `<a class="btn sec" style="display:block;text-align:center;margin-top:6px" target="_blank" href="${esc(c.pdf)}">🖨️ Abrir e imprimir cierre</a>`
               : `<button class="btn sec" style="margin-top:6px" data-reimp="${c.fila}">🖨️ Generar documento para imprimir</button><div class="mini">El cierre quedó sin documento: se arma con los datos actuales y sale marcado REIMPRESIÓN.</div>`}
+      ${S.soloLectura && i === C.length - 1 ? reliqHTML(c) : ''}
     </div>`).join('')}
     <div class="mini" style="margin-top:4px">Se abre el PDF guardado en Drive: para imprimir, usa el ícono 🖨️ o ⋮ → Imprimir.</div></div>`;
 }
+/* v90: supervisor o administración vuelve a cerrar la liquidación con los datos de ahora (reemplaza ese cierre y genera un PDF nuevo marcado ACTUALIZADA). */
+function reliqHTML(c){
+  const { t } = liqLocal(), desact = Math.abs((t.efEnt || 0) - (c.ef || 0)) > 1 || Math.abs((t.dif || 0) - (c.dif || 0)) > 1;
+  return (desact ? `<div class="val mal" style="background:#FFF6E0;color:#7A4B00;margin-top:6px">⚠ Este cierre quedó desactualizado: hoy la app dice efectivo a entregar <b>${pesos(t.efEnt)}</b> y diferencia <b>${pesos(t.dif)}</b>.</div>` : '') +
+    `<button class="btn${desact ? '' : ' sec'}" style="margin-top:6px" data-reliq="${c.fila}">🔄 Cerrar de nuevo con datos actuales</button>`;
+}
+let reliqArm = 0;
+document.addEventListener('click', async e => {
+  const b = e.target.closest && e.target.closest('[data-reliq]'); if (!b) return;
+  if (reliqArm !== +b.dataset.reliq) { reliqArm = +b.dataset.reliq; b.textContent = '¿Reemplazar el cierre? Toca otra vez'; setTimeout(() => { if (reliqArm) { reliqArm = 0; if (b.isConnected) b.textContent = '🔄 Cerrar de nuevo con datos actuales'; } }, 6000); return; }
+  reliqArm = 0; b.disabled = true; b.textContent = 'Generando documento…';
+  try { const r = await api('apiActualizarLiq', S.pin, S.fecha, S.vehiculo, +b.dataset.reliq);
+    if (!r || !r.ok) throw new Error((r && r.msg) || 'No se pudo');
+    S.cierres = r.cierres || S.cierres; pintarLiq(); toast('Liquidación actualizada ✓', 3500); if (r.pdf) window.open(r.pdf, '_blank');
+  } catch (x) { toast(x.message || 'Sin conexión'); b.disabled = false; b.textContent = '🔄 Cerrar de nuevo con datos actuales'; }
+});
 document.addEventListener('click', async e => {
   const b = e.target.closest && e.target.closest('[data-reimp]'); if (!b) return;
   b.disabled = true; b.textContent = 'Generando…';
