@@ -326,6 +326,11 @@ button.cargando.chico{color:transparent!important}button.cargando.chico::after{r
 .tabs{background:#0B2A55;box-shadow:0 4px 12px rgba(11,42,85,.15)}
 .tabs button{color:rgba(255,255,255,.62);font-weight:700;letter-spacing:.2px}
 .tabs button.act{color:#fff;border-color:var(--oro)}
+/* v98: al bajar, el título del camión se va y queda fija la barra de avance + pestañas */
+.top.tr{position:relative;padding-bottom:4px;box-shadow:none}
+.fijo{position:sticky;top:0;z-index:20;box-shadow:0 4px 12px rgba(11,42,85,.18)}
+.top2{background:linear-gradient(160deg,#133F7A 0%,#184F95 100%);color:#fff;padding:2px 14px 8px}
+.top2 .prog{margin-top:4px}
 .card{border-radius:16px;border:1px solid var(--linea);box-shadow:var(--sombra);padding:15px}
 .cliente{font-weight:800;letter-spacing:-.2px}
 .etq{letter-spacing:.7px;font-size:11.5px;font-weight:700;color:#7A8499}
@@ -752,19 +757,21 @@ function conteo(){
 function pintarRuta(){
   const k = conteo(), t = k.total || 1;
   const hechos = k.c.ENTREGADO + k.c.PARCIAL + k.c.NO_ENTREGADO;
+  const cobroHtml = (() => { const L = pendientesCobro(); return L.length ? `<div class="cola" style="display:block;background:#FFF6E0;color:#7A4B00;border-color:#E9C27A">⏳ ${L.length} transferencia${L.length > 1 ? 's' : ''} por cobrar (${pesos(L.reduce((a, p) => a + (p.pago.tr || 0), 0))})${S.soloLectura ? '' : ': ' + L.map(p => `<button style="margin:6px 6px 0 0;padding:6px 10px;font-size:13px;font-weight:700;background:#9B6A00;color:#fff;border:0;border-radius:8px" data-reg="${p.Parada}">P${p.Parada} subir comprobante</button>`).join('')}</div>` : ''; })();
   $('#app').innerHTML = `
-  <div class="top">
+  <div class="top tr">
     <div class="fila">
       ${S.soloLectura && !S.master ? '<button class="icono atras" id="volver">← Volver</button>' : ''}
       <div style="flex:1"><div class="marca" style="display:flex;align-items:center;gap:6px"><svg viewBox="0 0 200 250" width="22" height="28"><path d="M100 0C45 0 0 44 0 99c0 72 100 151 100 151s100-79 100-151C200 44 155 0 100 0z" fill="#fff"/><g transform="translate(3.5,-4.7) scale(.38)"><polygon points="75,133 215,185 215,370 75,433" fill="#0B3266"/><polygon points="133,124 236,76 426,152 323,198" fill="#C49A4A"/><polygon points="333,220 433,180 433,425 333,377" fill="#0B3266"/></g></svg>FEVAL <span style="color:#E2C27E">GO</span></div><div class="titulo">Camión ${S.vehiculo} · ${esc(fechaCorta(S.fecha))}</div>${nomRuta(S.vehiculo) ? `<div style="font-size:13px;font-weight:600;opacity:.9;margin-top:1px">${esc(nomRuta(S.vehiculo))}</div>` : ''}<div style="margin-top:3px"><span style="font-size:12px;font-weight:900;background:#fff;color:#0B3266;border-radius:6px;padding:1px 7px">Camión ${S.vehiculo}${patRuta(S.vehiculo) ? ' · ' + esc(patRuta(S.vehiculo)) : ''}${recsRuta().length ? ' · Recorrido ' + esc(recsRuta().join(', ')) : ''}</span></div></div>
       <button class="icono refr" id="refrescar" title="Actualizar" aria-label="Actualizar">⟳</button>
       ${S.soloLectura && !S.master ? '' : '<button class="icono" id="bsalir">Salir</button>'}
     </div>
+  </div>
+  <div class="fijo">
+  <div class="top2">
     <div class="prog"><i class="ok" style="width:${100*k.c.ENTREGADO/t}%"></i><i class="par" style="width:${100*k.c.PARCIAL/t}%"></i><i class="no" style="width:${100*k.c.NO_ENTREGADO/t}%"></i></div>
     <div class="resumen"><span>${hechos} de ${k.total} paradas registradas</span><span>${k.c.PENDIENTE} por entregar · ${k.kgPend} kg</span></div>
   </div>
-  <div id="cola" class="cola" style="display:none"></div>
-  ${(() => { const L = pendientesCobro(); return L.length ? `<div class="cola" style="display:block;background:#FFF6E0;color:#7A4B00;border-color:#E9C27A">⏳ ${L.length} transferencia${L.length > 1 ? 's' : ''} por cobrar (${pesos(L.reduce((a, p) => a + (p.pago.tr || 0), 0))})${S.soloLectura ? '' : ': ' + L.map(p => `<button style="margin:6px 6px 0 0;padding:6px 10px;font-size:13px;font-weight:700;background:#9B6A00;color:#fff;border:0;border-radius:8px" data-reg="${p.Parada}">P${p.Parada} subir comprobante</button>`).join('')}</div>` : ''; })()}
   <div class="tabs">
     ${cargaActiva() ? `<button data-t="carga" class="${S.tab==='carga'?'act':''}">${cargaPend() ? '📦' : '✓'} Carga</button>` : ''}
     <button data-t="sig" class="${S.tab==='sig'?'act':''}">Siguiente</button>
@@ -772,8 +779,11 @@ function pintarRuta(){
     <button data-t="mapa" class="${S.tab==='mapa'?'act':''}">Mapa</button>
     <button data-t="liq" class="${S.tab==='liq'?'act':''}">${cargaActiva() ? 'Liquid.' : 'Liquidación'}</button>
   </div>
+  </div>
+  <div id="cola" class="cola" style="display:none"></div>
+  ${cobroHtml}
   <div class="cont" id="cont"></div>`;
-  document.querySelectorAll('.tabs button').forEach(b => b.onclick = () => { S.tab = b.dataset.t; pintarRuta(); });
+  document.querySelectorAll('.fijo .tabs button').forEach(b => b.onclick = () => { S.tab = b.dataset.t; pintarRuta(); window.scrollTo(0, 0); });
   $('#refrescar').onclick = cargarRuta;
   if ($('#bsalir')) $('#bsalir').onclick = () => { if (confirm('¿Salir de la app?')) salir(); };
   if ($('#volver')) $('#volver').onclick = () => { S.soloLectura = false; verSeguimiento(); };
