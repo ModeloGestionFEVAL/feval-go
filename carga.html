@@ -27,7 +27,13 @@ button:disabled{opacity:.5;cursor:default}
 table{width:100%;border-collapse:separate;border-spacing:0;font-size:14px}th{text-align:left;font-size:12px;color:var(--sub);font-weight:600;padding:8px;border-bottom:1px solid var(--linea);background:#F8FAFC}
 td{padding:8px;border-bottom:1px solid #EEF1F5}td.n,th.n{text-align:right}.tabla{overflow-x:auto}
 .sw{display:inline-block;width:12px;height:12px;border-radius:3px;vertical-align:-1px;margin-right:6px}
-#mapa{height:560px;border-radius:12px}
+#mapa{height:640px;border-radius:12px;flex:1;min-width:300px}
+.mapwrap{display:flex;gap:14px;flex-wrap:wrap}
+#leyenda{width:270px;font-size:13px;line-height:1.35}
+#leyenda .it{display:flex;gap:9px;margin-bottom:9px}#leyenda .nu{flex:none;width:22px;height:22px;border-radius:50%;color:#fff;font-weight:700;font-size:11px;display:flex;align-items:center;justify-content:center}
+#leyenda .vu{color:var(--sub);font-size:12px}#leyenda .tot{font-weight:700;margin-top:10px}
+.etq{border-radius:50%;color:#fff;font-weight:800;font-size:13px;display:flex;align-items:center;justify-content:center;border:2.5px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.35)}
+.sq{border:1.5px solid #123;width:9px;height:9px}
 .chip{display:inline-block;padding:2px 8px;border-radius:6px;font-size:12px;font-weight:600}.chip.ok{background:#DDF3E8;color:#16683F}.chip.no{background:#FDE4E1;color:#9B2A20}.chip.war{background:#FFF1D6;color:#7A4B00}
 ol.como{margin:6px 0 0;padding-left:20px;font-size:14px;line-height:1.6}
 .oculto{display:none}
@@ -74,9 +80,10 @@ ol.como{margin:6px 0 0;padding-left:20px;font-size:14px;line-height:1.6}
   </section>
 
   <section class="card oculto" id="secMapa">
-    <h2>Mapa</h2>
-    <div id="mapa"></div>
-    <div class="mini" style="margin-top:6px">Los clientes con ubicación dudosa no se dibujan: el chofer navega por dirección.</div>
+    <h2 id="tMapa">Mapa</h2>
+    <div class="mapwrap"><div id="mapa"></div><div id="leyenda"></div></div>
+    <label class="mini" style="display:inline-flex;gap:6px;align-items:center;margin-top:8px"><input type="checkbox" id="chkRec"> Ver el recorrido de cada camión</label>
+    <div class="mini" style="margin-top:6px">Salida 08:30, 8 min por parada (20 en supermercado) más 12 s por kilo, colación de 45 min; viaje según distancia. Cuadrados: supermercados (sin área). Los clientes con ubicación dudosa no se dibujan: el chofer navega por dirección. Contiene datos de clientes de FEVAL: no reenviar fuera de FEVAL.</div>
   </section>
 </main>
 <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
@@ -159,6 +166,19 @@ function secuenciar(G) {   // G: paradas de un camión con la, lo; devuelve el o
     for (let i = 0; i < o.length - 1 && !mejora; i++) for (let j = i + 1; j < o.length; j++) { const r = o.slice(0, i).concat(o.slice(i, j + 1).reverse(), o.slice(j + 1)); if (L(r) < base - 1e-6) { o = r; mejora = true; break; } } }
   return { o: o.concat(G.filter(p => p.la == null)), km: L(o) };
 }
+/* horario como el plan de Mati: salida 08:30, 8 min por parada (20 en supermercado) + 12 s por kilo, colación 45 min, viaje según distancia */
+const SUPER = /SUPERMERC|UNIMARC|L[IÍ]DER|JUMBO|TOTTUS|SANTA ISABEL|ALVI|ACUENTA|MAYORISTA ?10|EKONO|CENCOSUD|WALMART|RENDIC|SMU\b/i;
+const esSuper = (v, p) => v >= 14 || SUPER.test(p.cli || '');
+const hm = t => ('0' + Math.floor(t / 60)).slice(-2) + ':' + ('0' + Math.floor(t % 60)).slice(-2);
+function tiempos(v, orden) {
+  let t = 8 * 60 + 30, prev = BOD, col = false;
+  orden.forEach((q, i) => { const p = q.p; if (q.la != null) { t += km(prev, [q.la, q.lo]) * (i ? 1.35 / 18 : 1.3 / 30) * 60; prev = [q.la, q.lo]; }
+    if (!col && t >= 13 * 60) { t += 45; col = true; }
+    p.par = i + 1; p.llega = hm(t); p.sup = esSuper(v, p); t += (p.sup ? 20 : 8) + (p.kg || 0) * 12 / 60; });
+  if (!col && t >= 13 * 60) t += 45;
+  t += km(prev, BOD) * 1.3 / 30 * 60;
+  return { fin: hm(t), finMin: t };
+}
 const med = a => { const s = a.slice().sort((x, y) => x - y), h = Math.floor(s.length / 2); return s.length ? (s.length % 2 ? s[h] : (s[h - 1] + s[h]) / 2) : null; };
 
 async function revisar() {
@@ -216,11 +236,9 @@ async function armar(fecha, pin) {
     if (v < 14 && ml != null) ok.forEach(p => { if (km([p.la, p.lo], [ml, mo]) > 5) p.dud = true; });
     G.forEach(p => { p.sla = p.dud ? ml : p.la; p.slo = p.dud ? mo : p.lo; });
     const sq = secuenciar(G.map(p => ({ p, la: p.sla, lo: p.slo })));
-    let t = 8 * 60 + 35, prev = BOD;
-    sq.o.forEach((q, i) => { const p = q.p; if (q.la != null) { t += km(prev, [q.la, q.lo]) * (i ? 1.35 / 25 : 1.3 / 40) * 60; prev = [q.la, q.lo]; }
-      p.par = i + 1; p.llega = ('0' + Math.floor(t / 60)).slice(-2) + ':' + ('0' + (Math.round(t % 60) % 60)).slice(-2); t += 8; });
+    const T = tiempos(v, sq.o);
     const ali = S.ali.find(a => a.veh === v) || S.ali.find(a => vehRec[a.rec] === v);
-    plan.push({ v, nombre: NOMBRES[v], G: sq.o.map(q => q.p), km: sq.km, fin: ('0' + Math.floor((t + km(prev, BOD) * 1.3 / 40 * 60) / 60)).slice(-2) + ':' + ('0' + Math.round((t + km(prev, BOD) * 1.3 / 40 * 60) % 60) % 60).slice(-2), ali });
+    plan.push({ v, nombre: NOMBRES[v], G: sq.o.map(q => q.p), km: sq.km, fin: T.fin, finMin: T.finMin, ali });
   });
   S.ali.filter(a => !plan.some(x => x.ali === a)).forEach(a => aviso(`Alisio trae la ruta ${esc(a.nombre)} (recorrido ${esc(a.rec)}) pero no hay facturas de ese recorrido en el informe.`, 'war'));
   S.plan = { fecha, plan, vehRec };
@@ -233,7 +251,7 @@ function pintarResumen() {
     tc += c; tf += f; tm += m; tk += k; td += d;
     const a = r.ali, okA = a && a.cli === c && a.fac === f;
     return `<tr><td><span class="sw" style="background:${COL[(r.v - 1) % COL.length]}"></span><b>Camión ${r.v}</b> · ${esc(r.nombre)}</td><td class="n">${c}</td><td class="n">${f}</td><td class="n">${pesos(m)}</td><td class="n">${Math.round(k)} kg</td><td>${a ? (okA ? '<span class="chip ok">✓ ' + a.lin.length + ' líneas</span>' : `<span class="chip war">Alisio dice ${a.cli} clientes · ${a.fac} fact.</span>`) : '<span class="chip no">Sin Alisio</span>'}</td><td>${d ? `<span class="chip war">${d} dudosa${d > 1 ? 's' : ''}</span>` : ''}</td><td class="n">~${r.fin}</td></tr>`; });
-  $('#tRes').innerHTML = `<thead><tr><th>Camión</th><th class="n">Clientes</th><th class="n">Facturas</th><th class="n">Monto</th><th class="n">Kilos</th><th>Validación Alisio</th><th>Ubicación</th><th class="n">Termina</th></tr></thead><tbody>${filas.join('')}</tbody>
+  $('#tRes').innerHTML = `<thead><tr><th>Camión</th><th class="n">Clientes</th><th class="n">Facturas</th><th class="n">Monto</th><th class="n">Kilos</th><th>Validación Alisio</th><th>Ubicación</th><th class="n">Vuelve</th></tr></thead><tbody>${filas.join('')}</tbody>
     <tfoot><tr><td><b>Total</b></td><td class="n"><b>${tc}</b></td><td class="n"><b>${tf}</b></td><td class="n"><b>${pesos(tm)}</b></td><td class="n">${Math.round(tk)} kg</td><td></td><td>${td ? td + ' dudosas' : ''}</td><td></td></tr></tfoot>`;
   const dud = plan.flatMap(r => r.G.filter(p => p.dud).map(p => `C${r.v} P${p.par} ${esc(p.cli)} · ${esc(p.dir)} · ${esc(p.com)}`));
   if (dud.length) aviso('<b>Ubicación dudosa (navegan por dirección):</b><br>' + dud.join('<br>'), 'war');
@@ -241,20 +259,46 @@ function pintarResumen() {
   $('#secRes').classList.remove('oculto'); $('#bCargar').disabled = false;
 }
 
-let mapa = null;
+let mapa = null, capaRec = null;
+function envolvente(P) {   // P: [[la, lo]...] → polígono convexo
+  const p = P.map(x => [x[1], x[0]]).sort((a, b) => a[0] - b[0] || a[1] - b[1]); if (p.length < 3) return P;
+  const cr = (o, a, b) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]), lo = [], up = [];
+  p.forEach(q => { while (lo.length > 1 && cr(lo[lo.length - 2], lo[lo.length - 1], q) <= 0) lo.pop(); lo.push(q); });
+  p.slice().reverse().forEach(q => { while (up.length > 1 && cr(up[up.length - 2], up[up.length - 1], q) <= 0) up.pop(); up.push(q); });
+  return lo.slice(0, -1).concat(up.slice(0, -1)).map(q => [q[1], q[0]]);
+}
+function dentro(pt, pol) { let c = false; for (let i = 0, j = pol.length - 1; i < pol.length; j = i++) { const a = pol[i], b = pol[j];
+  if ((a[1] > pt[1]) !== (b[1] > pt[1]) && pt[0] < (b[0] - a[0]) * (pt[1] - a[1]) / (b[1] - a[1]) + a[0]) c = !c; } return c; }
 function pintarMapa() {
   $('#secMapa').classList.remove('oculto');
+  const plan = S.plan.plan, col = v => COL[(v - 1) % COL.length];
+  const zonas = {};
+  plan.forEach(r => { if (r.v >= 14) return; const pts = r.G.filter(p => !p.dud && p.la != null && !p.sup).map(p => [p.la, p.lo]); if (pts.length >= 3) zonas[r.v] = envolvente(pts); });
+  let cruzan = 0; plan.forEach(r => r.G.forEach(p => { if (p.dud || p.la == null || p.sup || r.v >= 14) return;
+    if (Object.keys(zonas).some(v => +v !== r.v && dentro([p.la, p.lo], zonas[v]))) cruzan++; }));
+  const fins = plan.map(r => r.finMin), fmin = Math.min(...fins), fmax = Math.max(...fins);
+  $('#leyenda').innerHTML = plan.map(r => { const f = r.G.reduce((a, p) => a + p.fols.length, 0), k = r.G.reduce((a, p) => a + p.kg, 0);
+    return `<div class="it"><span class="nu" style="background:${col(r.v)}">${r.v}</span><div><b>${esc(r.nombre)}</b><br>${r.G.length} paradas · ${f} pedidos · ${Math.round(k).toLocaleString('es-CL')} kg<br><span class="vu">vuelve ${r.fin}</span></div></div>`; }).join('')
+    + `<div class="tot">Primer regreso ${hm(fmin)}, último ${hm(fmax)}.</div><div class="tot">Paradas dentro del área de otro camión: ${cruzan}.</div>`;
+  const [a, m, d] = String(S.plan.fecha).split('-'); $('#tMapa').textContent = `Mapa del reparto ${d}/${m}`;
   if (typeof L === 'undefined') { $('#mapa').innerHTML = '<div class="msg war">No cargó el mapa (sin conexión a la librería).</div>'; return; }
   if (mapa) mapa.remove();
-  mapa = L.map('mapa'); L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '© OpenStreetMap' }).addTo(mapa);
+  mapa = L.map('mapa'); L.tileLayer('https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png', { maxZoom: 19, attribution: '© OpenStreetMap · © CARTO' }).addTo(mapa);
+  capaRec = L.layerGroup();
   const todos = [];
-  S.plan.plan.forEach(r => { const c = COL[(r.v - 1) % COL.length], pts = [BOD];
+  plan.forEach(r => { const c = col(r.v), pts = [];
+    if (zonas[r.v]) L.polygon(zonas[r.v], { color: c, weight: 2, fillColor: c, fillOpacity: .2 }).addTo(mapa);
     r.G.forEach(p => { if (p.dud || p.la == null) return; pts.push([p.la, p.lo]); todos.push([p.la, p.lo]);
-      L.marker([p.la, p.lo], { icon: L.divIcon({ className: '', html: `<div class="pin" style="background:${c};width:20px;height:20px">${p.par}</div>`, iconSize: [20, 20], iconAnchor: [10, 10] }) })
-        .bindPopup(`<b>Camión ${r.v} · ${esc(r.nombre)}</b><br>Parada ${p.par} · ~${p.llega}<br><b>${esc(p.cli)}</b><br>${esc(p.dir)} · ${esc(p.com)}<br>Factura ${esc(p.fols.join(', '))} · ${pesos(p.monto)}`).addTo(mapa); });
-    if (pts.length > 1) { L.polyline(pts.slice(0, 2), { color: c, weight: 2, opacity: .3, dashArray: '4 6' }).addTo(mapa); L.polyline(pts.slice(1), { color: c, weight: 3, opacity: .8 }).addTo(mapa); } });
-  L.marker(BOD, { icon: L.divIcon({ className: '', html: '<div style="font-size:22px">★</div>', iconAnchor: [8, 12] }) }).bindPopup('Bodega').addTo(mapa);
-  if (todos.length) mapa.fitBounds(todos, { padding: [20, 20] }); else mapa.setView(BOD, 11);
+      const pop = `<b>${r.v} · ${esc(r.nombre)}</b><br>Parada ${p.par} · ~${p.llega}<br><b>${esc(p.cli)}</b><br>${esc(p.dir)} · ${esc(p.com)}<br>Factura ${esc(p.fols.join(', '))} · ${pesos(p.monto)} · ${Math.round(p.kg)} kg`;
+      (p.sup ? L.marker([p.la, p.lo], { icon: L.divIcon({ className: '', html: `<div class="sq" style="background:${c}"></div>`, iconSize: [9, 9], iconAnchor: [5, 5] }) })
+             : L.circleMarker([p.la, p.lo], { radius: 3, color: c, weight: 1, fillColor: c, fillOpacity: .9 })).bindPopup(pop).addTo(mapa); });
+    if (pts.length > 1) L.polyline([BOD].concat(pts), { color: c, weight: 2.5, opacity: .8 }).addTo(capaRec);
+    if (pts.length) { const pp = r.v >= 14 ? pts : pts, cl = pp.reduce((s, x) => s + x[0], 0) / pp.length, co = pp.reduce((s, x) => s + x[1], 0) / pp.length;
+      L.marker([cl, co], { icon: L.divIcon({ className: '', html: `<div class="etq" style="background:${c};width:28px;height:28px">${r.v}</div>`, iconSize: [28, 28], iconAnchor: [14, 14] }), zIndexOffset: 1000 })
+        .bindPopup(`<b>${r.v} · ${esc(r.nombre)}</b><br>${r.G.length} paradas · vuelve ${r.fin}`).addTo(mapa); } });
+  L.marker(BOD, { icon: L.divIcon({ className: '', html: '<div style="font-size:22px;color:#0B2A55">★</div>', iconAnchor: [8, 12] }) }).bindTooltip('Bodega FEVAL', { permanent: true, direction: 'right' }).addTo(mapa);
+  $('#chkRec').checked = false; $('#chkRec').onchange = e => e.target.checked ? capaRec.addTo(mapa) : capaRec.remove();
+  if (todos.length) mapa.fitBounds(todos, { padding: [24, 24] }); else mapa.setView(BOD, 11);
 }
 
 function datosCarga() {
