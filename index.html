@@ -945,7 +945,7 @@ function telVer(v){ const d = String(v || '').replace(/\D/g, ''); return d.lengt
 async function buscarFactura(){
   const m = document.createElement('div'); m.className = 'modal';
   m.innerHTML = `<div class="hoja"><div class="asa"></div><div class="card"><div class="cliente" style="font-size:18px">🔎 Buscar factura</div>
-    <div class="mini" style="margin-bottom:8px">N° de factura, recorrido, RUT o nombre del cliente (últimos 15 días)</div>
+    <div class="mini" style="margin-bottom:8px">N° de factura, recorrido, RUT o nombre del cliente (últimos 15 días)</div><a class="mini" href="consulta.html" target="_blank" rel="noopener" style="display:block;margin:-4px 0 8px;color:var(--azul2,#184F95);font-weight:600">Abrir la consulta rápida (estado, chofer y texto para el vendedor) ↗</a>
     <input class="bf-in" id="bfq" inputmode="search" autocomplete="off" placeholder="Ej: 2555"><div id="bfres"></div></div>
     <button class="btn sec" id="bfc" style="width:100%">Cerrar</button></div>`;
   m.onclick = e => { if (e.target === m) m.remove(); }; document.body.appendChild(m);

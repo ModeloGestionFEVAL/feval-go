@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>FEVAL GO · Consulta rápida</title>
+<style>
+:root{--azul:#0B2A55;--fondo:#F3F5F9;--linea:#E3E8F0;--sub:#5B6578;--ok:#1E8E5A;--no:#C8372D;--war:#B87503}
+*{box-sizing:border-box}body{margin:0;font-family:Inter,system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:var(--fondo);color:#1A2233}
+header{background:var(--azul);color:#fff;padding:12px 16px;position:sticky;top:0;z-index:5}
+header b{font-size:17px}header b span{color:#E2C27E}header .sub{color:#C9D4E8;font-size:13px;margin-left:6px}
+main{max-width:720px;margin:0 auto;padding:14px;display:flex;flex-direction:column;gap:12px}
+.card{background:#fff;border:1px solid var(--linea);border-radius:14px;padding:14px}
+input{font:inherit;font-size:17px;padding:12px;border:1px solid #C9D2E0;border-radius:10px;width:100%}
+.mini{font-size:13px;color:var(--sub)}
+.res{display:flex;flex-direction:column;gap:10px}
+.r{background:#fff;border:1px solid var(--linea);border-radius:14px;overflow:hidden}
+.ver{padding:10px 14px;font-weight:700;font-size:15px;color:#fff}
+.ver.calle{background:#184F95}.ver.manana{background:#6B4FBF}.ver.ok{background:var(--ok)}.ver.par{background:#D97706}.ver.no{background:var(--no)}.ver.pend{background:#5B6578}
+.cu{padding:12px 14px}.cli{font-size:17px;font-weight:700;margin:0 0 2px}
+.gr{display:grid;grid-template-columns:auto 1fr;gap:3px 10px;font-size:14px;margin-top:8px}.gr dt{color:var(--sub)}.gr dd{margin:0;font-weight:600}
+.bt{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.bt a,.bt button{font:inherit;font-size:14px;font-weight:600;padding:9px 12px;border-radius:10px;border:1px solid #C9D2E0;background:#fff;color:#1A2233;text-decoration:none;cursor:pointer}
+.bt .p{background:var(--azul);color:#fff;border-color:var(--azul)}
+.nada{background:#FFF1D6;color:#7A4B00;border-radius:12px;padding:12px 14px;font-size:14px;line-height:1.45}
+.oculto{display:none}
+#toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:#1A2233;color:#fff;padding:10px 16px;border-radius:10px;font-size:14px;opacity:0;transition:opacity .2s}
+</style>
+</head>
+<body>
+<header><b>FEVAL <span>GO</span></b><span class="sub">Consulta rápida</span></header>
+<main>
+  <section class="card" id="secPin">
+    <div class="mini" style="margin-bottom:6px">Clave de supervisor (queda guardada en este teléfono)</div>
+    <input type="password" id="pin" autocomplete="off" inputmode="numeric">
+  </section>
+  <section class="card">
+    <input id="q" type="search" inputmode="search" autocomplete="off" placeholder="Factura, RUT, nombre del cliente o pedido">
+    <div class="mini" style="margin-top:6px">Busca en los últimos 35 días y en lo que ya está cargado para los próximos días.</div>
+  </section>
+  <div id="estado" class="mini"></div>
+  <div class="res" id="res"></div>
+</main>
+<div id="toast"></div>
+<script>
+const API_URL = 'https://script.google.com/macros/s/AKfycbwRushmNbu6oPFWqRffoAuewFarycMm_WQgrsBh0p40H7bdObWJPDII4PubSQRXKTAoMQ/exec';
+const $ = s => document.querySelector(s);
+const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const pesos = n => '$' + Math.round(n || 0).toString().replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+const DIAS = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'];
+const fLarga = f => { const [a, m, d] = String(f).split('-').map(Number); if (!a) return f; const x = new Date(a, m - 1, d); return DIAS[x.getDay()] + ' ' + d + '/' + m; };
+const fCorta = f => { const [a, m, d] = String(f).split('-'); return a && d ? d + '-' + m + '-' + a : String(f || ''); };
+const telVer = t => { t = String(t || '').replace(/\D/g, ''); return t.length === 9 ? t[0] + ' ' + t.slice(1, 5) + ' ' + t.slice(5) : t; };
+function toast(t) { const e = $('#toast'); e.textContent = t; e.style.opacity = 1; clearTimeout(e._t); e._t = setTimeout(() => e.style.opacity = 0, 2500); }
+async function api(fn, ...args) {
+  const r = await fetch(API_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ fn, args }) });
+  const j = await r.json(); if (!j.ok) throw new Error(j.msg || 'Error del servidor'); return j.r;
+}
+try { const p = localStorage.getItem('fg_sup_pin'); if (p) { $('#pin').value = p; $('#secPin').classList.add('oculto'); } } catch (e) {}
+
+function veredicto(x, hoy) {
+  const e = x.estado, cam = 'camión ' + x.veh + (x.ruta ? ' · ' + x.ruta : '');
+  if (e === 'ENTREGADO') return ['ok', '✅ Entregado el ' + fLarga(x.fecha) + (x.hora ? ' a las ' + x.hora : '') + ' · ' + cam];
+  if (e === 'PARCIAL') return ['par', '🟠 Entrega parcial el ' + fLarga(x.fecha) + (x.hora ? ' a las ' + x.hora : '') + ' · ' + cam];
+  if (e === 'NO_ENTREGADO' || e === 'RECHAZADO') return ['no', '✖ No se entregó el ' + fLarga(x.fecha) + (x.motivo ? ': ' + x.motivo : '') + ' · ' + cam];
+  if (x.fecha === hoy) return ['calle', '🚚 Anda en la calle HOY · ' + cam + ' · parada ' + x.par + (x.llega ? ' · llega aprox. ' + x.llega : '')];
+  if (x.fecha > hoy) return ['manana', '📅 Sale el ' + fLarga(x.fecha) + ' · ' + cam + ' · parada ' + x.par];
+  return ['pend', '⚠ Salió el ' + fLarga(x.fecha) + ' en el ' + cam + ' y quedó sin registro'];
+}
+function texto(x, hoy) {
+  const v = veredicto(x, hoy)[1].replace(/^[^\wÁÉÍÓÚáéíóúñÑ]+/, '');
+  return [x.cliente + ' (' + x.rut + ')', 'Factura ' + x.facturas.join(', ') + ' del ' + fCorta(x.fechaFactura) + ' · ' + pesos(x.monto), v, x.chofer ? 'Chofer: ' + x.chofer + (x.tel ? ' ' + telVer(x.tel) : '') : ''].filter(Boolean).join('\n');
+}
+let ULT = null;
+function pintar(r, q) {
+  ULT = r; const L = r.res || [], hoy = r.hoy;
+  $('#estado').textContent = L.length ? L.length + (L.length === 1 ? ' resultado' : ' resultados') + (L.length >= 40 ? ' (se muestran los 40 más nuevos)' : '') : '';
+  if (!L.length) { $('#res').innerHTML = `<div class="nada"><b>No encontré «${esc(q)}» en FEVAL GO</b> (últimos 35 días ni próximos días).<br>
+    Eso quiere decir que todavía no está facturado ni ruteado: puede estar <b>bloqueado</b>, <b>en producción</b> o recién digitado. Revísalo en Disvet → Consulta de pedidos.</div>`; return; }
+  $('#res').innerHTML = L.map((x, i) => { const [c, v] = veredicto(x, hoy), wa = x.tel ? 'https://wa.me/56' + x.tel + '?text=' + encodeURIComponent('Hola ' + String(x.chofer).split(' ')[0] + ', te escribe tu supervisor de FEVAL por la factura ' + x.facturas.join(', ') + ' de ' + x.cliente + ' (' + x.dir + ', ' + x.com + '): ') : '';
+    return `<div class="r"><div class="ver ${c}">${esc(v)}</div><div class="cu">
+      <div class="cli">${esc(x.cliente)}</div><div class="mini">${esc(x.fantasia && x.fantasia !== x.cliente ? x.fantasia + ' · ' : '')}${esc(x.dir)}, ${esc(x.com)}</div>
+      <dl class="gr">
+        <dt>RUT</dt><dd>${esc(x.rut)}</dd>
+        <dt>Factura</dt><dd>${esc(x.facturas.join(', '))} · emitida ${esc(fCorta(x.fechaFactura))}</dd>
+        <dt>Monto</dt><dd>${pesos(x.monto)}${x.pago ? ' · ' + esc(x.pago) : ''}</dd>
+        ${x.pedidoDisvet || x.pedidoBees ? `<dt>Pedido</dt><dd>${esc([x.pedidoDisvet, x.pedidoBees].filter(Boolean).join(' · '))}${x.fechaPedido ? ' · ' + esc(x.fechaPedido) : ''}</dd>` : ''}
+        <dt>Vendedor</dt><dd>${esc(x.vendedor || '—')}</dd>
+        <dt>Chofer</dt><dd>${x.chofer ? esc(x.chofer) + (x.tel ? ' · ' + esc(telVer(x.tel)) : '') : 'sin asignar'}${x.patente ? ' · ' + esc(x.patente) : ''}</dd>
+        ${x.camionFactura && String(x.camionFactura) !== String(x.veh) ? `<dt>Ojo</dt><dd>Se pasó desde el camión ${esc(x.camionFactura)} del ${esc(fCorta(x.fechaFactura))}</dd>` : ''}
+      </dl>
+      <div class="bt"><button class="p" data-copia="${i}">📋 Copiar para el vendedor</button>
+        ${x.tel ? `<a href="tel:+56${esc(x.tel)}">📞 Chofer</a><a target="_blank" rel="noopener" href="${esc(wa)}">💬 Chofer</a>` : ''}</div>
+    </div></div>`; }).join('');
+}
+$('#res').addEventListener('click', async e => { const b = e.target.closest('[data-copia]'); if (!b || !ULT) return;
+  const t = texto(ULT.res[+b.dataset.copia], ULT.hoy);
+  try { await navigator.clipboard.writeText(t); toast('Copiado: pégalo en WhatsApp'); } catch (x) { prompt('Copia este texto:', t); } });
+let tm = 0, n = 0;
+async function buscar() {
+  const q = $('#q').value.trim(), pin = $('#pin').value.trim();
+  if (q.length < 3) { $('#res').innerHTML = ''; $('#estado').textContent = ''; return; }
+  if (!pin) { $('#secPin').classList.remove('oculto'); $('#pin').focus(); toast('Escribe la clave de supervisor'); return; }
+  const my = ++n; $('#estado').textContent = 'Buscando…';
+  try { const r = await api('apiConsulta', pin, q); if (my !== n) return;
+    if (r && r.ok === false) { $('#estado').textContent = r.msg || 'No se pudo'; if (/supervisor|clave/i.test(r.msg || '')) { try { localStorage.removeItem('fg_sup_pin'); } catch (x) {} $('#secPin').classList.remove('oculto'); } return; }
+    try { localStorage.setItem('fg_sup_pin', pin); } catch (x) {} $('#secPin').classList.add('oculto');
+    pintar(r, q);
+  } catch (x) { if (my === n) $('#estado').textContent = 'Sin conexión: ' + (x.message || ''); }
+}
+$('#q').addEventListener('input', () => { clearTimeout(tm); tm = setTimeout(buscar, 600); });
+$('#q').addEventListener('keydown', e => { if (e.key === 'Enter') { clearTimeout(tm); buscar(); } });
+$('#pin').addEventListener('keydown', e => { if (e.key === 'Enter') buscar(); });
+$('#q').focus();
+</script>
+</body>
+</html>
