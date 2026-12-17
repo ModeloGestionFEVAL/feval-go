@@ -825,7 +825,11 @@ async function verPanel(tab){
   m.innerHTML = '<div class="hoja"><div class="asa"></div><div class="card"><div class="mini">Cargando panel…</div></div></div>';
   let r; try { r = await api('apiPanel', S.pin, S.fecha); } catch (e) { toast('Sin conexión'); m.remove(); return; }
   if (!r || !r.ok) { toast((r && r.msg) || 'No se pudo cargar'); m.remove(); return; }
-  PANEL = r; pintarPanel();
+  const tl = {}; Object.keys(r.tels || {}).forEach(k => tl[norm(k)] = r.tels[k]); PANEL = r; PANEL.tels = tl; pintarPanel();
+  /* v101: el cierre de ayer es lo más lento: se pide aparte, sin hacer esperar el panel */
+  if (r.ayer === undefined) api('apiPanelAyer', S.pin, S.fecha).then(a => { if (PANEL !== r) return; r.ayer = a && a.ok ? a.ayer : null; r.ayerListo = true;
+    if (PTAB === 'ay') pintarPanel(); else { const b = document.querySelector('#panelm [data-pt="ay"]'), n = r.ayer ? r.ayer.camiones.filter(x => x.sinReg || !x.liquidada || x.dif).length : 0; if (b && n) b.innerHTML = '📋 Ayer <b style="color:var(--no)">(' + n + ')</b>'; } }).catch(() => { r.ayerListo = true; r.ayer = null; });
+  else r.ayerListo = true;
 }
 function pintarPanel(soloLista){
   const r = PANEL, m = document.getElementById('panelm'); if (!r || !m) return;
@@ -841,7 +845,7 @@ function pintarPanel(soloLista){
   if (PTAB === 'cho') {
     h += `<div class="card"><input class="bf-in" id="pq" inputmode="search" autocomplete="off" placeholder="Buscar camión, ruta, comuna o chofer" value="${esc(PQ)}">
       <datalist id="pchof">${r.choferes.map(n => `<option value="${esc(n)}">`).join('')}</datalist>
-      <div class="mini" style="margin-top:6px">Cambia chofer o patente y toca Guardar. <b>Fijo</b> = queda asignado los días siguientes. La patente no se puede repetir entre camiones.</div></div>
+      <div class="mini" style="margin-top:6px">Cambia chofer, patente o teléfono y toca Guardar. <b>Fijo</b> = queda asignado los días siguientes. La patente no se puede repetir entre camiones. El teléfono queda guardado con el chofer y lo ven los vendedores.</div></div>
       <div id="plista">${choLista()}</div>`;
   } else if (PTAB === 'al') {
     const lin = (ok, t) => `<div style="padding:6px 0;border-top:1px solid var(--linea,#E3E7EE)">${ok ? '✅' : '⚠️'} ${t}</div>`;
@@ -862,7 +866,8 @@ function pintarPanel(soloLista){
     if (tel.length) h += `<div class="card"><div class="cliente" style="font-size:15px;margin:0 0 4px">Clientes sin teléfono</div><div class="mini">${tel.map(c => 'Camión ' + c.veh + ': ' + c.sinTel).join(' · ')}</div><div class="mini" style="margin-top:4px">El chofer no los puede llamar si no está el local. Pide el teléfono a cada vendedor.</div></div>`;
   } else {
     const A = r.ayer;
-    if (!A) h += '<div class="card"><div class="mini">No hay un día anterior con reparto.</div></div>';
+    if (!r.ayerListo) h += '<div class="card"><div class="mini">Cargando el cierre de ayer…</div></div>';
+    else if (!A) h += '<div class="card"><div class="mini">No hay un día anterior con reparto.</div></div>';
     else { h += `<div class="card"><div class="cliente" style="font-size:16px;margin:0">Cierre del ${esc(fechaLarga(A.fecha))}</div>
       <table class="tliq" style="margin-top:8px;font-size:13px"><tr><th style="text-align:left">Camión</th><th>Sin registro</th><th>Liquidación</th></tr>
       ${A.camiones.map(x => `<tr><td style="text-align:left">${x.veh}${x.conductor ? ' · ' + esc(x.conductor.split(' ')[0]) : ''}</td>
@@ -885,6 +890,7 @@ function choLista(){
     <div style="display:flex;gap:6px;margin-top:8px;flex-wrap:wrap">
       <input class="bf-in" list="pchof" data-f="cond" value="${esc(c.conductor)}" placeholder="Chofer" style="flex:2;min-width:150px;margin:0${c.paradas && !c.conductor ? ';border-color:var(--no)' : ''}">
       <input class="bf-in" data-f="pat" value="${esc(c.patente)}" placeholder="Patente" style="flex:1;min-width:90px;margin:0;text-transform:uppercase${rep[c.veh] ? ';border-color:var(--no)' : ''}">
+      <input class="bf-in" data-f="tel" type="tel" inputmode="tel" value="${esc(telVer(c.telefono))}" placeholder="Teléfono 9 1234 5678" style="flex:1;min-width:130px;margin:0${c.conductor && !c.telefono ? ';border-color:var(--war,#B87503)' : ''}">
     </div>
     <div style="display:flex;gap:10px;align-items:center;margin-top:8px">
       <label style="display:flex;gap:6px;align-items:center;margin:0;font-size:14px"><input type="checkbox" data-f="fijo" ${c.fijo ? 'checked' : ''}> Fijo</label>
@@ -900,9 +906,19 @@ async function panelClick(e){
   if (t.dataset.pt) { PTAB = t.dataset.pt; pintarPanel(); return; }
   if (t.dataset.guardar) {
     const card = t.closest('[data-veh]'), veh = +t.dataset.guardar, cond = card.querySelector('[data-f="cond"]').value.trim(), pat = card.querySelector('[data-f="pat"]').value.trim(), fijo = card.querySelector('[data-f="fijo"]').checked;
+    const tel = telNum(card.querySelector('[data-f="tel"]').value);
+    if (tel === null) { toast('Teléfono no válido: deben ser 9 dígitos, ej. 9 1234 5678', 4000); return; }
     t.disabled = true; t.textContent = 'Guardando…';
-    try { const r = await api('apiAsignar', S.pin, veh, cond, pat, fijo); if (!r || !r.ok) throw new Error((r && r.msg) || 'No se pudo');
-      toast('Camión ' + veh + ' guardado ✓'); await verPanel(); } catch (x) { toast(x.message || 'Sin conexión', 4000); t.disabled = false; t.textContent = 'Guardar'; }
+    try { const r = await api('apiAsignar', S.pin, veh, cond, pat, fijo, tel); if (!r || !r.ok) throw new Error((r && r.msg) || 'No se pudo');
+      /* v101: no se recarga todo el panel; se actualiza solo este camión */
+      const c = PANEL.camiones.find(x => x.veh === veh);
+      if (c) { c.conductor = cond.replace(/\s+/g, ' '); c.patente = r.patente != null ? r.patente : pat.toUpperCase(); c.fijo = fijo; c.telefono = r.telefono != null ? r.telefono : tel; }
+      if (cond && c && c.telefono) PANEL.tels[norm(cond)] = c.telefono;
+      if (cond && PANEL.choferes.indexOf(cond) < 0) PANEL.choferes.push(cond);
+      const pr = {}; PANEL.camiones.forEach(x => { if (x.paradas && x.patente) (pr[x.patente] = pr[x.patente] || []).push(x.veh); });
+      PANEL.patRep = Object.keys(pr).filter(k => pr[k].length > 1).map(k => ({ patente: k, vehs: pr[k] }));
+      toast('Camión ' + veh + ' guardado ✓'); const sc = document.querySelector('#panelm .hoja'), y = sc ? sc.scrollTop : 0; pintarPanel(); const sc2 = document.querySelector('#panelm .hoja'); if (sc2) sc2.scrollTop = y;
+    } catch (x) { toast(x.message || 'Sin conexión', 4000); t.disabled = false; t.textContent = 'Guardar'; }
     return; }
   if (t.dataset.salta) {
     const k = 's' + t.dataset.salta; if (panelArm !== k) { panelArm = k; t.textContent = '¿Seguro? Toca otra vez'; setTimeout(() => { if (panelArm === k) { panelArm = ''; if (t.isConnected) t.textContent = 'Saltar validación'; } }, 5000); return; }
@@ -918,7 +934,14 @@ async function panelClick(e){
     } catch (x) { toast(x.message || 'Sin conexión', 5000); t.disabled = false; t.textContent = conf ? 'Guardar ubicación' : '📍 Ubicar por dirección'; }
   }
 }
-function panelChange(){}
+/* v101: al elegir un chofer se completa su teléfono guardado */
+function panelChange(e){
+  const i = e.target; if (!i || i.dataset.f !== 'cond' || !PANEL) return;
+  const card = i.closest('[data-veh]'), t = card && card.querySelector('[data-f="tel"]'); if (!t) return;
+  const tel = (PANEL.tels || {})[norm(i.value.trim())]; if (tel) t.value = telVer(tel);
+}
+function telNum(v){ const d = String(v || '').replace(/\D/g, '').replace(/^56/, ''); if (!d) return ''; return /^9\d{8}$/.test(d) ? d : null; }
+function telVer(v){ const d = String(v || '').replace(/\D/g, ''); return d.length === 9 ? d[0] + ' ' + d.slice(1, 5) + ' ' + d.slice(5) : String(v || ''); }
 async function buscarFactura(){
   const m = document.createElement('div'); m.className = 'modal';
   m.innerHTML = `<div class="hoja"><div class="asa"></div><div class="card"><div class="cliente" style="font-size:18px">🔎 Buscar factura</div>
