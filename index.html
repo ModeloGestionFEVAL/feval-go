@@ -593,6 +593,7 @@ async function inicio(){
   const gr = ls.get('rep_ruta', null);
   if (ses && ses.pin && ses.rol !== 'sup' && ses.fecha === hoyCL && gr && gr.fecha === ses.fecha && gr.vehiculo === ses.vehiculo && (gr.paradas || []).length) {
     S.pin = ses.pin; S.fecha = ses.fecha; S.vehiculo = ses.vehiculo; S.rol = 'tra';
+    if (ses.ayuda) { S.ayuda = true; S.conductor = ses.conductor || S.conductor; }
     S.inicio = ls.get('rep_inicio', null) || S.inicio;
     recibirRuta(gr, true);
     api('apiInicio').then(r => { S.inicio = r; ls.set('rep_inicio', r); }).catch(() => {});
@@ -612,6 +613,7 @@ async function inicio(){
     S.pin = ses.pin; S.fecha = ses.fecha;
     if (ses.rol === 'sup') { S.rol = 'sup'; S.modo = ses.modo || 'sup'; return S.modo === 'adm' ? verDevoluciones() : verSeguimiento(); }
     S.vehiculo = ses.vehiculo; S.rol = 'tra';
+    if (ses.ayuda) { S.ayuda = true; S.conductor = ses.conductor || S.conductor; }
     return cargarRuta();
   }
   pintarLogin();
@@ -684,9 +686,23 @@ function pintarLogin(msg){
   $('#lbtn').onclick = entrar;
   $('#lpin').onkeydown = e => { if (e.key === 'Enter') entrar(); };
 }
+const AYUDA_SUP = true;   /* v103: beta: supervisor entra como el chofer (nombre + camión + PIN de supervisor, sin patente) a ayudarle a registrar; todo queda a nombre del chofer */
 const MASTER = /^miguel barrera$/i;   /* v85: modo master: entra a cualquier ruta solo a mirar, sin patente ni registros */
 function rutValido(r){ r = String(r || '').replace(/[^0-9kK]/g, '').toUpperCase(); if (r.length < 7) return false; const cu = r.slice(0, -1), dv = r.slice(-1); let s = 0, m = 2; for (let i = cu.length - 1; i >= 0; i--) { s += +cu[i] * m; m = m === 7 ? 2 : m + 1; } const d = 11 - (s % 11); return (d === 11 ? '0' : d === 10 ? 'K' : String(d)) === dv; }
 function rutFormato(r){ r = String(r || '').replace(/[^0-9kK]/g, '').toUpperCase(); return r.slice(0, -1).replace(/\B(?=(\d{3})+(?!\d))/g, '.') + '-' + r.slice(-1); }
+/* v103: modo ayuda. El supervisor entra con el nombre del chofer y su camión, sin patente, con el PIN de supervisor.
+   No pisa la sesión del chofer ni su patente (no se llama a apiEntrar con camión), no manda el GPS del supervisor y
+   no pide estar en el local. Todo queda a nombre del chofer; el Id del registro termina en -AYU (marca interna). */
+async function entrarAyuda(pin, nom){
+  S.pin = pin; S.rol = 'tra'; S.ayuda = true; S.conductor = nom;
+  S.master = MASTER.test(nom); S.soloLectura = S.master;
+  try {
+    const rr = await api('apiRuta', pin, S.fecha, S.vehiculo);
+    if (!rr || rr.ok === false) { $('#lerr').textContent = (rr && rr.msg) || 'No pude abrir esa ruta'; $('#lbtn').disabled = false; S.ayuda = false; return; }
+    ls.set('rep_ses', { pin, rol:'tra', fecha:S.fecha, vehiculo:S.vehiculo, ayuda:true, conductor:nom });
+    recibirRuta(rr);
+  } catch (e) { $('#lerr').textContent = 'Sin conexión. Intenta de nuevo.'; $('#lbtn').disabled = false; S.ayuda = false; }
+}
 async function entrar(){
   const pin = $('#lpin').value.trim(), M = S.modoLogin || 'tra';
   let nom = $('#lnombre') ? $('#lnombre').value.trim() : '', nuevo = null, pat = '';
@@ -701,7 +717,7 @@ async function entrar(){
     if (!nom) { $('#lerr').textContent = 'Elige tu nombre'; return; }
     if (!S.vehiculo) { $('#lerr').textContent = 'Toca la ruta que te tocó hoy'; return; }
     pat = MASTER.test(nom) ? '' : ($('#lpat') ? $('#lpat').value : '').toUpperCase().replace(/[^A-Z0-9]/g, '');   /* v83: la patente la escribe el transportista (v85: el master no) */
-    if ($('#lpat') && !MASTER.test(nom) && !/^[A-Z]{2,4}[0-9]{2,4}$/.test(pat)) { $('#lerr').textContent = 'Escribe la patente del camión (ej: WGRH-61)'; return; }
+    if ($('#lpat') && !MASTER.test(nom) && !(AYUDA_SUP && !pat) && !/^[A-Z]{2,4}[0-9]{2,4}$/.test(pat)) { $('#lerr').textContent = 'Escribe la patente del camión (ej: WGRH-61)'; return; }
     pat = pat.replace(/^([A-Z]+)([0-9]+)$/, '$1-$2');
     const f = ((S.inicio || {}).flota || []).find(x => x.v == S.vehiculo);
     if (MASTER.test(nom) ? !confirm('Modo master: vas a ver el Camión ' + S.vehiculo + (f && f.nombre ? ' · ' + f.nombre : '') + ' solo para mirar. No se registra nada.') : !confirm(nom + ', vas a entrar al Camión ' + S.vehiculo + (pat ? ' (patente ' + pat + ')' : '') + (f && f.nombre ? ' · ' + f.nombre : '') + (f && f.paradas ? ' (' + f.paradas + ' paradas)' : '') + '.\n\nTodo lo que registres hoy queda a tu nombre. ¿Es tu camión?')) return;
@@ -712,6 +728,8 @@ async function entrar(){
     if (!r.ok) { $('#lerr').textContent = r.msg; $('#lbtn').disabled = false; return; }
     S.pin = r.pase || pin; S.rol = r.rol; S.fecha = r.fecha || S.inicio.fecha;   /* v53: el apoyo nuevo sin PIN usa el pase que le da el servidor */
     if (M !== 'tra' && r.rol !== 'sup') { $('#lerr').textContent = 'Ese PIN no es de ' + (M === 'sup' ? 'supervisor' : 'administración') + '.'; $('#lbtn').disabled = false; return; }
+    if (M === 'tra' && r.rol === 'sup' && AYUDA_SUP && nom && S.vehiculo) return entrarAyuda(pin, nom);
+    if (M === 'tra' && r.rol === 'tra' && $('#lpat') && !MASTER.test(nom) && !pat) { $('#lerr').textContent = 'Escribe la patente del camión (ej: WGRH-61)'; $('#lbtn').disabled = false; return; }
     if (r.rol === 'sup') { S.modo = M === 'adm' ? 'adm' : 'sup'; ls.set('rep_ses', { pin, rol:'sup', fecha:S.fecha, modo:S.modo }); return S.modo === 'adm' ? verDevoluciones() : verSeguimiento(); }
     if (!nom) { $('#lerr').textContent = 'Elige tu nombre'; $('#lbtn').disabled = false; return; }
     S.conductor = nom; ls.set('rep_conductor', nom);
@@ -720,7 +738,7 @@ async function entrar(){
     recibirRuta(r);
   } catch(e) { $('#lerr').textContent = 'Sin conexión. Intenta de nuevo.'; $('#lbtn').disabled = false; }
 }
-function salir(){ ls.set('rep_ses', null); S.pin=''; S.rol=''; S.modo=''; S.modoLogin=''; ls.set('rep_modo', ''); S.paradas=[]; S.mapa=null; S.soloLectura=false; S.master=false; S.vehElegido=false; S.cargaVista=false; S.val=null; S.arm=null; C.paso=''; C.sup=''; pintarLogin(); }
+function salir(){ ls.set('rep_ses', null); S.ayuda=false; S.pin=''; S.rol=''; S.modo=''; S.modoLogin=''; ls.set('rep_modo', ''); S.paradas=[]; S.mapa=null; S.soloLectura=false; S.master=false; S.vehElegido=false; S.cargaVista=false; S.val=null; S.arm=null; C.paso=''; C.sup=''; pintarLogin(); }
 
 /* ======================= Ruta del transportista ======================= */
 async function cargarRuta(fondo){
@@ -748,7 +766,7 @@ function recibirRuta(r, offline){
   recibirCarga(r);
   if (cargaPend() && !S.cargaVista) { S.tab = 'carga'; S.cargaVista = true; }
   S.mapa = null;
-  if (!S.soloLectura) iniciarGPS();
+  if (!S.soloLectura && !S.ayuda) iniciarGPS();
   pintarRuta();
   vaciarCola();
 }
@@ -761,7 +779,7 @@ function pintarRuta(){
   const k = conteo(), t = k.total || 1;
   const hechos = k.c.ENTREGADO + k.c.PARCIAL + k.c.NO_ENTREGADO;
   const cobroHtml = (() => { const L = pendientesCobro(); return L.length ? `<div class="cola" style="display:block;background:#FFF6E0;color:#7A4B00;border-color:#E9C27A">⏳ ${L.length} transferencia${L.length > 1 ? 's' : ''} por cobrar (${pesos(L.reduce((a, p) => a + (p.pago.tr || 0), 0))})${S.soloLectura ? '' : ': ' + L.map(p => `<button style="margin:6px 6px 0 0;padding:6px 10px;font-size:13px;font-weight:700;background:#9B6A00;color:#fff;border:0;border-radius:8px" data-reg="${p.Parada}">P${p.Parada} subir comprobante</button>`).join('')}</div>` : ''; })();
-  $('#app').innerHTML = `
+  $('#app').innerHTML = `${S.ayuda ? `<div style="background:#C9A24B;color:#0D2A5C;font-weight:700;padding:6px 10px;text-align:center;font-size:13px">🛟 MODO AYUDA · registras a nombre de ${esc(S.conductor)} · Camión ${S.vehiculo}</div>` : ''}
   <div class="top tr">
     <div class="fila">
       ${S.soloLectura && !S.master ? '<button class="icono atras" id="volver">← Volver</button>' : ''}
@@ -1155,7 +1173,7 @@ const CONS_N = {};
 /* v65: nombres de Disvet pegados ("ObleaChirimoya24x140gN2CL") se separan para que se lean y no se monten sobre la cantidad */
 const bonito = n => String(n || '').replace(/([a-záéíóúñ])([A-ZÁÉÍÓÚÑ])/g, '$1 $2').replace(/([A-Za-záéíóúñ])(\d+\s*(x|\())/g, '$1 $2').replace(/(\d(?:g|gr|kg|ml|cc|GRM|G)\)?)([A-Z]{2})/g, '$1 $2').replace(/([A-Z]{2,})([A-Z][a-záéíóúñ])/g, '$1 $2').replace(/\)([A-Za-z])/g, ') $1').replace(/\s{2,}/g, ' ').trim();
 const C = { paso: '', filtro: 'todos', q: '', abierta: null, sup: '' };
-function cargaActiva(){ return !!(S.val && S.val.activa && !S.soloLectura); }
+function cargaActiva(){ return !!(S.val && S.val.activa && !S.soloLectura && !S.ayuda); }
 function valKey(){ return 'fg_val_' + S.fecha + '_' + S.vehiculo; }
 function armKey(){ return 'fg_arm_' + S.fecha + '_' + S.vehiculo; }
 function valLocal(){ return ls.get(valKey(), null) || { v:{}, ini:0, ts:0 }; }
@@ -1938,12 +1956,13 @@ function validarPago(){
   el.textContent = pr || '✓ Cuadra. Puedes guardar.';
   const b = $('#rguardar'); if (b) b.disabled = !!pr;
 }
-function distRegistro(){ return (R && S.pos && geoOk(R.p)) ? distM(S.pos.lat, S.pos.lng, R.p.Lat, R.p.Lng) : null; }
+function distRegistro(){ return (R && S.pos && !S.ayuda && geoOk(R.p)) ? distM(S.pos.lat, S.pos.lng, R.p.Lat, R.p.Lng) : null; }
 function lejos(){ const d = distRegistro(); return d != null && d > S.radio; }
 function actualizarGPSModal(fallo){
   const el = $('#rgps'); if (!el || !R) return;
   const d = distRegistro();
-  if (!S.pos) { el.className = 'gps mal'; el.textContent = fallo ? 'Sin GPS: activa la ubicación del teléfono. Puedes guardar igual, quedará sin ubicación.' : 'Buscando tu ubicación…'; }
+  if (S.ayuda) { el.className = 'gps'; el.textContent = 'Modo ayuda: no se usa tu ubicación.'; }
+  else if (!S.pos) { el.className = 'gps mal'; el.textContent = fallo ? 'Sin GPS: activa la ubicación del teléfono. Puedes guardar igual, quedará sin ubicación.' : 'Buscando tu ubicación…'; }
   else if (!geoOk(R.p)) { el.className = 'gps'; el.textContent = 'Ubicación registrada (este cliente no tiene ubicación exacta para comparar).'; }
   else if (d <= S.radio) { el.className = 'gps ok'; el.textContent = '✓ Estás a ' + fmtDist(d) + ' del cliente.'; }
   else { el.className = 'gps mal'; el.textContent = 'Estás a ' + fmtDist(d) + ' del cliente.' + (exigeLocal() ? '' : ' Si igual registras, explica por qué en el comentario.'); }
@@ -1951,9 +1970,9 @@ function actualizarGPSModal(fallo){
   pintarBloqueo();
 }
 /* v22: Parcial y No entregado solo EN el local (máx. 50 m) y con foto. Si no, se pide autorización al supervisor. */
-function exigeLocal(){ return R && R.estado === 'NO_ENTREGADO'; }   /* v27: el Parcial ya no exige estar en el local */
+function exigeLocal(){ return R && R.estado === 'NO_ENTREGADO' && !S.ayuda; }   /* v27: el Parcial ya no exige estar en el local */
 function bloqueo(){
-  if (!exigeLocal()) return '';
+  if (S.ayuda || !exigeLocal()) return '';
   const rr = S.radioR || 50, d = distRegistro();
   if (!S.pos) return 'No tenemos tu ubicación. Activa el GPS y toca "Volver a medir".';
   if (!geoOk(R.p)) return 'Este cliente no tiene ubicación exacta para comparar.';
@@ -2126,10 +2145,10 @@ function armarItem(com){
     return { c: it.c, n: it.n, q: Math.round(R.items[i] * 10000) / 10000, fc: !!(R.fc && R.fc[i]),
       faltan: esPack ? cs.map((c, j) => ({ n: c.n || 'unidades', q: f[j] || 0 })).filter(x => x.q > 0) : null, tot: esPack ? cs.reduce((a, c) => a + c.u, 0) : null }; }).filter(Boolean);
   const item = {
-    id: S.fecha + '-' + S.vehiculo + '-' + R.p.Parada + '-' + Date.now(),
+    id: S.fecha + '-' + S.vehiculo + '-' + R.p.Parada + '-' + Date.now() + (S.ayuda ? '-AYU' : ''), ayuda: S.ayuda ? 1 : 0,
     pin: S.pin, fecha: S.fecha, vehiculo: S.vehiculo, parada: R.p.Parada,
     estado: R.estado, motivo: R.motivo, comentario: com, conductor: S.conductor, orden: modoOrden(),
-    lat: S.pos ? S.pos.lat : '', lng: S.pos ? S.pos.lng : '', foto: R.foto, hora,
+    lat: S.pos && !S.ayuda ? S.pos.lat : '', lng: S.pos && !S.ayuda ? S.pos.lng : '', foto: R.foto, hora,
     noEnt: noEnt, items: items, pago: pago, fotoPago: R.fotoPago, montoFactura: montoBase(),
     pagoLocal: Object.assign({ noEnt: noEnt, aCobrar: ac, fch: pago.fechaCheque || '' }, pago), av: 22
   };
