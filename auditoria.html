@@ -651,17 +651,24 @@ async function cargarLiq(msg) {
   const id = SEL; if (msg !== undefined) LQ.msg = msg;
   let L; try { L = await rpc('liq_calc', { p_dia: id }); } catch (e) { $('cCuerpo').innerHTML = '<div class="vacio">Tu cargo no ve la liquidación.</div>'; return; }
   if (SEL !== id || PEST !== 'cie') return;
-  LQ.L = L; const t = L.t, C = DET.liquidaciones || [], ult = C[C.length - 1];
-  const fila = (k, v, fuerte) => '<tr><td' + (fuerte ? ' style="font-weight:650"' : '') + '>' + k + '</td><td class="n"' + (fuerte ? ' style="font-weight:650"' : '') + '>' + v + '</td></tr>';
+  LQ.L = L; LQ.deps = [];
+  try { const q = await SB.from('depositos').select('id,tipo,nro_transaccion,monto,foto_url,anulado,registrado_en').eq('dia_reparto_id', id).order('id'); LQ.deps = (q.data || []).filter(x => !x.anulado); } catch (e) {}
+  if (SEL !== id || PEST !== 'cie') return;
+  pintarLiq();
+}
+function pintarLiq() {
+  const L = LQ.L, t = L.t, C = DET.liquidaciones || [], ult = C[C.length - 1];
+  const fila = (k, v, fuerte, clave) => '<tr' + (clave ? ' class="clic' + (LQ.abre === clave ? ' sel' : '') + '" data-lq="' + clave + '" tabindex="0" role="button" aria-expanded="' + (LQ.abre === clave) + '" title="Ver el detalle"' : '') + '><td' + (fuerte ? ' style="font-weight:650"' : '') + '>' + (clave ? '<span style="color:var(--oro);font-weight:700">' + (LQ.abre === clave ? '▾' : '▸') + '</span> ' : '') + k + '</td><td class="n"' + (fuerte ? ' style="font-weight:650"' : '') + '>' + v + '</td></tr>';
   const cambio = ult && ['contado:contado', 'transferencia:transf', 'cheque:cheque', 'credito:credito', 'retorno_parcial:retorno', 'nulos:nulos', 'pago_ncr:ncr', 'depositos:depositos', 'diferencia:diferencia', 'total_facturas:facturas'].some(x => { const a = x.split(':'); return num(ult[a[0]]) !== num(t[a[1]]); });
   let h = LQ.msg ? '<div class="nota"><b>' + esc(LQ.msg) + '</b></div>' : '';
   h += '<div class="nota">' + (num(t.sin_registro) ? marca(t.sin_registro + ' paradas sin registrar', 'mal') + ' ' : '') + (num(t.transf_sin_foto) ? marca(t.transf_sin_foto + ' transferencias sin comprobante', 'ojo') + ' ' : '') +
     (num(t.diferencia) ? marca('diferencia ' + plata(t.diferencia), 'mal') : marca('cuadra ✓', 'ok')) + (ult ? ' ' + (cambio ? marca('los datos cambiaron después del último cierre', 'mal') : marca('cerrada y al día', 'ok')) : ' ' + marca('sin cerrar', 'gris')) + '</div>';
   h += '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(340px,1fr));gap:14px;padding:0 14px 14px"><table style="border:1px solid var(--linea)"><tbody>' +
-    fila('Total facturas (' + t.paradas + ' paradas, ' + t.clientes + ' clientes)', plata(t.facturas), true) + fila('Total contado (efectivo)', plata(t.contado)) + fila('− Depósitos Caja Vecina / Servipag', plata(t.depositos)) +
-    fila('Efectivo a entregar', plata(t.efectivo_entregar), true) + fila('Transferencias', plata(t.transf)) + fila('Cheques', plata(t.cheque)) + fila('Crédito (cobra el vendedor)', plata(t.credito)) +
-    '</tbody></table><table style="border:1px solid var(--linea)"><tbody>' + fila('Retorno parcial', plata(t.retorno)) + fila('Nulos (no entregados)', plata(t.nulos)) + fila('Pago con nota de crédito', plata(t.ncr)) + fila('Redondeo legal del efectivo', plata(t.redondeo)) +
+    fila('Total facturas (' + t.paradas + ' paradas, ' + t.clientes + ' clientes)', plata(t.facturas), true) + fila('Total contado (efectivo)', plata(t.contado), false, 'ef') + fila('− Depósitos Caja Vecina / Servipag', plata(t.depositos), false, 'dep') +
+    fila('Efectivo a entregar', plata(t.efectivo_entregar), true) + fila('Transferencias', plata(t.transf), false, 'tr') + fila('Cheques', plata(t.cheque), false, 'ch') + fila('Crédito (cobra el vendedor)', plata(t.credito), false, 'cred') +
+    '</tbody></table><table style="border:1px solid var(--linea)"><tbody>' + fila('Retorno parcial', plata(t.retorno), false, 'retorno') + fila('Nulos (no entregados)', plata(t.nulos), false, 'nula') + fila('Pago con nota de crédito', plata(t.ncr), false, 'ncr') + fila('Redondeo legal del efectivo', plata(t.redondeo)) +
     fila('Total liquidado', plata(t.liquidado), true) + fila('Diferencia', num(t.diferencia) ? '<span style="color:var(--mal)">' + plata(t.diferencia) + '</span>' : '<span style="color:var(--ok)">$0</span>', true) + '</tbody></table></div>';
+  h += '<div class="nota" style="padding-top:0">Toca cualquier línea con ▸ para ver qué clientes y qué facturas la componen, con sus fotos.</div>' + liqDetalle();
   if (C.length) h += '<table><thead><tr><th>Cierre</th><th>Cuándo</th><th>Cerró</th><th class="n">Total liquidado</th><th class="n">Efectivo a entregar</th><th class="n">Diferencia</th><th>Observación</th><th>Documento</th></tr></thead><tbody>' + C.map((l, i) =>
       '<tr><td>' + (l.ajuste_de ? 'Ajuste' : 'Principal') + '</td><td>' + esc(l.cerrada_en ? new Date(l.cerrada_en).toLocaleString('es-CL', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : '') + '</td><td>' + esc(l.cerrada_por_nombre || '') + '</td><td class="n">' + plata(l.total_liquidado) +
       '</td><td class="n">' + plata(l.efectivo_entregar) + '</td><td class="n">' + (num(l.diferencia) ? marca(plata(l.diferencia), 'mal') : '$0') + '</td><td class="ancho">' + esc(l.motivo_ajuste || l.observacion || '') + '</td><td>' +
@@ -671,8 +678,32 @@ async function cargarLiq(msg) {
   else if (!PERM.escribe) h += '<div class="nota">Este cálculo es el borrador con los datos copiados de FEVAL GO. El cierre de este día se hace todavía en FEVAL GO. Para practicar, elige el día de PRUEBA.</div>';
   $('cCuerpo').innerHTML = h;
 }
+const LQ_TIT = { ef: 'Pagos en efectivo', tr: 'Transferencias', ch: 'Cheques', cred: 'Crédito (cobra el vendedor)', retorno: 'Retorno parcial', nula: 'Nulos (no entregados)', ncr: 'Pagos con nota de crédito', dep: 'Depósitos Caja Vecina / Servipag' };
+function liqDetalle() {
+  const k = LQ.abre; if (!k) return '';
+  const cab = (n, total, cols) => '<div class="dv-fac" style="margin:0 14px 14px"><div class="dv-cab lista"><b>' + esc(LQ_TIT[k]) + '</b> · ' + n + (n === 1 ? ' registro' : ' registros') + ' · ' + plata(total) + '<span style="flex:1"></span><button data-lq-cierra="1">Cerrar detalle</button></div>' +
+    (n ? '<table><thead><tr>' + cols.map(c => '<th' + (/^\$/.test(c) ? ' class="n"' : '') + '>' + esc(c.replace(/^\$/, '')) + '</th>').join('') + '</tr></thead><tbody>' : '<div class="vacio">No hay registros de este tipo en el camión.</div></div>');
+  if (k === 'dep') { const D = LQ.deps || [];
+    return cab(D.length, D.reduce((a, x) => a + num(x.monto), 0), ['Tipo', 'N° de transacción', '$Monto', 'Registrado', 'Foto del voucher']) + (D.length ? D.map(x => '<tr><td>' + esc(x.tipo) + '</td><td>' + esc(x.nro_transaccion || '') + '</td><td class="n">' + plata(x.monto) + '</td><td>' +
+      esc(new Date(x.registrado_en).toLocaleString('es-CL', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })) + '</td><td>' + (fotoLink(x.foto_url, 'ver foto') || marca('sin foto', 'mal')) + '</td></tr>').join('') + '</tbody></table></div>' : ''); }
+  const P = {}; (DET.paradas || []).forEach(p => { P[p.orden] = p; });
+  const F = (LQ.L.filas || []).filter(f => num(f[k]) > 0), forma = { ef: 'efectivo', tr: 'transferencia', ch: 'cheque', cred: 'credito', ncr: 'ncr' }[k];
+  const cols = ['N°', 'Cliente', 'Factura', '$' + (k === 'nula' ? 'Valor de la factura' : k === 'retorno' ? 'No entregado' : 'Monto')]
+    .concat(k === 'tr' ? ['Comprobante', 'N° de operación'] : k === 'ch' ? ['N° de cheque', 'Fecha del cheque', 'Foto'] : k === 'retorno' || k === 'nula' ? ['Motivo', 'Foto', 'Hora'] : k === 'ef' ? ['$Redondeo'] : []);
+  return cab(F.length, F.reduce((a, f) => a + num(f[k]), 0), cols) + (F.length ? F.map(f => { const p = P[f.orden] || {}, g = (p.pagos || []).filter(x => x.forma === forma);
+    return '<tr><td class="n">' + esc(f.orden) + '</td><td class="ancho"><b>' + esc(f.cliente || '') + '</b><br><span style="color:var(--gris)">' + esc(f.rut || '') + '</span></td><td>' + esc(f.factura || '') + '</td><td class="n">' + plata(f[k]) + '</td>' +
+      (k === 'tr' ? '<td>' + (g.map(x => fotoLink(x.comprobante, 'ver foto') || marca('sin foto', 'mal')).join(' ') || marca('sin foto', 'mal')) + '</td><td>' + esc(g.map(x => x.nro_operacion || '').filter(Boolean).join(', ')) + '</td>'
+        : k === 'ch' ? '<td>' + esc(g.map(x => x.nro_cheque || '').filter(Boolean).join(', ')) + '</td><td>' + esc(f.fch || '') + '</td><td>' + g.map(x => fotoLink(x.comprobante, 'ver foto')).filter(Boolean).join(' ') + '</td>'
+        : k === 'retorno' || k === 'nula' ? '<td class="ancho">' + esc([p.motivo, p.comentario].filter(Boolean).join(' · ')) + '</td><td>' + fotoLink(p.foto, 'ver foto') + '</td><td>' + esc(p.hora || '') + '</td>'
+        : k === 'ef' ? '<td class="n">' + (num(f.red) ? plata(f.red) : '') + '</td>' : '') + '</tr>'; }).join('') + '</tbody></table>' +
+    (k === 'retorno' || k === 'nula' ? '<div class="nota">Los productos de cada una están en la pestaña Devoluciones.</div>' : '') + '</div>' : '');
+}
+$('cCuerpo').addEventListener('keydown', ev => { if (PEST === 'cie' && (ev.key === 'Enter' || ev.key === ' ') && ev.target.matches('tr[data-lq]')) { ev.preventDefault(); ev.target.click(); } });
 $('cCuerpo').addEventListener('click', async ev => {
   if (PEST !== 'cie') return;
+  const lq = ev.target.closest('tr[data-lq]'), cz = ev.target.closest('button[data-lq-cierra]');
+  if (lq || cz) { const obs = ($('lqObs') || {}).value || ''; LQ.abre = cz ? null : (LQ.abre === lq.dataset.lq ? null : lq.dataset.lq); pintarLiq(); if ($('lqObs')) $('lqObs').value = obs;
+    const d = document.querySelector('#cCuerpo .dv-fac'); if (d && !cz) d.scrollIntoView({ block: 'nearest', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); return; }
   const dq = ev.target.closest('button[data-liqdoc]'); if (dq) { verLiqDoc(DET.liquidaciones[Number(dq.dataset.liqdoc)]); return; }
   if (ev.target.id === 'lqCerrar') {
     const obs = ($('lqObs') || {}).value || ''; ev.target.disabled = true;
