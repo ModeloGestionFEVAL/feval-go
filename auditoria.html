@@ -319,7 +319,7 @@ function pintar() {
 }
 
 /* ---------- Devoluciones: misma regla que FEVAL GO (nula = factura completa; parcial = lo marcado como no entregado) ---------- */
-let DV = null;
+let DV = null, DEVVISTA = 'fac';
 const numJs = v => { if (typeof v === 'number') return v; const n = parseFloat(String(v || '').replace(/\s/g, '').replace(',', '.')); return isNaN(n) ? null : n; };
 const limpia = x => String(x || '').replace(/[\[\];\/]/g, ' ').replace(/\s+/g, ' ').trim();
 function devArmar(X) {
@@ -409,7 +409,27 @@ function pintarDev() {
   if (DV.msg) h += '<div class="nota"><b>' + esc(DV.msg) + '</b></div>';
   if (!X.puede_marcar && !cerrada) h += '<div class="nota">' + (/bodega|auditoria/.test(YO.cargo) || YO.master ? 'Este día todavía se revisa en FEVAL GO. Aquí se puede mirar; para practicar, elige arriba el día de PRUEBA.' : 'Tu cargo puede mirar la revisión, pero no marcar.') + '</div>';
   if (!R.facs.length) { $('cCuerpo').innerHTML = h + '<div class="vacio">Este camión no trae mercadería de vuelta: no tuvo rechazos ni entregas parciales.</div>'; return; }
-  R.facs.forEach(f => {
+  h += '<div class="pestanas" style="border-bottom:0;padding:8px 10px"><button data-vista="fac"' + (DEVVISTA === 'fac' ? ' class="act"' : '') + '>Factura por factura</button><button data-vista="con"' + (DEVVISTA === 'con' ? ' class="act"' : '') + '>Consolidado por producto</button></div>';
+  const estDe = p => (DV.cambios[p.k] ? DV.cambios[p.k].est : (p.marca && p.marca.est)) || '';
+  if (DEVVISTA === 'con') {
+    const G = {};
+    R.facs.forEach(f => f.prods.forEach(p => { if (p.nv || p.sin) return;
+      const g = G[p.c + '¦' + p.n] || (G[p.c + '¦' + p.n] = { c: p.c, n: p.n, q: 0, llego: 0, falta: 0, pend: 0, mal: 0, docs: [], ks: [] });
+      const c = DV.cambios[p.k], est = estDe(p), lle = c ? c.lle : (p.marca ? p.marca.lle : 0);
+      g.q += num(p.q); g.ks.push(p.k); g.docs.push((f.fac || f.ped) + ' (' + p.q + ')');
+      if (est === 'ESTA') g.llego += num(p.q); else if (est === 'NO_ESTA') { g.llego += num(lle); g.falta += Math.max(0, num(p.q) - num(lle)); } else g.pend += num(p.q);
+      const cd = condDe(p); if (est && cd.motivo) g.mal += num(cd.mal); }));
+    const L = Object.keys(G).map(k => G[k]).sort((a, b) => a.n.localeCompare(b.n, 'es'));
+    const sinDet = R.facs.reduce((a, f) => a + f.prods.filter(p => p.sin).length, 0);
+    const T = L.reduce((a, g) => ({ q: a.q + g.q, llego: a.llego + g.llego, falta: a.falta + g.falta, pend: a.pend + g.pend }), { q: 0, llego: 0, falta: 0, pend: 0 });
+    h += '<table><thead><tr><th>Producto</th><th>Código</th><th class="n">Debe volver</th><th class="n">Llegó</th><th class="n">Falta</th><th class="n">Sin revisar</th><th>Estado</th><th>Facturas</th></tr></thead><tbody>' +
+      L.map((g, i) => '<tr' + (g.pend ? ' class="dv-pend"' : '') + '><td class="ancho"><b>' + esc(g.n) + '</b></td><td>' + esc(g.c) + '</td><td class="n"><b>' + esc(g.q) + '</b></td><td class="n">' + esc(g.llego) + '</td><td class="n">' + (g.falta ? marca(g.falta, 'mal') : '0') + '</td><td class="n">' + (g.pend || '') + '</td><td>' +
+        (g.pend ? (edita ? '<button data-todo-prod="' + i + '" style="font-weight:600;border-color:var(--ok);color:var(--ok)">✓ Llegaron los ' + esc(g.q) + '</button>' : marca('sin revisar', 'gris')) : g.falta ? marca('faltan ' + g.falta, 'mal') : marca('está todo', 'ok')) +
+        (g.mal ? ' ' + marca(g.mal + ' en mal estado', 'ojo') : '') + '</td><td class="ancho" style="color:var(--gris)">' + esc(g.docs.join(' · ')) + '</td></tr>').join('') +
+      '</tbody><tfoot><tr><td colspan="2">Total del camión · ' + L.length + ' productos distintos</td><td class="n">' + T.q + '</td><td class="n">' + T.llego + '</td><td class="n">' + T.falta + '</td><td class="n">' + (T.pend || '') + '</td><td colspan="2"></td></tr></tfoot></table>' +
+      '<div class="nota">Cuenta aquí lo que bajó del camión. Si de un producto llegó todo, márcalo de una vez. Si falta o viene dañado, pasa a "Factura por factura" para anotar en cuál factura falta.' + (sinDet ? ' Hay ' + sinDet + ' facturas sin detalle de productos: revísalas con la factura en papel, en "Factura por factura".' : '') + '</div>';
+    DV.grupos = L;
+  } else R.facs.forEach(f => {
     const fp = f.prods.filter(p => !p.nv && !((DV.cambios[p.k] ? DV.cambios[p.k].est : (p.marca && p.marca.est)))).length;
     h += '<div class="dv-cab ' + (fp ? 'falta' : 'lista') + '">' + (fp ? marca('faltan ' + fp + ' por marcar', 'ojo') : marca('✓ revisada', 'ok')) + ' <b>' + (f.fac ? 'Factura ' + esc(f.fac) : 'Pedido ' + esc(f.ped)) + '</b> · ' + esc(f.cli) + ' · Parada ' + esc(f.par) + ' ' + marca(f.tipo === 'R' ? 'nula completa' : 'parcial', f.tipo === 'R' ? 'mal' : 'ojo') + ' ' + plata(f.monto) + (f.motivo ? ' · ' + esc(f.motivo) : '') + '</div>' +
       '<table><thead><tr><th>Producto</th><th>Código</th><th class="n">Debía volver</th><th>Revisión</th><th>Quién y cuándo</th></tr></thead><tbody>' +
@@ -465,6 +485,9 @@ $('cCuerpo').addEventListener('click', async ev => {
     try { await rpc('dev_cobro', { p_dia: SEL, p_k: k, p_cobrar: !!sc, p_comentario: com }); await cargarDev(sc ? 'Quedó con cargo al repartidor, a tu nombre.' : 'Se quitó el cargo al repartidor.'); }
     catch (e) { DV.msg = 'No se guardó: ' + (e.message || e); pintarDev(); }
     return; }
+  const bv = ev.target.closest('button[data-vista]'); if (bv) { DEVVISTA = bv.dataset.vista; pintarDev(); return; }
+  const tp = ev.target.closest('button[data-todo-prod]');
+  if (tp) { ((DV.grupos || [])[Number(tp.dataset.todoProd)] || { ks: [] }).ks.forEach(k => { const p = devProd(k); if (!(DV.cambios[k] ? DV.cambios[k].est : (p.marca && p.marca.est))) DV.cambios[k] = { est: 'ESTA', lle: 0 }; }); DV.msg = ''; pintarDev(); return; }
   const tf = ev.target.closest('button[data-todo-fac]');
   if (tf) { DV.R.facs[Number(tf.dataset.todoFac)].prods.forEach(p => { if (!p.nv && !(DV.cambios[p.k] ? DV.cambios[p.k].est : (p.marca && p.marca.est))) DV.cambios[p.k] = { est: 'ESTA', lle: 0 }; }); DV.msg = ''; pintarDev(); return; }
   if (ev.target.id === 'dvTodo') { DV.R.facs.forEach(f => f.prods.forEach(p => { if (!p.nv && !p.marca && !DV.cambios[p.k]) DV.cambios[p.k] = { est: 'ESTA', lle: 0 }; })); DV.msg = ''; pintarDev(); return; }
@@ -510,6 +533,7 @@ function irAPendiente(avisar) {
   const faltan = [];
   DV.R.facs.forEach(f => { const n = f.prods.filter(p => !p.nv && !((DV.cambios[p.k] ? DV.cambios[p.k].est : (p.marca && p.marca.est)))).length; if (n) faltan.push((f.fac ? 'Factura ' + f.fac : 'Pedido ' + f.ped) + ' (' + n + ')'); });
   if (!faltan.length) return false;
+  if (DEVVISTA === 'con' && !document.querySelector('#cCuerpo tr.dv-pend')) { DEVVISTA = 'fac'; pintarDev(); }
   if (avisar) { DV.msg = 'No se puede cerrar todavía. Falta marcar en: ' + faltan.join(', ') + '. Te llevé al primero.'; pintarDev(); }
   const tr = document.querySelector('#cCuerpo tr.dv-pend');
   if (tr) { tr.scrollIntoView({ block: 'center', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); tr.classList.add('dv-flash'); const b = tr.querySelector('button.si'); if (b) b.focus({ preventScroll: true }); }
