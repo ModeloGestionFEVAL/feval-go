@@ -71,6 +71,14 @@ a{color:var(--azul2)}
 .cuadre small{display:block;color:var(--gris);font-size:11px;text-transform:uppercase;letter-spacing:.4px}
 .cuadre b{font-size:16px;font-variant-numeric:tabular-nums;color:var(--azulo)}
 .nota{padding:10px 14px;color:var(--gris);font-size:12px}
+.al-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:12px;padding:12px 14px 14px}
+.al{border:1px solid var(--linea);border-left:5px solid var(--gris);border-radius:12px;padding:10px 12px;background:#fff}
+.al.mal{border-left-color:var(--mal);background:#FFF8F8}.al.ojo{border-left-color:#E0A100;background:#FFFBEF}.al.ok{border-left-color:var(--ok);background:#F5FBF8}.al.info{border-left-color:var(--azul)}
+.al b.t{display:block;color:var(--azulo);margin-bottom:6px}
+.al .chips{display:flex;flex-wrap:wrap;gap:6px}
+.al .chips button{padding:3px 9px;border-radius:99px;font-size:12px;font-weight:600}
+.al .chips button:hover{border-color:var(--azul);color:var(--azul)}
+.pd-sec{padding:2px 14px 0;color:var(--gris);font-size:12px;text-transform:uppercase;letter-spacing:.4px;font-weight:600}
 .dv-fac{margin:12px 12px 0;border:1px solid var(--linea);border-radius:12px;overflow:hidden;box-shadow:var(--sombra)}
 .dv-busca{margin-left:auto;display:flex;gap:8px;align-items:center}
 .dv-busca input{width:300px;max-width:60vw;border-color:var(--azul)}
@@ -136,6 +144,7 @@ body.inf #informe .noimp{margin-bottom:14px;display:flex;gap:10px}
   </header>
   <main>
     <div id="accesos" class="panel oculto"></div>
+    <div id="panelDia" class="panel"></div>
     <div class="tiras" id="tiras"></div>
     <div class="panel">
       <h2>Camiones del día <span class="esp"></span><span class="nota" style="padding:0">Toca un camión para ver su detalle</span></h2>
@@ -163,7 +172,7 @@ const num = n => Number(n || 0);
 const enlace = (u, t) => /^https:\/\//.test(String(u || '')) ? '<a href="' + esc(u) + '" target="_blank" rel="noopener noreferrer">' + esc(t) + '</a>' : '';
 const marca = (t, c) => '<span class="marca ' + c + '">' + esc(t) + '</span>';
 const CARGOS = {supervisor:'Supervisor', auditoria:'Auditoría', gerencia:'Gerencia', oficina:'Oficina', bodega:'Bodega', chofer:'Chofer', vendedor:'Vendedor', admin:'Administrador'};
-let YO = null, DIA = [], SEL = null, DET = null, PEST = 'liq', registro = false, PERM = {};
+let FECHAS = [], PANEL = { abre: false }, YO = null, DIA = [], SEL = null, DET = null, PEST = 'liq', registro = false, PERM = {};
 const fotoLink = (u, t) => /^sb:/.test(String(u || '')) ? '<button class="lnk" data-sb="' + esc(String(u).slice(3)) + '">' + esc(t) + '</button>' : enlace(u, t);
 document.addEventListener('click', async ev => { const b = ev.target.closest('button[data-sb]'); if (!b) return;
   const w = window.open('', '_blank'); const { data, error } = await SB.storage.from('comprobantes').createSignedUrl(b.dataset.sb, 300);
@@ -218,7 +227,7 @@ async function iniciar() {
   $('entrada').classList.add('oculto'); $('app').classList.remove('oculto');
   $('yo').innerHTML = esc(YO.nombre) + '<br>' + esc(CARGOS[YO.cargo] || YO.cargo) + (YO.master ? ' · máster' : YO.admin ? ' · administrador' : '');
   $('btnAccesos').classList.toggle('oculto', !YO.master);
-  const fechas = await rpc('aud_fechas');
+  const fechas = await rpc('aud_fechas'); FECHAS = fechas;
   $('selFecha').innerHTML = fechas.map(f => '<option value="' + esc(f.fecha) + '">' + (f.prueba ? 'PRUEBA · camión para practicar' : esc(f.fecha.split('-').reverse().join('-')) + ' · ' + f.camiones + ' camiones') + '</option>').join('');
   if (YO.cargo === 'bodega') PEST = 'dev';
   const q = new URLSearchParams(location.search).get('f');
@@ -265,6 +274,7 @@ async function cargarDia(mantener) {
     '<tbody>' + (DIA.map(fila).join('') || '<tr><td colspan="15" class="vacio">Sin camiones ese día.</td></tr>') + '</tbody>' +
     '<tfoot><tr><td colspan="4">Total del día</td><td class="n">' + s('facturas') + '</td><td class="n">' + plata(tot) + '</td><td class="n">' + plata(noe) + '</td><td class="n">' + plata(s('efectivo')) +
     '</td><td class="n">' + plata(s('transferencia')) + '</td><td class="n">' + plata(s('cheque')) + '</td><td></td><td class="n">' + plata(s('depositos')) + '</td><td colspan="3"></td></tr></tfoot>';
+  pintarPanel();
   if (mantener && DIA.some(r => r.dia_id === mantener)) await abrir(mantener); else { SEL = null; $('pCamion').classList.add('oculto'); }
 }
 $('tDia').onclick = ev => { const tr = ev.target.closest('tr[data-id]'); if (tr) abrir(Number(tr.dataset.id)); };
@@ -328,6 +338,73 @@ function pintar() {
   }
   c.innerHTML = h;
 }
+
+/* ---------- Panel del día: alertas del día elegido, cierre del día anterior y cierres que cambiaron ---------- */
+const hoyCL = () => new Date().toLocaleDateString('sv-SE', { timeZone: 'America/Santiago' });
+const fDia = f => String(f || '').split('-').reverse().join('-');
+function alertasCierre(rows, fecha) {
+  const A = [], bod = YO.cargo === 'bodega', con = (f, x) => rows.filter(r => !r.es_prueba && f(r)).map(r => Object.assign({ fecha: fecha, dia: r.dia_id, camion: r.camion }, x(r)));
+  if (!bod) {
+    A.push({ n: 'mal', t: 'Paradas que quedaron sin registrar', it: con(r => num(r.paradas) > num(r.registradas), r => ({ d: (num(r.paradas) - num(r.registradas)) + ' sin registrar', p: 'liq' })) });
+    A.push({ n: 'mal', t: 'Camiones sin liquidar', it: con(r => !r.liquidacion && num(r.registradas) > 0, r => ({ d: plata(r.efectivo) + ' en efectivo', p: 'cie' })) });
+    A.push({ n: 'mal', t: 'Liquidaciones cerradas con diferencia', it: con(r => r.liquidacion && num(r.diferencia), r => ({ d: plata(r.diferencia), p: 'cie' })) });
+    A.push({ n: 'ojo', t: 'Transferencias sin comprobante', it: con(r => num(r.transf_sin_comprobante), r => ({ d: r.transf_sin_comprobante + ' sin foto', p: 'cie', abre: 'tr' })) });
+  }
+  A.push({ n: 'ojo', t: 'Devoluciones sin cerrar', it: con(r => num(r.no_entregado) > 0 && !r.dev_cerrada, r => ({ d: plata(r.no_entregado) + ' de vuelta', p: 'dev' })) });
+  A.push({ n: 'mal', t: 'Mercadería que no llegó a bodega', it: con(r => num(r.dev_faltan), r => ({ d: r.dev_faltan + ' productos', p: 'dev' })) });
+  return A;
+}
+function tarjeta(a) {
+  if (!a.it.length) return '';
+  return '<div class="al ' + a.n + '"' + (a.it.length > 6 ? ' style="grid-column:span 2"' : '') + '><b class="t">' + esc(a.t) + ' · ' + a.it.length + '</b><div class="chips">' + a.it.map(x =>
+    '<button data-ir="' + esc(x.fecha) + '|' + x.dia + '|' + x.p + '|' + (x.abre || '') + '" title="Abrir el camión ' + esc(x.camion) + '">Camión ' + esc(x.camion) + ' · ' + esc(x.d) + '</button>').join('') + '</div></div>';
+}
+async function pintarPanel() {
+  const S = $('selFecha').value, hoy = hoyCL(), el = $('panelDia'), bod = YO.cargo === 'bodega';
+  const real = (FECHAS || []).filter(f => !f.prueba).map(f => f.fecha).sort();
+  const esPrueba = (FECHAS || []).some(f => f.fecha === S && f.prueba);
+  if (esPrueba) { el.classList.add('oculto'); return; }
+  el.classList.remove('oculto');
+  const A = real.filter(f => f < S).pop(), mes = S.slice(0, 8) + '01';
+  let ayer = [], des = [];
+  try { [ayer, des] = await Promise.all([A ? rpc('aud_dia', { p_fecha: A }) : [], bod ? [] : rpc('aud_desfases', { p_desde: mes, p_hasta: S })]); } catch (e) {}
+  if ($('selFecha').value !== S) return;
+  let h = '<h2>Panel del ' + (S === hoy ? 'día · hoy ' : '') + esc(fDia(S)) + '<span class="esp"></span><span class="nota" style="padding:0">Toca un camión para abrirlo</span></h2>';
+  const dia = DIA.filter(r => !r.es_prueba);
+  const hoyA = [];
+  if (!bod) hoyA.push({ n: 'mal', t: 'Camiones sin chofer asignado', it: dia.filter(r => !r.chofer && !r.es_pendientes).map(r => ({ fecha: S, dia: r.dia_id, camion: r.camion, d: r.ruta || 'sin ruta', p: 'liq' })) });
+  if (!bod) hoyA.push({ n: 'ojo', t: 'Autorizaciones esperando respuesta', it: dia.filter(r => num(r.aut_pendientes)).map(r => ({ fecha: S, dia: r.dia_id, camion: r.camion, d: r.aut_pendientes + ' pendientes', p: 'aut' })) });
+  let lista = S < hoy ? hoyA.concat(alertasCierre(dia, S)) : hoyA.concat(alertasCierre(dia, S).filter(a => /comprobante|no llegó/.test(a.t)));
+  let cuerpo = '';
+  if (S === hoy && !bod) {
+    const P = dia.reduce((a, r) => a + num(r.paradas), 0), R = dia.reduce((a, r) => a + num(r.registradas), 0), T = dia.reduce((a, r) => a + num(r.total_facturas), 0), N = dia.reduce((a, r) => a + num(r.no_entregado), 0);
+    cuerpo += '<div class="al info"><b class="t">En ruta</b>' + R + ' de ' + P + ' paradas registradas (' + (P ? Math.round(R * 100 / P) : 0) + '%) · rechazo ' + (T ? (N * 100 / T).toFixed(1).replace('.', ',') : '0') + '% del facturado</div>';
+  }
+  cuerpo += lista.map(tarjeta).join('');
+  h += '<div class="pd-sec">' + (S === hoy ? 'Hoy' : 'Día ' + esc(fDia(S))) + '</div><div class="al-grid">' + (cuerpo || '<div class="al ok"><b class="t">Sin alertas</b>Todo en orden para este día.</div>') + '</div>';
+  if (A) {
+    const ac = alertasCierre(ayer, A).map(tarjeta).join(''), liq = ayer.filter(r => r.liquidacion).length, con = ayer.filter(r => num(r.registradas) > 0).length;
+    h += '<div class="pd-sec">Cierre del día anterior · ' + esc(fDia(A)) + (bod ? '' : ' · ' + liq + ' de ' + con + ' camiones liquidados') + '</div><div class="al-grid">' + (ac || '<div class="al ok"><b class="t">Cierre completo</b>Todo liquidado y cerrado.</div>') + '</div>';
+  }
+  if (des.length) {
+    h += '<div class="pd-sec">Revisar este mes</div><div class="al-grid"><div class="al mal" style="grid-column:1/-1"><b class="t">' + des.length + ' liquidaciones cambiaron después de cerrarse</b>' +
+      'El documento firmado dice una cosa y los datos de hoy otra. Casi siempre se cerró con paradas sin registrar o con facturas que después se sacaron del camión. ' +
+      '<button class="lnk" id="pdDes">' + (PANEL.abre ? 'Ocultar la lista' : 'Ver la lista') + '</button>' +
+      (PANEL.abre ? '<div class="rueda" style="margin-top:8px"><table><thead><tr><th>Día</th><th>Camión</th><th>Chofer</th><th>Qué cambió</th><th class="n">Diferencia al cerrar</th><th class="n">Diferencia hoy</th><th class="n">Facturas al cerrar</th><th class="n">Facturas hoy</th></tr></thead><tbody>' +
+        des.map(x => '<tr class="clic" data-ir="' + esc(x.fecha) + '|' + x.dia_id + '|cie|"><td>' + esc(fDia(x.fecha)) + '</td><td><b>' + esc(x.camion) + '</b></td><td>' + esc(x.chofer || '') + '</td><td>' + esc((x.campos || []).join(', ') || 'diferencia') + '</td>' +
+          '<td class="n">' + plata(x.cerrado.diferencia) + '</td><td class="n">' + plata(x.hoy.diferencia) + '</td><td class="n">' + plata(x.cerrado.facturas) + '</td><td class="n">' + plata(x.hoy.facturas) + '</td></tr>').join('') + '</tbody></table></div>' : '') + '</div></div>';
+  }
+  el.innerHTML = h;
+}
+$('panelDia').addEventListener('click', async ev => {
+  if (ev.target.id === 'pdDes') { PANEL.abre = !PANEL.abre; pintarPanel(); return; }
+  const b = ev.target.closest('[data-ir]'); if (!b) return;
+  const [fecha, dia, pest, abre] = b.dataset.ir.split('|');
+  if ($('selFecha').value !== fecha) { $('selFecha').value = fecha; await cargarDia(); }
+  PEST = pest; if (abre) LQ.abre = abre;
+  await abrir(Number(dia));
+  $('pCamion').scrollIntoView({ block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+});
 
 /* ---------- Devoluciones: misma regla que FEVAL GO (nula = factura completa; parcial = lo marcado como no entregado) ---------- */
 let DV = null, DEVVISTA = 'fac';
