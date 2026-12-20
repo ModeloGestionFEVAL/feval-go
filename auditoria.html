@@ -389,6 +389,7 @@ function devResumen(R) {
 const ES_CHOCO = /chocolat|trencito|sahne|kit\s?kat|prestigio|capri|super\s?8|bomb[oó]n|negrita|calaf|cacao|choco/i;
 const condOpciones = n => (ES_CHOCO.test(n) ? ['Derretido'] : []).concat(['Roto o aplastado', 'Envase abierto', 'Mojado', 'Vencido', 'Otro']);
 const condDe = p => { const c = DV.cambios[p.k]; return c && 'mot' in c ? { motivo: c.mot, mal: c.mal } : (p.cond || { motivo: '', mal: 0 }); };
+const cobDe = p => { const c = DV.cambios[p.k]; return c && 'cob' in c ? { cobrar: c.cob, com: c.com || '' } : { cobrar: !!(p.cond && p.cond.cobrar), com: (p.cond && p.cond.com) || '', por: (p.cond && p.cond.por) || '' }; };
 async function cargarDev(msg) {
   const id = SEL;
   let X; try { X = await rpc('dev_datos', { p_dia: id }); } catch (e) { $('cCuerpo').innerHTML = '<div class="vacio">' + esc(e.message || e) + '</div>'; return; }
@@ -445,11 +446,10 @@ function pintarDev() {
           : (est === 'ESTA' ? marca('está', 'ok') : est === 'NO_ESTA' ? marca('no está' + (p.sin ? '' : ' · llegaron ' + (lle || 0) + ' de ' + p.q), 'mal') : marca('sin revisar', 'gris')) +
             (cd.motivo ? ' ' + marca(cd.motivo.toLowerCase() + (p.sin ? '' : ' · ' + (num(cd.mal) || 0)), 'ojo') : '');
         let cob = '';
-        if (p.cond && p.cond.motivo && !(c && 'mot' in c)) {
-          if (p.cond.cobrar) cob = '<div class="dv-cobro">' + marca('se cobra al repartidor', 'mal') + ' ' + esc(p.cond.com || '') + (p.cond.por ? ' · decidió ' + esc(p.cond.por) : '') + (edita && DV.puedeCobrar ? ' <button class="lnk" data-nocobro="' + esc(p.k) + '">quitar</button>' : '') + '</div>';
-          else if (edita && DV.puedeCobrar) cob = DV.cobroEdit === p.k
-            ? '<div class="dv-cobro"><input id="dvCobCom" maxlength="200" placeholder="Por qué es responsabilidad del repartidor"><button class="pri" data-sicobro="' + esc(p.k) + '">Cobrar al repartidor</button><button data-cancelacobro="1">Cancelar</button></div>'
-            : '<div class="dv-cobro"><button data-abrecobro="' + esc(p.k) + '">¿Fue responsabilidad del repartidor?</button></div>';
+        if (cd.motivo) { const cb = cobDe(p);
+          if (edita && DV.puedeCobrar) cob = '<div class="dv-cobro" data-k="' + esc(p.k) + '"><label style="display:inline-flex;gap:6px;align-items:center;font-weight:600;color:' + (cb.cobrar ? 'var(--mal)' : 'inherit') + '"><input type="checkbox" class="dv-cob" style="width:18px;height:18px"' + (cb.cobrar ? ' checked' : '') + '> Se cobra al repartidor</label>' +
+            (cb.cobrar ? '<input class="dv-com" maxlength="200" value="' + esc(cb.com) + '" placeholder="Por qué es su responsabilidad (obligatorio)">' : '') + '</div>';
+          else if (cb.cobrar) cob = '<div class="dv-cobro">' + marca('se cobra al repartidor', 'mal') + ' ' + esc(cb.com) + (cb.por ? ' · decidió ' + esc(cb.por) : '') + '</div>';
         }
         return '<tr' + (est ? '' : ' class="dv-pend"') + '><td class="ancho">' + esc(p.n) + '</td><td>' + esc(p.c) + '</td><td class="n">' + (p.sin ? '—' : esc(p.q)) + '</td><td>' + bot + (c ? ' ' + marca('sin guardar', 'ojo') : '') + cob + '</td><td>' + (p.marca && !c ? esc(p.marca.por || '') + ' · ' + esc(p.marca.hora || '') : '') + '</td></tr>';
       }).join('') + '</tbody>' +
@@ -460,7 +460,12 @@ function pintarDev() {
   if (edita) h += '<div class="dv-barra"><span>' + (pend ? '<button id="dvIr" style="border-color:#E0A100;background:#FFF1D6;color:#7A4A00;font-weight:600">Faltan ' + pend + ' por marcar · ver cuál</button>' : nCamb ? marca('todo marcado: falta guardar', 'ojo') : marca('todo revisado', 'ok')) + (rs.nFalt ? ' ' + marca('faltan ' + rs.nFalt + ' · ' + plata(rs.valor), 'mal') : '') + (rs.nMal ? ' ' + marca(rs.nMal + ' en mal estado', 'ojo') : '') + (rs.valorCobro ? ' ' + marca('daño con cargo ' + plata(rs.valorCobro), 'mal') : '') + '</span>' +
     '<button id="dvTodo">Marcar como "está" lo que falta</button><button class="pri" id="dvGuardar"' + (nCamb ? '' : ' disabled') + '>Guardar revisión' + (nCamb ? ' (' + nCamb + ')' : '') + '</button>' +
     (X.puede_cerrar ? '<textarea id="dvObs" rows="1" placeholder="Observación del cierre (opcional)"></textarea><button class="pri" id="dvCerrar">' + (nCamb ? 'Guardar y cerrar devolución' : 'Cerrar devolución') + '</button>' : '') + '</div>';
+  if (edita && DV.pregunta) h += '<div class="dv-barra" style="border-top-color:var(--mal);background:#FFF6F6;display:block"><b>Antes de cerrar: hay ' + DV.pregunta.length + (DV.pregunta.length === 1 ? ' producto dañado' : ' productos dañados') + ' sin cargo al repartidor.</b>' +
+    '<div style="margin:6px 0 10px">' + DV.pregunta.slice(0, 8).map(x => '• ' + esc(x)).join('<br>') + (DV.pregunta.length > 8 ? '<br>… y ' + (DV.pregunta.length - 8) + ' más' : '') + '</div>' +
+    (DV.puedeCobrar ? 'Si alguno fue responsabilidad del repartidor, márcalo antes de cerrar. Después de cerrar no se puede cambiar.' : 'Si alguno debe cobrarse al repartidor, lo decide Melanie o Miguel antes de cerrar. Después de cerrar no se puede cambiar.') +
+    '<div style="margin-top:10px;display:flex;gap:10px;flex-wrap:wrap"><button class="pri" id="dvCerrarNo">Volver a revisarlos</button><button id="dvCerrarSi">Cerrar sin cobrarlos</button></div></div>';
   $('cCuerpo').innerHTML = h;
+  if (DV.pregunta) { const q = $('dvCerrarNo'); if (q) q.scrollIntoView({ block: 'center' }); }
 }
 $('cCuerpo').addEventListener('click', async ev => {
   if (PEST !== 'dev' || !DV) return;
@@ -475,16 +480,6 @@ $('cCuerpo').addEventListener('click', async ev => {
     if ((p.marca ? p.marca.est : '') === nuevo && nuevo !== 'NO_ESTA' && !('mot' in DV.cambios[k])) delete DV.cambios[k];
     DV.msg = ''; pintarDev(); return; }
   if (ev.target.id === 'dvIr') { irAPendiente(); return; }
-  const ab = ev.target.closest('button[data-abrecobro]'); if (ab) { DV.cobroEdit = ab.dataset.abrecobro; pintarDev(); const i = $('dvCobCom'); if (i) i.focus(); return; }
-  if (ev.target.closest('button[data-cancelacobro]')) { DV.cobroEdit = null; pintarDev(); return; }
-  const sc = ev.target.closest('button[data-sicobro]'), nc = ev.target.closest('button[data-nocobro]');
-  if (sc || nc) {
-    const k = (sc || nc).dataset.sicobro || (sc || nc).dataset.nocobro, com = sc ? (($('dvCobCom') || {}).value || '').trim() : '';
-    if (sc && !com) { DV.msg = 'Anota por qué es responsabilidad del repartidor.'; pintarDev(); const i = $('dvCobCom'); if (i) i.focus(); return; }
-    if (Object.keys(DV.cambios).length) { DV.msg = 'Primero guarda la revisión; después decide el cobro.'; pintarDev(); return; }
-    try { await rpc('dev_cobro', { p_dia: SEL, p_k: k, p_cobrar: !!sc, p_comentario: com }); await cargarDev(sc ? 'Quedó con cargo al repartidor, a tu nombre.' : 'Se quitó el cargo al repartidor.'); }
-    catch (e) { DV.msg = 'No se guardó: ' + (e.message || e); pintarDev(); }
-    return; }
   const bv = ev.target.closest('button[data-vista]'); if (bv) { DEVVISTA = bv.dataset.vista; pintarDev(); return; }
   const tp = ev.target.closest('button[data-todo-prod]');
   if (tp) { ((DV.grupos || [])[Number(tp.dataset.todoProd)] || { ks: [] }).ks.forEach(k => { const p = devProd(k); if (!(DV.cambios[k] ? DV.cambios[k].est : (p.marca && p.marca.est))) DV.cambios[k] = { est: 'ESTA', lle: 0 }; }); DV.msg = ''; pintarDev(); return; }
@@ -496,10 +491,15 @@ $('cCuerpo').addEventListener('click', async ev => {
     try { const r = await guardarDev(); await cargarDev('Revisión guardada: ' + r.n + ' productos, a nombre de ' + r.por + '.'); }
     catch (e) { DV.msg = 'No se guardó: ' + (e.message || e); pintarDev(); }
     return; }
-  if (ev.target.id === 'dvCerrar') {
+  if (ev.target.id === 'dvCerrarNo') { DV.pregunta = null; pintarDev(); const d = DV.R.facs.some(f => f.prods.some(p => { if (!condDe(p).motivo || cobDe(p).cobrar) return false; const el = document.querySelector('.dv-bot[data-k="' + CSS.escape(p.k) + '"]'); if (el) { el.closest('tr').scrollIntoView({ block: 'center' }); el.closest('tr').classList.add('dv-flash'); } return true; })); return; }
+  if (ev.target.id === 'dvCerrar' || ev.target.id === 'dvCerrarSi') {
     if (irAPendiente(true)) return;
+    const obs = ($('dvObs') || {}).value || DV.obs || '';
+    if (ev.target.id === 'dvCerrar') {
+      const dan = []; DV.R.facs.forEach(f => f.prods.forEach(p => { const est = DV.cambios[p.k] ? DV.cambios[p.k].est : (p.marca && p.marca.est); if (est && !p.nv && condDe(p).motivo && !cobDe(p).cobrar) dan.push(p.n + ' · ' + condDe(p).motivo.toLowerCase()); }));
+      if (dan.length) { DV.pregunta = dan; DV.obs = obs; DV.msg = ''; pintarDev(); return; }
+    }
     ev.target.disabled = true;
-    const obs = ($('dvObs') || {}).value || '';
     try {
       if (Object.keys(DV.cambios).length) { await guardarDev(); await cargarDev(); }   // cerrar guarda primero lo que esté marcado
       const rs = devResumen(DV.R), d = (DET && DET.dia) || {};
@@ -507,23 +507,31 @@ $('cCuerpo').addEventListener('click', async ev => {
       const res = { conductor: DV.R.conductor || d.chofer || '', facturas: rs.facturas, nulas: rs.nulas, parciales: rs.parciales, monto: rs.monto, nFalt: rs.nFalt, valor: rs.valor, pendientes: rs.pendientes,
         detalle: { R: DV.R, rs: rs, fecha: d.fecha, camion: d.camion, ruta: d.ruta } };
       await rpc('dev_cerrar', { p_dia: SEL, p_resumen: res, p_obs: obs }); await cargarDia(SEL);
-    } catch (e) { DV.msg = 'No se cerró: ' + (e.message || e); pintarDev(); }
+    } catch (e) { DV.pregunta = null; DV.msg = 'No se cerró: ' + (e.message || e); pintarDev(); }
   }
 });
 async function guardarDev() {
-  const marcas = Object.keys(DV.cambios).map(k => { const p = devProd(k), c = DV.cambios[k]; return { k: k, c: p.c, n: p.n, q: p.q, est: c.est, lle: c.est === 'NO_ESTA' ? Math.min(num(c.lle), p.q) : 0 }; });
-  const conds = Object.keys(DV.cambios).filter(k => 'mot' in DV.cambios[k]).map(k => ({ k: k, motivo: DV.cambios[k].mot, mal: DV.cambios[k].mal }));
+  const ks = Object.keys(DV.cambios);
+  const sinMotivo = ks.find(k => DV.cambios[k].cob === true && !String(DV.cambios[k].com || '').trim());
+  if (sinMotivo) { const i = document.querySelector('.dv-cobro[data-k="' + CSS.escape(sinMotivo) + '"] .dv-com'); if (i) { i.scrollIntoView({ block: 'center' }); i.focus(); } throw new Error('anota por qué se le cobra al repartidor (' + devProd(sinMotivo).n + ')'); }
+  const marcas = ks.map(k => { const p = devProd(k), c = DV.cambios[k]; return { k: k, c: p.c, n: p.n, q: p.q, est: c.est, lle: c.est === 'NO_ESTA' ? Math.min(num(c.lle), p.q) : 0 }; });
+  const conds = ks.filter(k => 'mot' in DV.cambios[k]).map(k => ({ k: k, motivo: DV.cambios[k].mot, mal: DV.cambios[k].mal }));
   const r = await rpc('dev_marcar', { p_dia: SEL, p_marcas: marcas });
   if (conds.length) await rpc('dev_condicion_lote', { p_dia: SEL, p_items: conds });
+  for (const k of ks) { const c = DV.cambios[k], p = devProd(k); if (!('cob' in c)) continue;
+    const mot = 'mot' in c ? c.mot : (p.cond && p.cond.motivo); if (!mot) continue;
+    await rpc('dev_cobro', { p_dia: SEL, p_k: k, p_cobrar: !!c.cob, p_comentario: c.com || '' }); }
   return r;
 }
 $('cCuerpo').addEventListener('change', ev => {
   if (PEST !== 'dev' || !DV) return;
-  const sp = ev.target.closest('.dv-bot'); if (!sp) return;
+  const sp = ev.target.closest('.dv-bot') || ev.target.closest('.dv-cobro[data-k]'); if (!sp) return;
   const k = sp.dataset.k, p = devProd(k), c = DV.cambios[k] || { est: p.marca ? p.marca.est : '', lle: p.marca ? p.marca.lle : 0 };
+  if (ev.target.classList.contains('dv-cob')) { const cb = cobDe(p); c.cob = ev.target.checked; c.com = cb.com; DV.cambios[k] = c; DV.msg = ''; pintarDev(); if (c.cob) { const i = document.querySelector('.dv-cobro[data-k="' + CSS.escape(k) + '"] .dv-com'); if (i) i.focus(); } return; }
+  if (ev.target.classList.contains('dv-com')) { c.cob = true; c.com = ev.target.value.trim(); DV.cambios[k] = c; DV.msg = ''; pintarDev(); return; }
   const tope = () => c.est === 'ESTA' ? p.q : num(c.lle);
   if (ev.target.classList.contains('dv-lle')) { c.est = 'NO_ESTA'; c.lle = Math.max(0, Math.min(num(ev.target.value), p.q)); const cd = condDe(p); if (cd.motivo) { c.mot = c.lle > 0 ? cd.motivo : ''; c.mal = Math.min(num(cd.mal), c.lle); } }
-  else if (ev.target.classList.contains('dv-cond')) { c.mot = ev.target.value; c.mal = c.mot ? (p.sin ? 1 : tope()) : 0; }
+  else if (ev.target.classList.contains('dv-cond')) { c.mot = ev.target.value; c.mal = c.mot ? (p.sin ? 1 : tope()) : 0; if (!c.mot && cobDe(p).cobrar) { c.cob = false; c.com = ''; } }
   else if (ev.target.classList.contains('dv-mal')) { const cd = condDe(p); c.mot = cd.motivo; c.mal = Math.max(0, Math.min(num(ev.target.value), tope())); }
   else return;
   DV.cambios[k] = c; DV.msg = ''; pintarDev();
