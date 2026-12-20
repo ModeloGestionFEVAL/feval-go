@@ -432,7 +432,8 @@ function pintarDev() {
             : '<div class="dv-cobro"><button data-abrecobro="' + esc(p.k) + '">¿Fue responsabilidad del repartidor?</button></div>';
         }
         return '<tr' + (est ? '' : ' class="dv-pend"') + '><td class="ancho">' + esc(p.n) + '</td><td>' + esc(p.c) + '</td><td class="n">' + (p.sin ? '—' : esc(p.q)) + '</td><td>' + bot + (c ? ' ' + marca('sin guardar', 'ojo') : '') + cob + '</td><td>' + (p.marca && !c ? esc(p.marca.por || '') + ' · ' + esc(p.marca.hora || '') : '') + '</td></tr>';
-      }).join('') + '</tbody></table>';
+      }).join('') + '</tbody>' +
+      (edita && fp > 1 ? '<tfoot><tr><td colspan="5" style="text-align:right;font-weight:400"><button data-todo-fac="' + R.facs.indexOf(f) + '" style="font-weight:600;border-color:var(--ok);color:var(--ok)">✓ Está todo en esta factura (' + fp + ')</button></td></tr></tfoot>' : '') + '</table>';
   });
   const rs = devResumen(R);
   let pend = 0; R.facs.forEach(f => f.prods.forEach(p => { if (p.nv) return; const c = DV.cambios[p.k]; if (!(c ? c.est : (p.marca && p.marca.est))) pend++; }));
@@ -464,6 +465,8 @@ $('cCuerpo').addEventListener('click', async ev => {
     try { await rpc('dev_cobro', { p_dia: SEL, p_k: k, p_cobrar: !!sc, p_comentario: com }); await cargarDev(sc ? 'Quedó con cargo al repartidor, a tu nombre.' : 'Se quitó el cargo al repartidor.'); }
     catch (e) { DV.msg = 'No se guardó: ' + (e.message || e); pintarDev(); }
     return; }
+  const tf = ev.target.closest('button[data-todo-fac]');
+  if (tf) { DV.R.facs[Number(tf.dataset.todoFac)].prods.forEach(p => { if (!p.nv && !(DV.cambios[p.k] ? DV.cambios[p.k].est : (p.marca && p.marca.est))) DV.cambios[p.k] = { est: 'ESTA', lle: 0 }; }); DV.msg = ''; pintarDev(); return; }
   if (ev.target.id === 'dvTodo') { DV.R.facs.forEach(f => f.prods.forEach(p => { if (!p.nv && !p.marca && !DV.cambios[p.k]) DV.cambios[p.k] = { est: 'ESTA', lle: 0 }; })); DV.msg = ''; pintarDev(); return; }
   if (ev.target.id === 'dvGuardar') {
     ev.target.disabled = true;
