@@ -94,6 +94,7 @@ a{color:var(--azul2)}
     <b>FEVAL · Auditoría</b>
     <select id="selFecha" aria-label="Día de reparto"></select>
     <button id="btnRefrescar">Actualizar</button>
+    <span class="yo" id="copia" style="text-align:left"></span>
     <span class="esp"></span>
     <button id="btnAccesos" class="oculto">Accesos</button>
     <span class="yo" id="yo"></span>
@@ -187,7 +188,16 @@ async function iniciar() {
 $('selFecha').onchange = cargarDia;
 $('btnRefrescar').onclick = async () => { await cargarDia(SEL); };
 
+async function pintarCopia() {
+  try {
+    const e = await rpc('sync_estado'); if (!e || !e.ultima_ok) { $('copia').textContent = ''; return; }
+    const d = new Date(e.ultima_ok), min = Math.round((Date.now() - d.getTime()) / 60000);
+    const hora = d.toLocaleString('es-CL', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+    $('copia').innerHTML = 'Copiado de FEVAL GO<br>' + esc(hora) + (min > 40 ? ' · <b style="color:#FFD27A">hace ' + (min > 120 ? Math.round(min / 60) + ' h' : min + ' min') + '</b>' : '');
+  } catch (e) { $('copia').textContent = ''; }
+}
 async function cargarDia(mantener) {
+  pintarCopia();
   DIA = await rpc('aud_dia', { p_fecha: $('selFecha').value });
   const s = k => DIA.reduce((a, r) => a + num(r[k]), 0);
   const tot = s('total_facturas'), noe = s('no_entregado');
