@@ -70,6 +70,15 @@ a{color:var(--azul2)}
 .dv-bot button.si.on{background:var(--ok);border-color:var(--ok);color:#fff}
 .dv-bot button.no.on{background:var(--mal);border-color:var(--mal);color:#fff}
 .dv-bot input{width:74px;padding:5px 8px}
+.dv-cab.falta{border-left:5px solid #E0A100;background:#FFF8E6}
+.dv-cab.lista{border-left:5px solid var(--ok)}
+tr.dv-pend>td{background:#FFFBEF}
+tr.dv-pend>td:first-child{box-shadow:inset 4px 0 0 #E0A100}
+tr.dv-flash>td{animation:dvf 1.6s ease-out}
+@keyframes dvf{0%,60%{background:#FFE08A}100%{background:#FFFBEF}}
+@media (prefers-reduced-motion:reduce){tr.dv-flash>td{animation:none;background:#FFE08A}}
+.dv-cobro{display:inline-flex;gap:6px;align-items:center;margin-top:6px;flex-wrap:wrap}
+.dv-cobro input{width:260px;padding:5px 8px}
 .dv-barra{position:sticky;bottom:0;background:#fff;border-top:2px solid var(--azul);padding:10px 14px;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
 .dv-barra textarea{flex:1;min-width:220px;border:1px solid var(--linea);border-radius:8px;padding:8px;font:inherit}
 #informe{display:none}
@@ -361,13 +370,15 @@ function devArmar(X) {
   return R;
 }
 function devResumen(R) {
-  const r = { facturas: R.facs.length, nulas: R.facs.filter(f => f.tipo === 'R').length, monto: R.monto, faltantes: [], noVuelve: [], malos: [], nFalt: 0, valor: 0, nMal: 0, valorMal: 0, pendientes: 0 };
+  const r = { facturas: R.facs.length, nulas: R.facs.filter(f => f.tipo === 'R').length, monto: R.monto, faltantes: [], noVuelve: [], malos: [], nFalt: 0, valor: 0, nMal: 0, valorMal: 0, nCobro: 0, valorCobro: 0, pendientes: 0 };
   r.parciales = r.facturas - r.nulas;
   R.facs.forEach(f => f.prods.forEach(p => {
     const doc = f.fac ? 'Factura ' + f.fac : 'Pedido ' + f.ped;
     if (p.nv) { r.noVuelve.push({ doc: doc, cli: f.cli, n: p.n, q: p.q, valor: Math.round((p.v || 0) * p.q) }); return; }
     if (!p.marca) { r.pendientes++; return; }
-    if (p.cond && p.cond.motivo) { const qm = p.sin ? 1 : num(p.cond.mal); r.malos.push({ doc: doc, cli: f.cli, c: p.c, n: p.n, q: qm, motivo: p.cond.motivo, valor: p.sin ? 0 : Math.round((p.v || 0) * qm) }); r.nMal += qm; r.valorMal += p.sin ? 0 : Math.round((p.v || 0) * qm); }
+    if (p.cond && p.cond.motivo) { const qm = p.sin ? 1 : num(p.cond.mal); const vm = p.sin ? 0 : Math.round((p.v || 0) * qm);
+      r.malos.push({ doc: doc, cli: f.cli, c: p.c, n: p.n, q: qm, motivo: p.cond.motivo, valor: vm, cobrar: !!p.cond.cobrar, com: p.cond.com || '', por: p.cond.por || '' });
+      if (p.cond.cobrar) { r.nCobro += qm; r.valorCobro += vm; } r.nMal += qm; r.valorMal += p.sin ? 0 : Math.round((p.v || 0) * qm); }
     if (p.marca.est === 'NO_ESTA') {
       const q = p.sin ? 0 : Math.max(0, p.q - (p.marca.lle || 0)), valor = p.sin ? 0 : Math.round((p.v || 0) * q);
       r.faltantes.push({ doc: doc, cli: f.cli, c: p.c, n: p.n, q: q, valor: valor, sin: p.sin }); r.nFalt += p.sin ? 1 : q; r.valor += valor;
@@ -384,8 +395,9 @@ async function cargarDev(msg) {
   if (SEL !== id || PEST !== 'dev') return;
   let C = {}; try { C = await rpc('dev_condiciones', { p_dia: id }) || {}; } catch (e) {}
   if (SEL !== id || PEST !== 'dev') return;
-  DV = { X: X, R: devArmar(X), cambios: {}, msg: msg || '' };
-  DV.R.facs.forEach(f => f.prods.forEach(p => { p.cond = C[p.k] || null; }));
+  const it = C.items || {};
+  DV = { X: X, R: devArmar(X), cambios: {}, msg: msg || '', puedeCobrar: !!C.puede_cobrar, cobroEdit: null };
+  DV.R.facs.forEach(f => f.prods.forEach(p => { p.cond = it[p.k] || null; }));
   pintarDev();
 }
 function pintarDev() {
@@ -398,7 +410,8 @@ function pintarDev() {
   if (!X.puede_marcar && !cerrada) h += '<div class="nota">' + (/bodega|auditoria/.test(YO.cargo) || YO.master ? 'Este día todavía se revisa en FEVAL GO. Aquí se puede mirar; para practicar, elige arriba el día de PRUEBA.' : 'Tu cargo puede mirar la revisión, pero no marcar.') + '</div>';
   if (!R.facs.length) { $('cCuerpo').innerHTML = h + '<div class="vacio">Este camión no trae mercadería de vuelta: no tuvo rechazos ni entregas parciales.</div>'; return; }
   R.facs.forEach(f => {
-    h += '<div class="dv-cab"><b>' + (f.fac ? 'Factura ' + esc(f.fac) : 'Pedido ' + esc(f.ped)) + '</b> · ' + esc(f.cli) + ' · Parada ' + esc(f.par) + ' ' + marca(f.tipo === 'R' ? 'nula completa' : 'parcial', f.tipo === 'R' ? 'mal' : 'ojo') + ' ' + plata(f.monto) + (f.motivo ? ' · ' + esc(f.motivo) : '') + '</div>' +
+    const fp = f.prods.filter(p => !p.nv && !((DV.cambios[p.k] ? DV.cambios[p.k].est : (p.marca && p.marca.est)))).length;
+    h += '<div class="dv-cab ' + (fp ? 'falta' : 'lista') + '">' + (fp ? marca('faltan ' + fp + ' por marcar', 'ojo') : marca('✓ revisada', 'ok')) + ' <b>' + (f.fac ? 'Factura ' + esc(f.fac) : 'Pedido ' + esc(f.ped)) + '</b> · ' + esc(f.cli) + ' · Parada ' + esc(f.par) + ' ' + marca(f.tipo === 'R' ? 'nula completa' : 'parcial', f.tipo === 'R' ? 'mal' : 'ojo') + ' ' + plata(f.monto) + (f.motivo ? ' · ' + esc(f.motivo) : '') + '</div>' +
       '<table><thead><tr><th>Producto</th><th>Código</th><th class="n">Debía volver</th><th>Revisión</th><th>Quién y cuándo</th></tr></thead><tbody>' +
       f.prods.map(p => {
         if (p.nv) return '<tr><td class="ancho">' + esc(p.n) + '</td><td>' + esc(p.c) + '</td><td class="n">' + esc(p.q) + '</td><td>' + marca('faltó en la carga: no vuelve', 'gris') + '</td><td></td></tr>';
@@ -411,14 +424,21 @@ function pintarDev() {
               (cd.motivo && !p.sin ? ' <input class="dv-mal" type="number" min="0" max="' + esc(maxMal) + '" step="any" value="' + esc(Math.min(num(cd.mal) || maxMal, maxMal)) + '" aria-label="Cuántos en mal estado"> en mal estado' : '') : '') + '</span>'
           : (est === 'ESTA' ? marca('está', 'ok') : est === 'NO_ESTA' ? marca('no está' + (p.sin ? '' : ' · llegaron ' + (lle || 0) + ' de ' + p.q), 'mal') : marca('sin revisar', 'gris')) +
             (cd.motivo ? ' ' + marca(cd.motivo.toLowerCase() + (p.sin ? '' : ' · ' + (num(cd.mal) || 0)), 'ojo') : '');
-        return '<tr><td class="ancho">' + esc(p.n) + '</td><td>' + esc(p.c) + '</td><td class="n">' + (p.sin ? '—' : esc(p.q)) + '</td><td>' + bot + (c ? ' ' + marca('sin guardar', 'ojo') : '') + '</td><td>' + (p.marca && !c ? esc(p.marca.por || '') + ' · ' + esc(p.marca.hora || '') : '') + '</td></tr>';
+        let cob = '';
+        if (p.cond && p.cond.motivo && !(c && 'mot' in c)) {
+          if (p.cond.cobrar) cob = '<div class="dv-cobro">' + marca('se cobra al repartidor', 'mal') + ' ' + esc(p.cond.com || '') + (p.cond.por ? ' · decidió ' + esc(p.cond.por) : '') + (edita && DV.puedeCobrar ? ' <button class="lnk" data-nocobro="' + esc(p.k) + '">quitar</button>' : '') + '</div>';
+          else if (edita && DV.puedeCobrar) cob = DV.cobroEdit === p.k
+            ? '<div class="dv-cobro"><input id="dvCobCom" maxlength="200" placeholder="Por qué es responsabilidad del repartidor"><button class="pri" data-sicobro="' + esc(p.k) + '">Cobrar al repartidor</button><button data-cancelacobro="1">Cancelar</button></div>'
+            : '<div class="dv-cobro"><button data-abrecobro="' + esc(p.k) + '">¿Fue responsabilidad del repartidor?</button></div>';
+        }
+        return '<tr' + (est ? '' : ' class="dv-pend"') + '><td class="ancho">' + esc(p.n) + '</td><td>' + esc(p.c) + '</td><td class="n">' + (p.sin ? '—' : esc(p.q)) + '</td><td>' + bot + (c ? ' ' + marca('sin guardar', 'ojo') : '') + cob + '</td><td>' + (p.marca && !c ? esc(p.marca.por || '') + ' · ' + esc(p.marca.hora || '') : '') + '</td></tr>';
       }).join('') + '</tbody></table>';
   });
   const rs = devResumen(R);
   let pend = 0; R.facs.forEach(f => f.prods.forEach(p => { if (p.nv) return; const c = DV.cambios[p.k]; if (!(c ? c.est : (p.marca && p.marca.est))) pend++; }));
-  if (edita) h += '<div class="dv-barra"><span>' + (pend ? marca(pend + ' sin revisar', 'ojo') : nCamb ? marca('todo marcado: falta guardar', 'ojo') : marca('todo revisado', 'ok')) + (rs.nFalt ? ' ' + marca('faltan ' + rs.nFalt + ' · ' + plata(rs.valor), 'mal') : '') + (rs.nMal ? ' ' + marca(rs.nMal + ' en mal estado', 'ojo') : '') + '</span>' +
+  if (edita) h += '<div class="dv-barra"><span>' + (pend ? '<button id="dvIr" style="border-color:#E0A100;background:#FFF1D6;color:#7A4A00;font-weight:600">Faltan ' + pend + ' por marcar · ver cuál</button>' : nCamb ? marca('todo marcado: falta guardar', 'ojo') : marca('todo revisado', 'ok')) + (rs.nFalt ? ' ' + marca('faltan ' + rs.nFalt + ' · ' + plata(rs.valor), 'mal') : '') + (rs.nMal ? ' ' + marca(rs.nMal + ' en mal estado', 'ojo') : '') + (rs.valorCobro ? ' ' + marca('daño con cargo ' + plata(rs.valorCobro), 'mal') : '') + '</span>' +
     '<button id="dvTodo">Marcar como "está" lo que falta</button><button class="pri" id="dvGuardar"' + (nCamb ? '' : ' disabled') + '>Guardar revisión' + (nCamb ? ' (' + nCamb + ')' : '') + '</button>' +
-    (X.puede_cerrar ? '<textarea id="dvObs" rows="1" placeholder="Observación del cierre (opcional)"></textarea><button class="pri" id="dvCerrar"' + (pend ? ' disabled title="Primero revisa todos los productos"' : '') + '>' + (nCamb ? 'Guardar y cerrar devolución' : 'Cerrar devolución') + '</button>' : '') + '</div>';
+    (X.puede_cerrar ? '<textarea id="dvObs" rows="1" placeholder="Observación del cierre (opcional)"></textarea><button class="pri" id="dvCerrar">' + (nCamb ? 'Guardar y cerrar devolución' : 'Cerrar devolución') + '</button>' : '') + '</div>';
   $('cCuerpo').innerHTML = h;
 }
 $('cCuerpo').addEventListener('click', async ev => {
@@ -433,6 +453,17 @@ $('cCuerpo').addEventListener('click', async ev => {
     if (nuevo !== 'ESTA' && (p.cond || 'mot' in prev)) { DV.cambios[k].mot = ''; DV.cambios[k].mal = 0; }
     if ((p.marca ? p.marca.est : '') === nuevo && nuevo !== 'NO_ESTA' && !('mot' in DV.cambios[k])) delete DV.cambios[k];
     DV.msg = ''; pintarDev(); return; }
+  if (ev.target.id === 'dvIr') { irAPendiente(); return; }
+  const ab = ev.target.closest('button[data-abrecobro]'); if (ab) { DV.cobroEdit = ab.dataset.abrecobro; pintarDev(); const i = $('dvCobCom'); if (i) i.focus(); return; }
+  if (ev.target.closest('button[data-cancelacobro]')) { DV.cobroEdit = null; pintarDev(); return; }
+  const sc = ev.target.closest('button[data-sicobro]'), nc = ev.target.closest('button[data-nocobro]');
+  if (sc || nc) {
+    const k = (sc || nc).dataset.sicobro || (sc || nc).dataset.nocobro, com = sc ? (($('dvCobCom') || {}).value || '').trim() : '';
+    if (sc && !com) { DV.msg = 'Anota por qué es responsabilidad del repartidor.'; pintarDev(); const i = $('dvCobCom'); if (i) i.focus(); return; }
+    if (Object.keys(DV.cambios).length) { DV.msg = 'Primero guarda la revisión; después decide el cobro.'; pintarDev(); return; }
+    try { await rpc('dev_cobro', { p_dia: SEL, p_k: k, p_cobrar: !!sc, p_comentario: com }); await cargarDev(sc ? 'Quedó con cargo al repartidor, a tu nombre.' : 'Se quitó el cargo al repartidor.'); }
+    catch (e) { DV.msg = 'No se guardó: ' + (e.message || e); pintarDev(); }
+    return; }
   if (ev.target.id === 'dvTodo') { DV.R.facs.forEach(f => f.prods.forEach(p => { if (!p.nv && !p.marca && !DV.cambios[p.k]) DV.cambios[p.k] = { est: 'ESTA', lle: 0 }; })); DV.msg = ''; pintarDev(); return; }
   if (ev.target.id === 'dvGuardar') {
     ev.target.disabled = true;
@@ -440,6 +471,7 @@ $('cCuerpo').addEventListener('click', async ev => {
     catch (e) { DV.msg = 'No se guardó: ' + (e.message || e); pintarDev(); }
     return; }
   if (ev.target.id === 'dvCerrar') {
+    if (irAPendiente(true)) return;
     ev.target.disabled = true;
     const obs = ($('dvObs') || {}).value || '';
     try {
@@ -470,6 +502,16 @@ $('cCuerpo').addEventListener('change', ev => {
   else return;
   DV.cambios[k] = c; DV.msg = ''; pintarDev();
 });
+/** Lleva al primer producto sin marcar y dice en qué facturas falta. Devuelve true si faltaba algo. */
+function irAPendiente(avisar) {
+  const faltan = [];
+  DV.R.facs.forEach(f => { const n = f.prods.filter(p => !p.nv && !((DV.cambios[p.k] ? DV.cambios[p.k].est : (p.marca && p.marca.est)))).length; if (n) faltan.push((f.fac ? 'Factura ' + f.fac : 'Pedido ' + f.ped) + ' (' + n + ')'); });
+  if (!faltan.length) return false;
+  if (avisar) { DV.msg = 'No se puede cerrar todavía. Falta marcar en: ' + faltan.join(', ') + '. Te llevé al primero.'; pintarDev(); }
+  const tr = document.querySelector('#cCuerpo tr.dv-pend');
+  if (tr) { tr.scrollIntoView({ block: 'center', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); tr.classList.add('dv-flash'); const b = tr.querySelector('button.si'); if (b) b.focus({ preventScroll: true }); }
+  return true;
+}
 function devProd(k) { let r = null; DV.R.facs.some(f => f.prods.some(p => p.k === k && (r = p))); return r; }
 function verInforme(x) {
   const t = x.detalle || {}, R = t.R, rs = t.rs; if (!R || !rs) return;
@@ -491,10 +533,11 @@ function verInforme(x) {
     '<h3 style="text-align:center;margin:10px 0">Devolución de Mercadería · Auditoría por factura</h3><table style="border-collapse:collapse;margin:0 0 12px">' +
     tot('Facturas de vuelta', rs.facturas + ' (' + rs.nulas + ' nulas completas · ' + rs.parciales + ' parciales)') + tot('Monto devuelto (según facturas)', plata(rs.monto)) +
     tot('<b>Productos que NO llegaron</b>', '<b>' + rs.nFalt + '</b>') + tot('<b>Valor de lo que no llegó</b>', '<b style="color:#B4232C">' + plata(rs.valor) + '</b>') +
-    (rs.nMal ? tot('Llegaron en mal estado', rs.nMal + ' (' + plata(rs.valorMal) + ')') : '') + '</table>' +
+    (rs.nMal ? tot('Llegaron en mal estado', rs.nMal + ' (' + plata(rs.valorMal) + ')') : '') +
+    (rs.valorCobro ? tot('<b>Daño con cargo al repartidor</b>', '<b style="color:#B4232C">' + plata(rs.valorCobro) + '</b>') + tot('<b>Total a cobrar al repartidor</b>', '<b style="color:#B4232C">' + plata(num(rs.valor) + num(rs.valorCobro)) + '</b>') : '') + '</table>' +
     '<table style="border-collapse:collapse;width:100%"><tr>' + ['Producto', 'Código', 'Debía volver', 'Llegó', 'Faltó', 'Valor faltante', 'Estado'].map(th).join('') + '</tr>' + filas + '</table>' +
     ((rs.noVuelve || []).length ? '<p style="font-size:11px;margin-top:10px"><b>Faltó en la carga (error de bodega, no se cobra al repartidor):</b><br>' + rs.noVuelve.map(z => '• ' + esc(z.doc) + ' · ' + esc(z.cli) + ': ' + esc(z.q) + ' × ' + esc(z.n) + (z.valor ? ' (' + plata(z.valor) + ')' : '')).join('<br>') + '</p>' : '') +
-    ((rs.malos || []).length ? '<p style="font-size:11px;margin-top:10px"><b>Llegó en mal estado:</b><br>' + rs.malos.map(z => '• ' + esc(z.doc) + ' · ' + esc(z.cli) + ': ' + esc(z.q) + ' × ' + esc(z.n) + ' · <b>' + esc(z.motivo) + '</b>' + (z.valor ? ' (' + plata(z.valor) + ')' : '')).join('<br>') + '</p>' : '') +
+    ((rs.malos || []).length ? '<p style="font-size:11px;margin-top:10px"><b>Llegó en mal estado:</b><br>' + rs.malos.map(z => '• ' + esc(z.doc) + ' · ' + esc(z.cli) + ': ' + esc(z.q) + ' × ' + esc(z.n) + ' · <b>' + esc(z.motivo) + '</b>' + (z.valor ? ' (' + plata(z.valor) + ')' : '') + (z.cobrar ? ' · <b style="color:#B4232C">con cargo al repartidor</b>: ' + esc(z.com) + (z.por ? ' (decidió ' + esc(z.por) + ')' : '') : ' · sin cargo')).join('<br>') + '</p>' : '') +
     '<p style="font-size:10px;color:#555">El valor faltante es aproximado: sale del precio de la factura (en packs, repartido por unidad). La nota de crédito exacta la hace Disvet.</p>' +
     (x.obs ? '<p style="font-size:11px">Observación: ' + esc(x.obs) + '</p>' : '') +
     '<table style="width:100%;margin-top:40px;font-size:11px"><tr><td style="text-align:center">______________________<br>Firma Repartidor</td><td style="text-align:center">______________________<br>Firma Auditor</td></tr></table></div>';
