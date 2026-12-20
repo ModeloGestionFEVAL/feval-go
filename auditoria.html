@@ -7,12 +7,14 @@
 <title>FEVAL · Auditoría</title>
 <link rel="icon" href="icon-192.png">
 <style>
-:root{--azul:#0D2A5C;--azul2:#1D4ED8;--fondo:#F3F5F9;--tinta:#16233B;--gris:#64708A;--linea:#DCE1EA;--ok:#12805C;--okf:#E3F5EC;--mal:#B4232C;--malf:#FCE8E9;--ojo:#9A5B00;--ojof:#FFF1D6;--blanco:#fff}
+:root{--azul:#184F95;--azulo:#0B2A55;--azul2:#184F95;--oro:#C49A4A;--fondo:#F3F5F9;--tinta:#1A2233;--gris:#5B6578;--linea:#E3E8F0;--sombra:0 6px 18px rgba(11,42,85,.07);--ok:#12805C;--okf:#E3F5EC;--mal:#B4232C;--malf:#FCE8E9;--ojo:#9A5B00;--ojof:#FFF1D6;--blanco:#fff}
 *{box-sizing:border-box}
 html,body{margin:0;background:var(--fondo);color:var(--tinta);font:14px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif}
 button,input,select{font:inherit;color:inherit}
 button{cursor:pointer;border:1px solid var(--linea);background:var(--blanco);border-radius:8px;padding:8px 14px}
-button.pri{background:var(--azul);color:#fff;border-color:var(--azul);font-weight:600}
+button.pri{background:var(--azul);color:#fff;border-color:var(--azul);font-weight:600;box-shadow:0 2px 6px rgba(24,79,149,.25)}
+button.pri:hover:not(:disabled){background:var(--azulo)}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid rgba(196,154,74,.55);outline-offset:1px}
 button.lnk{border:0;background:none;color:var(--azul2);padding:4px 0;text-decoration:underline}
 button:disabled{opacity:.5;cursor:default}
 input,select{border:1px solid var(--linea);border-radius:8px;padding:9px 11px;background:#fff;width:100%}
@@ -28,7 +30,7 @@ input,select{border:1px solid var(--linea);border-radius:8px;padding:9px 11px;ba
 .aviso.mal{background:var(--malf);color:var(--mal)}
 .aviso.ok{background:var(--okf);color:var(--ok)}
 /* app */
-header{background:var(--azul);color:#fff;padding:10px 18px;display:flex;gap:14px;align-items:center;flex-wrap:wrap}
+header{background:linear-gradient(90deg,var(--azulo),var(--azul));border-bottom:3px solid var(--oro);color:#fff;padding:10px 18px;display:flex;gap:14px;align-items:center;flex-wrap:wrap}
 header b{font-size:16px;letter-spacing:.2px}
 header .esp{flex:1}
 header select{width:auto;border-color:transparent;color:var(--tinta)}
@@ -36,16 +38,21 @@ header button{background:transparent;color:#fff;border-color:rgba(255,255,255,.4
 header .yo{font-size:12px;opacity:.9;text-align:right;line-height:1.25}
 main{padding:16px 18px 60px;max-width:1500px;margin:0 auto}
 .tiras{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:14px}
-.tira{background:#fff;border:1px solid var(--linea);border-radius:10px;padding:10px 12px}
+.tira{background:#fff;border:1px solid var(--linea);border-top:3px solid var(--oro);border-radius:12px;padding:11px 13px;box-shadow:var(--sombra)}
+.tira span{color:var(--azulo)}
 .tira small{display:block;color:var(--gris);font-size:11px;text-transform:uppercase;letter-spacing:.4px}
 .tira span{font-size:19px;font-weight:650;font-variant-numeric:tabular-nums}
-.panel{background:#fff;border:1px solid var(--linea);border-radius:12px;overflow:hidden;margin-bottom:16px}
+.panel{background:#fff;border:1px solid var(--linea);border-radius:14px;overflow:hidden;margin-bottom:16px;box-shadow:var(--sombra)}
+.panel>h2{color:var(--azulo);background:linear-gradient(180deg,#fff,#F7F9FC)}
+header img{height:30px;background:#fff;border-radius:6px;padding:2px 5px}
+.caja{box-shadow:0 14px 40px rgba(11,42,85,.14);border-top:4px solid var(--oro)}
+.caja img{height:44px;display:block;margin-bottom:10px}
 .panel>h2{margin:0;padding:11px 14px;font-size:14px;border-bottom:1px solid var(--linea);display:flex;gap:10px;align-items:center;flex-wrap:wrap}
 .panel>h2 .esp{flex:1}
 .rueda{overflow:auto}
 table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}
 th,td{padding:7px 10px;border-bottom:1px solid var(--linea);text-align:left;vertical-align:top;white-space:nowrap}
-th{font-size:11px;text-transform:uppercase;letter-spacing:.4px;color:var(--gris);background:#FAFBFD;position:sticky;top:0}
+th{font-size:11px;text-transform:uppercase;letter-spacing:.4px;color:var(--azulo);background:#EEF3FA;position:sticky;top:0}
 td.n,th.n{text-align:right}
 td.ancho{white-space:normal;min-width:180px}
 tbody tr.clic{cursor:pointer}
@@ -56,14 +63,17 @@ tfoot td{font-weight:650;background:#FAFBFD}
 .marca.ok{background:var(--okf);color:var(--ok)}.marca.mal{background:var(--malf);color:var(--mal)}.marca.ojo{background:var(--ojof);color:var(--ojo)}.marca.gris{background:#EEF1F6;color:var(--gris)}
 .pestanas{display:flex;gap:4px;padding:8px 10px 0;border-bottom:1px solid var(--linea);flex-wrap:wrap}
 .pestanas button{border:0;border-bottom:3px solid transparent;border-radius:0;background:none;padding:8px 12px;color:var(--gris);font-weight:600}
-.pestanas button.act{color:var(--azul);border-bottom-color:var(--azul)}
+.pestanas button.act{color:var(--azulo);border-bottom-color:var(--oro)}
 .vacio{padding:22px;color:var(--gris);text-align:center}
 a{color:var(--azul2)}
 .cuadre{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:0;border-bottom:1px solid var(--linea)}
 .cuadre div{padding:10px 14px;border-right:1px solid var(--linea)}
 .cuadre small{display:block;color:var(--gris);font-size:11px;text-transform:uppercase;letter-spacing:.4px}
-.cuadre b{font-size:16px;font-variant-numeric:tabular-nums}
+.cuadre b{font-size:16px;font-variant-numeric:tabular-nums;color:var(--azulo)}
 .nota{padding:10px 14px;color:var(--gris);font-size:12px}
+.dv-fac{margin:12px 12px 0;border:1px solid var(--linea);border-radius:12px;overflow:hidden;box-shadow:var(--sombra)}
+.dv-busca{margin-left:auto;display:flex;gap:8px;align-items:center}
+.dv-busca input{width:300px;max-width:60vw;border-color:var(--azul)}
 .dv-cab{padding:9px 14px;background:#F5F7FB;border-top:1px solid var(--linea);border-bottom:1px solid var(--linea);display:flex;gap:8px;flex-wrap:wrap;align-items:center}
 .dv-bot{display:inline-flex;gap:6px;align-items:center}
 .dv-bot button{padding:5px 11px;font-weight:600}
@@ -79,7 +89,7 @@ tr.dv-flash>td{animation:dvf 1.6s ease-out}
 @media (prefers-reduced-motion:reduce){tr.dv-flash>td{animation:none;background:#FFE08A}}
 .dv-cobro{display:inline-flex;gap:6px;align-items:center;margin-top:6px;flex-wrap:wrap}
 .dv-cobro input{width:260px;padding:5px 8px}
-.dv-barra{position:sticky;bottom:0;background:#fff;border-top:2px solid var(--azul);padding:10px 14px;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.dv-barra{position:sticky;bottom:0;background:#fff;border-top:3px solid var(--oro);box-shadow:0 -6px 18px rgba(11,42,85,.08);padding:10px 14px;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
 .dv-barra textarea{flex:1;min-width:220px;border:1px solid var(--linea);border-radius:8px;padding:8px;font:inherit}
 #informe{display:none}
 body.inf #entrada,body.inf #app{display:none!important}
@@ -93,7 +103,8 @@ body.inf #informe .noimp{margin-bottom:14px;display:flex;gap:10px}
 
 <div id="entrada">
   <form class="caja" id="fEntrar" autocomplete="on">
-    <h1>FEVAL · Auditoría</h1>
+    <img src="logo-feval.png" alt="FEVAL">
+    <h1>Auditoría</h1>
     <p id="eSub">Entra con tu usuario y tu clave.</p>
     <label for="eUsr">Usuario o correo</label>
     <input id="eUsr" name="username" autocomplete="username" required autocapitalize="none" spellcheck="false">
@@ -113,7 +124,8 @@ body.inf #informe .noimp{margin-bottom:14px;display:flex;gap:10px}
 
 <div id="app" class="oculto">
   <header>
-    <b>FEVAL · Auditoría</b>
+    <img src="logo-feval.png" alt="FEVAL">
+    <b>Auditoría</b>
     <select id="selFecha" aria-label="Día de reparto"></select>
     <button id="btnRefrescar">Actualizar</button>
     <span class="yo" id="copia" style="text-align:left"></span>
@@ -397,7 +409,8 @@ async function cargarDev(msg) {
   let C = {}; try { C = await rpc('dev_condiciones', { p_dia: id }) || {}; } catch (e) {}
   if (SEL !== id || PEST !== 'dev') return;
   const it = C.items || {};
-  DV = { X: X, R: devArmar(X), cambios: {}, msg: msg || '', puedeCobrar: !!C.puede_cobrar, cobroEdit: null };
+  const busca = (DV && DV.dia === id && DV.busca) || '';
+  DV = { X: X, R: devArmar(X), cambios: {}, msg: msg || '', puedeCobrar: !!C.puede_cobrar, dia: id, busca: busca };
   DV.R.facs.forEach(f => f.prods.forEach(p => { p.cond = it[p.k] || null; }));
   pintarDev();
 }
@@ -410,7 +423,7 @@ function pintarDev() {
   if (DV.msg) h += '<div class="nota"><b>' + esc(DV.msg) + '</b></div>';
   if (!X.puede_marcar && !cerrada) h += '<div class="nota">' + (/bodega|auditoria/.test(YO.cargo) || YO.master ? 'Este día todavía se revisa en FEVAL GO. Aquí se puede mirar; para practicar, elige arriba el día de PRUEBA.' : 'Tu cargo puede mirar la revisión, pero no marcar.') + '</div>';
   if (!R.facs.length) { $('cCuerpo').innerHTML = h + '<div class="vacio">Este camión no trae mercadería de vuelta: no tuvo rechazos ni entregas parciales.</div>'; return; }
-  h += '<div class="pestanas" style="border-bottom:0;padding:8px 10px"><button data-vista="fac"' + (DEVVISTA === 'fac' ? ' class="act"' : '') + '>Factura por factura</button><button data-vista="con"' + (DEVVISTA === 'con' ? ' class="act"' : '') + '>Consolidado por producto</button></div>';
+  h += '<div class="pestanas" style="border-bottom:0;padding:8px 10px"><button data-vista="fac"' + (DEVVISTA === 'fac' ? ' class="act"' : '') + '>Factura por factura</button><button data-vista="con"' + (DEVVISTA === 'con' ? ' class="act"' : '') + '>Consolidado por producto</button><span class="dv-busca"><input id="dvBusca" type="search" placeholder="Buscar factura, cliente o producto" value="' + esc(DV.busca || '') + '" aria-label="Buscar factura, cliente o producto"><span id="dvBuscaN" class="nota" style="padding:0"></span></span></div>';
   const estDe = p => (DV.cambios[p.k] ? DV.cambios[p.k].est : (p.marca && p.marca.est)) || '';
   if (DEVVISTA === 'con') {
     const G = {};
@@ -424,7 +437,7 @@ function pintarDev() {
     const sinDet = R.facs.reduce((a, f) => a + f.prods.filter(p => p.sin).length, 0);
     const T = L.reduce((a, g) => ({ q: a.q + g.q, llego: a.llego + g.llego, falta: a.falta + g.falta, pend: a.pend + g.pend }), { q: 0, llego: 0, falta: 0, pend: 0 });
     h += '<table><thead><tr><th>Producto</th><th>Código</th><th class="n">Debe volver</th><th class="n">Llegó</th><th class="n">Falta</th><th class="n">Sin revisar</th><th>Estado</th><th>Facturas</th></tr></thead><tbody>' +
-      L.map((g, i) => '<tr' + (g.pend ? ' class="dv-pend"' : '') + '><td class="ancho"><b>' + esc(g.n) + '</b></td><td>' + esc(g.c) + '</td><td class="n"><b>' + esc(g.q) + '</b></td><td class="n">' + esc(g.llego) + '</td><td class="n">' + (g.falta ? marca(g.falta, 'mal') : '0') + '</td><td class="n">' + (g.pend || '') + '</td><td>' +
+      L.map((g, i) => '<tr data-t="' + esc((g.n + ' ' + g.c + ' ' + g.docs.join(' ')).toLowerCase()) + '"' + (g.pend ? ' class="dv-pend"' : '') + '><td class="ancho"><b>' + esc(g.n) + '</b></td><td>' + esc(g.c) + '</td><td class="n"><b>' + esc(g.q) + '</b></td><td class="n">' + esc(g.llego) + '</td><td class="n">' + (g.falta ? marca(g.falta, 'mal') : '0') + '</td><td class="n">' + (g.pend || '') + '</td><td>' +
         (g.pend ? (edita ? '<button data-todo-prod="' + i + '" style="font-weight:600;border-color:var(--ok);color:var(--ok)">✓ Llegaron los ' + esc(g.q) + '</button>' : marca('sin revisar', 'gris')) : g.falta ? marca('faltan ' + g.falta, 'mal') : marca('está todo', 'ok')) +
         (g.mal ? ' ' + marca(g.mal + ' en mal estado', 'ojo') : '') + '</td><td class="ancho" style="color:var(--gris)">' + esc(g.docs.join(' · ')) + '</td></tr>').join('') +
       '</tbody><tfoot><tr><td colspan="2">Total del camión · ' + L.length + ' productos distintos</td><td class="n">' + T.q + '</td><td class="n">' + T.llego + '</td><td class="n">' + T.falta + '</td><td class="n">' + (T.pend || '') + '</td><td colspan="2"></td></tr></tfoot></table>' +
@@ -432,7 +445,7 @@ function pintarDev() {
     DV.grupos = L;
   } else R.facs.forEach(f => {
     const fp = f.prods.filter(p => !p.nv && !((DV.cambios[p.k] ? DV.cambios[p.k].est : (p.marca && p.marca.est)))).length;
-    h += '<div class="dv-cab ' + (fp ? 'falta' : 'lista') + '">' + (fp ? marca('faltan ' + fp + ' por marcar', 'ojo') : marca('✓ revisada', 'ok')) + ' <b>' + (f.fac ? 'Factura ' + esc(f.fac) : 'Pedido ' + esc(f.ped)) + '</b> · ' + esc(f.cli) + ' · Parada ' + esc(f.par) + ' ' + marca(f.tipo === 'R' ? 'nula completa' : 'parcial', f.tipo === 'R' ? 'mal' : 'ojo') + ' ' + plata(f.monto) + (f.motivo ? ' · ' + esc(f.motivo) : '') + '</div>' +
+    h += '<div class="dv-fac" data-t="' + esc([f.fac, f.ped, f.cli, 'parada ' + f.par].concat(f.prods.map(p => p.n + ' ' + p.c)).join(' ').toLowerCase()) + '"><div class="dv-cab ' + (fp ? 'falta' : 'lista') + '">' + (fp ? marca('faltan ' + fp + ' por marcar', 'ojo') : marca('✓ revisada', 'ok')) + ' <b>' + (f.fac ? 'Factura ' + esc(f.fac) : 'Pedido ' + esc(f.ped)) + '</b> · ' + esc(f.cli) + ' · Parada ' + esc(f.par) + ' ' + marca(f.tipo === 'R' ? 'nula completa' : 'parcial', f.tipo === 'R' ? 'mal' : 'ojo') + ' ' + plata(f.monto) + (f.motivo ? ' · ' + esc(f.motivo) : '') + '</div>' +
       '<table><thead><tr><th>Producto</th><th>Código</th><th class="n">Debía volver</th><th>Revisión</th><th>Quién y cuándo</th></tr></thead><tbody>' +
       f.prods.map(p => {
         if (p.nv) return '<tr><td class="ancho">' + esc(p.n) + '</td><td>' + esc(p.c) + '</td><td class="n">' + esc(p.q) + '</td><td>' + marca('faltó en la carga: no vuelve', 'gris') + '</td><td></td></tr>';
@@ -453,7 +466,7 @@ function pintarDev() {
         }
         return '<tr' + (est ? '' : ' class="dv-pend"') + '><td class="ancho">' + esc(p.n) + '</td><td>' + esc(p.c) + '</td><td class="n">' + (p.sin ? '—' : esc(p.q)) + '</td><td>' + bot + (c ? ' ' + marca('sin guardar', 'ojo') : '') + cob + '</td><td>' + (p.marca && !c ? esc(p.marca.por || '') + ' · ' + esc(p.marca.hora || '') : '') + '</td></tr>';
       }).join('') + '</tbody>' +
-      (edita && fp > 1 ? '<tfoot><tr><td colspan="5" style="text-align:right;font-weight:400"><button data-todo-fac="' + R.facs.indexOf(f) + '" style="font-weight:600;border-color:var(--ok);color:var(--ok)">✓ Está todo en esta factura (' + fp + ')</button></td></tr></tfoot>' : '') + '</table>';
+      (edita && fp > 1 ? '<tfoot><tr><td colspan="5" style="text-align:right;font-weight:400"><button data-todo-fac="' + R.facs.indexOf(f) + '" style="font-weight:600;border-color:var(--ok);color:var(--ok)">✓ Está todo en esta factura (' + fp + ')</button></td></tr></tfoot>' : '') + '</table></div>';
   });
   const rs = devResumen(R);
   let pend = 0; R.facs.forEach(f => f.prods.forEach(p => { if (p.nv) return; const c = DV.cambios[p.k]; if (!(c ? c.est : (p.marca && p.marca.est))) pend++; }));
@@ -465,6 +478,7 @@ function pintarDev() {
     (DV.puedeCobrar ? 'Si alguno fue responsabilidad del repartidor, márcalo antes de cerrar. Después de cerrar no se puede cambiar.' : 'Si alguno debe cobrarse al repartidor, lo decide Melanie o Miguel antes de cerrar. Después de cerrar no se puede cambiar.') +
     '<div style="margin-top:10px;display:flex;gap:10px;flex-wrap:wrap"><button class="pri" id="dvCerrarNo">Volver a revisarlos</button><button id="dvCerrarSi">Cerrar sin cobrarlos</button></div></div>';
   $('cCuerpo').innerHTML = h;
+  aplicarBusca();
   if (DV.pregunta) { const q = $('dvCerrarNo'); if (q) q.scrollIntoView({ block: 'center' }); }
 }
 $('cCuerpo').addEventListener('click', async ev => {
@@ -536,11 +550,19 @@ $('cCuerpo').addEventListener('change', ev => {
   else return;
   DV.cambios[k] = c; DV.msg = ''; pintarDev();
 });
+function aplicarBusca() {
+  const q = String((DV && DV.busca) || '').trim().toLowerCase(), pal = q.split(/\s+/).filter(Boolean);
+  const items = [...document.querySelectorAll('#cCuerpo [data-t]')]; let n = 0;
+  items.forEach(el => { const ok = pal.every(w => el.dataset.t.indexOf(w) >= 0); el.style.display = ok ? '' : 'none'; if (ok) n++; });
+  const out = $('dvBuscaN'); if (out) out.textContent = q ? (n ? n + ' de ' + items.length : 'No hay coincidencias') : '';
+}
+$('cCuerpo').addEventListener('input', ev => { if (ev.target.id !== 'dvBusca' || !DV) return; DV.busca = ev.target.value; aplicarBusca(); });
 /** Lleva al primer producto sin marcar y dice en qué facturas falta. Devuelve true si faltaba algo. */
 function irAPendiente(avisar) {
   const faltan = [];
   DV.R.facs.forEach(f => { const n = f.prods.filter(p => !p.nv && !((DV.cambios[p.k] ? DV.cambios[p.k].est : (p.marca && p.marca.est)))).length; if (n) faltan.push((f.fac ? 'Factura ' + f.fac : 'Pedido ' + f.ped) + ' (' + n + ')'); });
   if (!faltan.length) return false;
+  if (DV.busca) { DV.busca = ''; pintarDev(); }
   if (DEVVISTA === 'con' && !document.querySelector('#cCuerpo tr.dv-pend')) { DEVVISTA = 'fac'; pintarDev(); }
   if (avisar) { DV.msg = 'No se puede cerrar todavía. Falta marcar en: ' + faltan.join(', ') + '. Te llevé al primero.'; pintarDev(); }
   const tr = document.querySelector('#cCuerpo tr.dv-pend');
