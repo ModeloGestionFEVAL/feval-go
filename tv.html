@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>FEVAL GO · TV en vivo</title>
+<meta name="claude:search" content="Pantalla de televisor para la sala de ventas que muestra el avance del reparto del día. Rota sola entre una lámina de resumen con porcentaje entregado, parciales, rechazos y pendiente, y láminas de tres camiones con sus montos. Fondo azul oscuro con anillo de avance y tarjetas grandes; es una maqueta con números de ejemplo, tipo tablero de despacho o panel en vivo.">
+<style>
+  :root{
+    --azul:#0D2A5C; --azul2:#12346F; --fondo:#071936; --card:#0F2752; --linea:#24427A;
+    --oro:#C9A24B; --txt:#F3F6FB; --suave:#9FB3D6;
+    --ok:#2FBF71; --parc:#F2B33D; --rech:#E5484D; --pend:#5B6F94;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+  html,body{height:100%;background:#000;overflow:hidden;font-family:"Segoe UI",Roboto,Arial,sans-serif;color:var(--txt)}
+  #escena{position:absolute;left:50%;top:50%;width:1920px;height:1080px;transform-origin:center center;background:var(--fondo);overflow:hidden}
+  .maq{position:absolute;top:0;left:0;right:0;background:var(--oro);color:var(--azul);font-weight:800;text-align:center;font-size:20px;padding:6px 0;letter-spacing:.5px;z-index:5}
+  header{position:absolute;top:34px;left:60px;right:60px;height:90px;display:flex;align-items:center;justify-content:space-between;border-bottom:2px solid var(--linea)}
+  .marca{display:flex;align-items:baseline;gap:18px}
+  .marca b{font-size:44px;letter-spacing:1px}.marca b span{color:var(--oro)}
+  .marca em{font-style:normal;font-size:26px;color:var(--suave)}
+  .vivo{display:inline-flex;align-items:center;gap:10px;font-size:22px;font-weight:700;color:var(--ok);margin-left:20px}
+  .vivo i{width:14px;height:14px;border-radius:50%;background:var(--ok);animation:lat 1.6s infinite}
+  @keyframes lat{0%{box-shadow:0 0 0 0 rgba(47,191,113,.7)}70%{box-shadow:0 0 0 14px rgba(47,191,113,0)}100%{box-shadow:0 0 0 0 rgba(47,191,113,0)}}
+  .reloj{text-align:right}.reloj b{display:block;font-size:46px;font-variant-numeric:tabular-nums}.reloj small{font-size:20px;color:var(--suave)}
+  .lamina{position:absolute;top:140px;left:60px;right:60px;bottom:90px;opacity:0;transition:opacity .8s;pointer-events:none}
+  .lamina.on{opacity:1}
+  h2{font-size:38px;font-weight:700;margin-bottom:26px}h2 small{font-size:24px;color:var(--suave);font-weight:400;margin-left:14px}
+  /* Lámina 1 */
+  .resumen{display:grid;grid-template-columns:560px 1fr;gap:50px;height:calc(100% - 70px)}
+  .anillo{position:relative;display:flex;align-items:center;justify-content:center}
+  .anillo svg{width:520px;height:520px;transform:rotate(-90deg)}
+  .anillo .centro{position:absolute;text-align:center}
+  .anillo .centro b{font-size:130px;line-height:1;font-variant-numeric:tabular-nums}
+  .anillo .centro span{display:block;font-size:30px;color:var(--suave);margin-top:6px}
+  .kpis{display:grid;grid-template-columns:1fr 1fr;gap:24px;align-content:start}
+  .kpi{background:var(--card);border-radius:18px;padding:18px 28px;border-left:10px solid var(--c)}
+  .kpi p{font-size:26px;color:var(--suave)}
+  .kpi b{display:block;font-size:68px;line-height:1.1;font-variant-numeric:tabular-nums;margin:2px 0}
+  .kpi span{font-size:30px;font-variant-numeric:tabular-nums}
+  .barra{display:flex;height:40px;border-radius:12px;overflow:hidden;background:var(--pend);margin-top:22px}
+  .barra div{transition:width 1s}
+  .pie{margin-top:18px;display:flex;justify-content:space-between;font-size:26px;color:var(--suave)}
+  .pie b{color:var(--txt)}
+  /* Láminas de camiones */
+  .tres{display:grid;grid-template-columns:repeat(3,1fr);gap:34px;height:calc(100% - 70px)}
+  .cam{background:var(--card);border-radius:22px;padding:30px 32px;display:flex;flex-direction:column;border-top:10px solid var(--oro)}
+  .cam.alerta{border-top-color:var(--rech)}
+  .cam h3{font-size:40px}.cam h3 small{font-size:26px;color:var(--oro);font-weight:600;margin-left:10px}
+  .cam .chofer{font-size:26px;color:var(--suave);margin-top:4px}
+  .cam .pct{display:flex;align-items:baseline;gap:14px;margin:22px 0 6px}
+  .cam .pct b{font-size:120px;line-height:1;font-variant-numeric:tabular-nums}
+  .cam .pct span{font-size:28px;color:var(--suave)}
+  .cam .barra{height:30px;margin-top:10px}
+  .filas{margin-top:26px;display:grid;gap:16px}
+  .fila{display:flex;justify-content:space-between;font-size:32px;font-variant-numeric:tabular-nums}
+  .fila i{display:inline-block;width:18px;height:18px;border-radius:4px;margin-right:12px;background:var(--c)}
+  .fila em{font-style:normal;color:var(--suave);margin-left:12px;font-size:24px}
+  .estado{margin-top:auto;padding-top:20px;display:flex;justify-content:space-between;align-items:center;gap:12px;font-size:23px;color:var(--suave);border-top:2px solid var(--linea)}
+  .chip{white-space:nowrap;padding:6px 16px;border-radius:999px;font-weight:700;font-size:23px;color:#071936;background:var(--c)}
+  footer{position:absolute;left:60px;right:60px;bottom:28px;height:40px;display:flex;align-items:center;gap:14px}
+  .punto{width:16px;height:16px;border-radius:50%;background:var(--linea)}.punto.on{background:var(--oro);width:44px;border-radius:8px}
+  .avance{flex:1;height:6px;background:var(--linea);border-radius:3px;overflow:hidden;margin-left:20px}
+  .avance div{height:100%;background:var(--oro);width:0}
+  .ley{display:flex;gap:26px;font-size:21px;color:var(--suave);margin-left:24px}
+  .ley i{display:inline-block;width:14px;height:14px;border-radius:3px;margin-right:8px;background:var(--c)}
+  #clave{position:absolute;inset:0;display:none;align-items:center;justify-content:center;background:var(--fondo,#0B2A55);z-index:20}
+  #clave.on{display:flex}
+  #clave form{display:flex;flex-direction:column;gap:22px;align-items:center;text-align:center}
+  #clave h2{font-size:54px;margin:0}
+  #clave p{font-size:26px;margin:0;opacity:.8}
+  #clave input{font-size:44px;padding:14px 22px;border-radius:14px;border:0;width:420px;text-align:center}
+  #clave button{font-size:30px;padding:14px 44px;border-radius:14px;border:0;font-weight:700;cursor:pointer;background:#C49A4A;color:#0B2A55}
+  #clave .err{color:#ffb4a8;font-size:24px;min-height:30px}
+  .vacio{display:flex;flex-direction:column;align-items:center;justify-content:center;height:760px;text-align:center;gap:18px}
+  .vacio b{font-size:72px}.vacio span{font-size:32px;opacity:.75}
+  .vivo.off{color:var(--parc)}.vivo.off i{background:var(--parc);animation:none}
+  body.quieto{cursor:none}
+</style>
+</head>
+<body>
+<div id="escena">
+  
+  <header>
+    <div class="marca"><b>FEVAL <span>GO</span></b><em>Reparto en vivo · <span id="fecha"></span></em><span class="vivo" id="vivo"><i></i><span id="vivotxt">EN VIVO</span></span></div>
+    <div class="reloj"><b id="hora">--:--</b><small id="act">Actualizado --:--:--</small></div>
+  </header>
+  <div id="laminas"></div>
+  <div id="clave"><form onsubmit="return entrar(event)"><h2>FEVAL GO · TV</h2><p>Escribe la clave de la tele (está en la planilla, hoja REP_CONFIG, fila CLAVE_TV)</p><input id="k" type="password" autocomplete="off" inputmode="numeric" autofocus><button>Entrar</button><div class="err" id="kerr"></div></form></div>
+  <footer><div id="puntos" style="display:flex;gap:10px;align-items:center"></div><div class="avance"><div id="av"></div></div>
+    <div class="ley"><span><i style="--c:var(--ok)"></i>Entregado</span><span><i style="--c:var(--parc)"></i>Parcial (devuelto)</span><span><i style="--c:var(--rech)"></i>Rechazado</span><span><i style="--c:var(--pend)"></i>Pendiente</span></div></footer>
+</div>
+<script>
+/* FEVAL GO · TV en vivo. No trae datos de clientes: solo números por camión, pedidos al servidor con la clave de la tele.
+   La clave se escribe una vez en esta pantalla y queda guardada en este computador. ?f=2026-12-18 muestra un día pasado. */
+const API_URL='https://script.google.com/macros/s/AKfycbwRushmNbu6oPFWqRffoAuewFarycMm_WQgrsBh0p40H7bdObWJPDII4PubSQRXKTAoMQ/exec';
+const CADA=60000, F=new URLSearchParams(location.search).get('f')||'';
+const mem={get(){try{return localStorage.getItem('fg_tv_k')||''}catch(e){return ''}},set(v){try{v?localStorage.setItem('fg_tv_k',v):localStorage.removeItem('fg_tv_k')}catch(e){}}};
+let T=[], grupos=[], fechaSrv='', ultOk=0, cargado=false, clave=mem.get();
+const hechas=t=>t.nEnt+t.nParc+t.nRech;
+const $=n=>'$'+Math.round(n).toLocaleString('es-CL');
+const M=n=>'$'+(n/1e6).toLocaleString('es-CL',{minimumFractionDigits:1,maximumFractionDigits:1})+' M';
+const pc=(a,b)=>b?Math.round(100*a/b):0;
+const pend=t=>Math.max(t.monto-t.ent-t.parc-t.rech,0);
+const nPend=t=>Math.max(t.par-hechas(t),0);
+const w=(a,b)=>b?100*a/b:0;
+const barra=t=>`<div class="barra"><div style="width:${w(t.nEnt,t.par)}%;background:var(--ok)"></div><div style="width:${w(t.nParc,t.par)}%;background:var(--parc)"></div><div style="width:${w(t.nRech,t.par)}%;background:var(--rech)"></div></div>`;
+const hhmm=d=>d.toLocaleTimeString('es-CL',{hour:'2-digit',minute:'2-digit',hour12:false});
+const hace=m=>m>=120?'hace +'+Math.floor(m/60)+' h':'hace '+m+' min';
+const UMBRAL_RECH=8, QUIETO=40; /* % de facturas rechazadas que pinta el camión en rojo · minutos sin registrar */
+const quieto=t=>t.ult>=QUIETO&&hechas(t)>0&&hechas(t)<t.par;
+
+function total(){return T.reduce((a,t)=>{['monto','ent','parc','rech','par','nEnt','nParc','nRech'].forEach(k=>a[k]+=t[k]);return a},{monto:0,ent:0,parc:0,rech:0,par:0,nEnt:0,nParc:0,nRech:0})}
+function estadoFlota(){
+  const fin=T.filter(t=>hechas(t)>=t.par).length, sinPartir=T.filter(t=>hechas(t)===0).length, quietos=T.filter(quieto), alto=T.filter(t=>pc(t.nRech,t.par)>=UMBRAL_RECH);
+  const caja=(n,txt,col,det)=>`<div class="kpi" style="--c:${col};padding:18px 24px"><p>${txt}</p><b style="font-size:44px">${n}</b><span style="font-size:22px;color:var(--suave)">${det||'&nbsp;'}</span></div>`;
+  return `<div class="kpis" style="grid-template-columns:repeat(3,1fr);margin-top:22px">${caja(T.length-fin-sinPartir,'Camiones en ruta','var(--oro)',fin+' terminaron'+(sinPartir?' · '+sinPartir+' sin registros':''))}${caja(quietos.length,'Sin registrar +'+QUIETO+' min','var(--parc)',quietos.map(t=>'C'+t.v).join(' · '))}${caja(alto.length,'Rechazo ≥'+UMBRAL_RECH+'%','var(--rech)',alto.map(t=>'C'+t.v).join(' · '))}</div>`;
+}
+function lamResumen(){
+  const s=total(),r=2*Math.PI*230;
+  const a=pc(s.nEnt,s.par),b=pc(s.nParc,s.par),c=pc(s.nRech,s.par),np=s.par-hechas(s);
+  const seg=(val,col,off)=>`<circle cx="260" cy="260" r="230" fill="none" stroke="${col}" stroke-width="44" stroke-dasharray="${r*val/100} ${r}" stroke-dashoffset="${-r*off/100}"/>`;
+  const k=(txt,col,p,n,mon)=>`<div class="kpi" style="--c:${col}"><p>${txt}</p><b>${p}%</b><span>${n} facturas · ${M(mon)}</span></div>`;
+  return `<h2>Reparto ${F?'del día':'de hoy'}<small>${hechas(s)} de ${s.par} facturas registradas · ${T.length} camiones · despachado ${$(s.monto)}</small></h2>
+  <div class="resumen"><div class="anillo"><svg viewBox="0 0 520 520"><circle cx="260" cy="260" r="230" fill="none" stroke="var(--pend)" stroke-width="44"/>${seg(a,'var(--ok)',0)}${seg(b,'var(--parc)',a)}${seg(c,'var(--rech)',a+b)}</svg>
+   <div class="centro"><b>${a}%</b><span>entregado</span></div></div>
+   <div><div class="kpis">${k('Entregadas','var(--ok)',a,s.nEnt,s.ent)}${k('Parciales','var(--parc)',b,s.nParc,s.parc)}${k('Rechazadas','var(--rech)',c,s.nRech,s.rech)}${k('Pendientes','var(--pend)',pc(np,s.par),np,pend(s))}</div>
+    ${barra(s)}<div class="pie"><span>% sobre las facturas del día · el monto va bajo cada %</span></div>${estadoFlota()}</div></div>`;
+}
+function lamCam(g,i,n){
+  return `<h2>Camiones<small>lámina ${i} de ${n}</small></h2><div class="tres">${g.map(t=>{
+    const h=hechas(t),fin=h>=t.par;
+    const est=fin?['Terminó','var(--ok)']:h===0?['Sin registros aún','var(--suave)']:quieto(t)?['Sin registrar '+hace(t.ult),'var(--parc)']:['En ruta','var(--suave)'];
+    const f=(txt,col,nn,mon)=>`<div class="fila" style="--c:${col}"><span><i></i>${txt}</span><b>${nn} · ${pc(nn,t.par)}%<em>${$(mon)}</em></b></div>`;
+    return `<div class="cam ${pc(t.nRech,t.par)>=UMBRAL_RECH?'alerta':''}"><h3>Camión ${t.v}<small>${esc(t.ruta)}</small></h3><div class="chofer">${esc(nom(t.chofer))||'Sin chofer asignado'}</div>
+    <div class="pct"><b>${pc(t.nEnt,t.par)}%</b><span>entregado</span></div>${barra(t)}
+    <div class="filas">
+     <div class="fila"><span>Total</span><b>${t.par}<em>${$(t.monto)}</em></b></div>
+     ${f('Entregadas','var(--ok)',t.nEnt,t.ent)}${f('Parciales','var(--parc)',t.nParc,t.parc)}${f('Rechazadas','var(--rech)',t.nRech,t.rech)}${f('Pendientes','var(--pend)',nPend(t),pend(t))}</div>
+    <div class="estado"><span>Registradas <b style="color:var(--txt)">${h}/${t.par}</b>${h&&t.ult>=0&&!quieto(t)?' · '+hace(t.ult):''}</span><span class="chip" style="--c:${est[1]}">${est[0]}</span></div></div>`}).join('')}</div>`;
+}
+const nom=s=>String(s||'').trim().toLowerCase().split(/\s+/).filter(Boolean).slice(0,3).map(x=>x.charAt(0).toUpperCase()+x.slice(1)).join(' ');
+const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+/* ===== Rotación ===== */
+const DUR_RES=20000, DUR_CAM=12000;
+let idx=0,inicio=0,dur=DUR_RES;
+const nLam=()=>1+grupos.length;
+function pintar(){
+  const L=document.getElementById('laminas');
+  if(!cargado){L.innerHTML='<section class="lamina on"><div class="vacio"><b>Conectando con FEVAL GO…</b></div></section>';return}
+  if(!T.length){L.innerHTML=`<section class="lamina on"><div class="vacio"><b>Sin despacho cargado</b><span>Todavía no hay camiones cargados en FEVAL GO para ${F?'ese día':'hoy'}. Esta pantalla se actualiza sola.</span></div></section>`;document.getElementById('puntos').innerHTML='';return}
+  if(idx>=nLam())idx=0;
+  L.innerHTML=`<section class="lamina on">${idx===0?lamResumen():lamCam(grupos[idx-1],idx,grupos.length)}</section>`;
+  document.getElementById('puntos').innerHTML=Array.from({length:nLam()},(_,k)=>`<span class="punto ${k===idx?'on':''}"></span>`).join('');
+}
+function siguiente(){idx=(idx+1)%nLam();dur=idx===0?DUR_RES:DUR_CAM;inicio=Date.now();pintar()}
+/* ===== Datos en vivo ===== */
+function pedirClave(msg){document.getElementById('kerr').textContent=msg||'';document.getElementById('clave').classList.add('on');document.getElementById('k').focus()}
+function entrar(ev){ev.preventDefault();clave=document.getElementById('k').value.trim();if(!clave)return false;document.getElementById('kerr').textContent='Revisando…';cargar(true);return false}
+async function cargar(desdeClave){
+  if(!clave){pedirClave();return}
+  try{
+    const ctl=new AbortController(),tm=setTimeout(()=>ctl.abort(),30000);
+    const r=await fetch(API_URL,{method:'POST',body:JSON.stringify({fn:'apiTV',args:[clave,F]}),headers:{'Content-Type':'text/plain;charset=utf-8'},signal:ctl.signal,redirect:'follow'}).then(x=>x.json());
+    clearTimeout(tm);
+    if(!r.ok)throw new Error(r.err||'Error del servidor');
+    const d=r.r;
+    if(!d||d.ok===false){if(/clave/i.test(d&&d.msg||'')){mem.set('');clave='';pedirClave(d.msg);return}throw new Error(d&&d.msg||'Sin datos')}
+    mem.set(clave);document.getElementById('clave').classList.remove('on');document.getElementById('k').value='';
+    T=d.cams||[];grupos=[];for(let i=0;i<T.length;i+=3)grupos.push(T.slice(i,i+3));
+    fechaSrv=d.fecha;cargado=true;ultOk=Date.now();
+    const [y,m,dd]=d.fecha.split('-').map(Number);
+    document.getElementById('fecha').textContent=new Date(y,m-1,dd).toLocaleDateString('es-CL',{weekday:'long',day:'numeric',month:'long'});
+    document.getElementById('act').textContent='Actualizado '+new Date().toLocaleTimeString('es-CL',{hour12:false});
+    document.getElementById('vivo').classList.remove('off');document.getElementById('vivotxt').textContent=F?'DÍA '+dd+'-'+m:'EN VIVO';
+    pintar();
+  }catch(e){
+    if(desdeClave&&!cargado){pedirClave('No se pudo conectar. Revisa internet y prueba de nuevo.');return}
+    document.getElementById('vivo').classList.add('off');document.getElementById('vivotxt').textContent='SIN CONEXIÓN';
+    document.getElementById('act').textContent=ultOk?'Último dato '+hhmm(new Date(ultOk))+' · reintentando':'Reintentando…';
+  }
+}
+function tic(){const d=new Date();document.getElementById('hora').textContent=hhmm(d);
+  document.getElementById('av').style.width=Math.min(100,100*(Date.now()-inicio)/dur)+'%';
+  if(cargado&&T.length&&Date.now()-inicio>=dur)siguiente();requestAnimationFrame(tic)}
+function escalar(){const s=Math.min(innerWidth/1920,innerHeight/1080);document.getElementById('escena').style.transform=`translate(-50%,-50%) scale(${s})`}
+addEventListener('resize',escalar);escalar();
+/* Pantalla completa con un clic o la tecla F; la pantalla no se apaga; el cursor se esconde solo */
+const completa=()=>{if(!document.fullscreenElement)document.documentElement.requestFullscreen&&document.documentElement.requestFullscreen().catch(()=>{})};
+document.addEventListener('keydown',e=>{if(e.key==='f'||e.key==='F'){if(document.activeElement&&document.activeElement.id==='k')return;completa()}});
+document.getElementById('laminas').addEventListener('click',completa);
+let wl=null;async function despierta(){try{if('wakeLock' in navigator){wl=await navigator.wakeLock.request('screen')}}catch(e){}}
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'){despierta();cargar()}});despierta();
+let tq=0;document.addEventListener('mousemove',()=>{document.body.classList.remove('quieto');clearTimeout(tq);tq=setTimeout(()=>document.body.classList.add('quieto'),4000)});
+/* Se recarga sola a las 5:30 para tomar versiones nuevas */
+setInterval(()=>{const d=new Date();if(d.getHours()===5&&d.getMinutes()===30)location.reload()},60000);
+document.getElementById('fecha').textContent=new Date().toLocaleDateString('es-CL',{weekday:'long',day:'numeric',month:'long'});
+inicio=Date.now();pintar();cargar();setInterval(cargar,CADA);tic();
+</script>
+</body>
+</html>
