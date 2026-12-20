@@ -742,16 +742,37 @@ $('btnAccesos').onclick = async () => {
 };
 async function pintarAccesos(msg) {
   const pend = await rpc('accesos_pendientes');
-  const { data: pers } = await SB.from('personas').select('id,nombre,cargo,auth_user_id').is('auth_user_id', null).eq('activo', true).not('cargo', 'in', '(chofer,vendedor)').order('nombre');
-  $('accesos').innerHTML = '<h2>Accesos por aprobar</h2>' + (msg ? '<div class="nota">' + esc(msg) + '</div>' : '') +
+  const { data: todas } = await SB.from('personas').select('id,nombre,cargo,correo,usuario,auth_user_id,es_admin,es_master').eq('activo', true).not('cargo', 'in', '(chofer,vendedor)').order('nombre');
+  const pers = (todas || []).filter(x => !x.auth_user_id);
+  $('accesos').innerHTML = '<h2>Accesos<span class="esp"></span><button id="acCerrar">Cerrar</button></h2>' + (msg ? '<div class="nota"><b>' + esc(msg) + '</b></div>' : '') +
+    '<div class="dv-cab lista"><b>1. Agregar una persona</b> · primero se crea aquí; después ella entra a la página y crea su propia clave</div>' +
+    '<div class="dv-barra" style="position:static;border-top:0;box-shadow:none"><input id="acNom" placeholder="Nombre y apellido" style="width:240px" maxlength="80">' +
+    '<select id="acCargo" style="width:auto"><option value="supervisor">Supervisor</option><option value="auditoria">Auditoría</option><option value="bodega">Bodega</option><option value="gerencia">Gerencia</option><option value="oficina">Oficina (solo mira)</option></select>' +
+    '<input id="acCorreo" placeholder="Correo de Feval, si tiene" style="width:260px" maxlength="120" autocapitalize="none"><input id="acUsr" placeholder="Usuario, si no tiene correo" style="width:220px" maxlength="30" autocapitalize="none">' +
+    '<button class="pri" id="acCrear">Agregar persona</button></div>' +
+    '<div class="dv-cab ' + (pend.length ? 'falta' : 'lista') + '"><b>2. Aprobar a quien ya creó su clave</b>' + (pend.length ? ' · ' + pend.length + ' esperando' : '') + '</div>' +
     (pend.length ? '<table><thead><tr><th>Usuario que creó su clave</th><th>Cuándo</th><th>Es esta persona</th><th></th></tr></thead><tbody>' + pend.map(u =>
       '<tr><td>' + esc(String(u.correo || '').replace(DOM_INTERNO, '')) + '</td><td>' + esc(new Date(u.pedido_en).toLocaleString('es-CL')) + '</td><td><select data-u="' + esc(u.user_id) + '"><option value="">Elige…</option>' +
-      (pers || []).map(x => '<option value="' + x.id + '"' + (u.sugerida && u.sugerida.id === x.id ? ' selected' : '') + '>' + esc(x.nombre) + ' · ' + esc(CARGOS[x.cargo] || x.cargo) + '</option>').join('') +
+      pers.map(x => '<option value="' + x.id + '"' + (u.sugerida && u.sugerida.id === x.id ? ' selected' : '') + '>' + esc(x.nombre) + ' · ' + esc(CARGOS[x.cargo] || x.cargo) + '</option>').join('') +
       '</select></td><td><button class="pri" data-ap="' + esc(u.user_id) + '">Aprobar</button></td></tr>').join('') + '</tbody></table>' +
       '<div class="nota">Aprueba solo si la persona te confirmó que acaba de crear su clave. Queda registrado a tu nombre.</div>'
-      : '<div class="vacio">Nadie está esperando aprobación.</div>');
+      : '<div class="vacio">Nadie está esperando aprobación.</div>') +
+    '<div class="dv-cab lista"><b>3. Quién tiene acceso</b></div><table><thead><tr><th>Persona</th><th>Cargo</th><th>Correo o usuario</th><th>Acceso</th></tr></thead><tbody>' +
+    (todas || []).map(x => '<tr><td><b>' + esc(x.nombre) + '</b></td><td>' + esc(CARGOS[x.cargo] || x.cargo) + (x.es_master ? ' · máster' : x.es_admin ? ' · administrador' : '') + '</td><td>' + esc(x.correo || x.usuario || '') + '</td><td>' +
+      (x.auth_user_id ? marca('entra', 'ok') : marca('todavía no crea su clave', 'gris')) + '</td></tr>').join('') + '</tbody></table>';
 }
 $('accesos').onclick = async ev => {
+  if (ev.target.id === 'acCerrar') { $('accesos').classList.add('oculto'); return; }
+  if (ev.target.id === 'acCrear') {
+    const nombre = $('acNom').value.replace(/\s+/g, ' ').trim(), cargo = $('acCargo').value, correo = $('acCorreo').value.trim().toLowerCase(), usuario = $('acUsr').value.trim().toLowerCase().replace(/[^a-z0-9._-]/g, '');
+    const falla = nombre.split(' ').length < 2 ? 'Escribe nombre y apellido.' : correo && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(correo) ? 'Ese correo no está bien escrito.' : !correo && usuario.length < 3 ? 'Anota el correo o un usuario de al menos 3 letras.' : '';
+    if (falla) { const v = [nombre, cargo, correo, usuario]; await pintarAccesos(falla); $('acNom').value = v[0]; $('acCargo').value = v[1]; $('acCorreo').value = v[2]; $('acUsr').value = v[3]; return; }
+    ev.target.disabled = true;
+    const { error } = await SB.from('personas').insert({ nombre: nombre, cargo: cargo, correo: correo || null, usuario: correo ? null : usuario });
+    await pintarAccesos(error ? 'No se agregó: ' + (/duplicate|unique/i.test(error.message) ? 'ese usuario ya existe.' : error.message)
+      : nombre + ' quedó agregada como ' + (CARGOS[cargo] || cargo) + '. Dile que entre a la página, toque "Es mi primera vez" y use ' + (correo || usuario) + '. Después la apruebas aquí.');
+    return;
+  }
   const b = ev.target.closest('button[data-ap]'); if (!b) return;
   const sel = $('accesos').querySelector('select[data-u="' + b.dataset.ap + '"]');
   if (!sel.value) { await pintarAccesos('Elige primero a qué persona corresponde.'); return; }
