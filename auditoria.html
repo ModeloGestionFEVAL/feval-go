@@ -361,12 +361,13 @@ function devArmar(X) {
   return R;
 }
 function devResumen(R) {
-  const r = { facturas: R.facs.length, nulas: R.facs.filter(f => f.tipo === 'R').length, monto: R.monto, faltantes: [], noVuelve: [], nFalt: 0, valor: 0, pendientes: 0 };
+  const r = { facturas: R.facs.length, nulas: R.facs.filter(f => f.tipo === 'R').length, monto: R.monto, faltantes: [], noVuelve: [], malos: [], nFalt: 0, valor: 0, nMal: 0, valorMal: 0, pendientes: 0 };
   r.parciales = r.facturas - r.nulas;
   R.facs.forEach(f => f.prods.forEach(p => {
     const doc = f.fac ? 'Factura ' + f.fac : 'Pedido ' + f.ped;
     if (p.nv) { r.noVuelve.push({ doc: doc, cli: f.cli, n: p.n, q: p.q, valor: Math.round((p.v || 0) * p.q) }); return; }
     if (!p.marca) { r.pendientes++; return; }
+    if (p.cond && p.cond.motivo) { const qm = p.sin ? 1 : num(p.cond.mal); r.malos.push({ doc: doc, cli: f.cli, c: p.c, n: p.n, q: qm, motivo: p.cond.motivo, valor: p.sin ? 0 : Math.round((p.v || 0) * qm) }); r.nMal += qm; r.valorMal += p.sin ? 0 : Math.round((p.v || 0) * qm); }
     if (p.marca.est === 'NO_ESTA') {
       const q = p.sin ? 0 : Math.max(0, p.q - (p.marca.lle || 0)), valor = p.sin ? 0 : Math.round((p.v || 0) * q);
       r.faltantes.push({ doc: doc, cli: f.cli, c: p.c, n: p.n, q: q, valor: valor, sin: p.sin }); r.nFalt += p.sin ? 1 : q; r.valor += valor;
@@ -374,11 +375,17 @@ function devResumen(R) {
   }));
   return r;
 }
+const ES_CHOCO = /chocolat|trencito|sahne|kit\s?kat|prestigio|capri|super\s?8|bomb[oó]n|negrita|calaf|cacao|choco/i;
+const condOpciones = n => (ES_CHOCO.test(n) ? ['Derretido'] : []).concat(['Roto o aplastado', 'Envase abierto', 'Mojado', 'Vencido', 'Otro']);
+const condDe = p => { const c = DV.cambios[p.k]; return c && 'mot' in c ? { motivo: c.mot, mal: c.mal } : (p.cond || { motivo: '', mal: 0 }); };
 async function cargarDev(msg) {
   const id = SEL;
   let X; try { X = await rpc('dev_datos', { p_dia: id }); } catch (e) { $('cCuerpo').innerHTML = '<div class="vacio">' + esc(e.message || e) + '</div>'; return; }
   if (SEL !== id || PEST !== 'dev') return;
+  let C = {}; try { C = await rpc('dev_condiciones', { p_dia: id }) || {}; } catch (e) {}
+  if (SEL !== id || PEST !== 'dev') return;
   DV = { X: X, R: devArmar(X), cambios: {}, msg: msg || '' };
+  DV.R.facs.forEach(f => f.prods.forEach(p => { p.cond = C[p.k] || null; }));
   pintarDev();
 }
 function pintarDev() {
@@ -396,15 +403,20 @@ function pintarDev() {
       f.prods.map(p => {
         if (p.nv) return '<tr><td class="ancho">' + esc(p.n) + '</td><td>' + esc(p.c) + '</td><td class="n">' + esc(p.q) + '</td><td>' + marca('faltó en la carga: no vuelve', 'gris') + '</td><td></td></tr>';
         const c = DV.cambios[p.k], est = c ? c.est : (p.marca ? p.marca.est : ''), lle = c ? c.lle : (p.marca ? p.marca.lle : 0);
+        const maxMal = est === 'ESTA' ? p.q : num(lle), llegoAlgo = est === 'ESTA' || (est === 'NO_ESTA' && (p.sin || num(lle) > 0)), cd = llegoAlgo ? condDe(p) : { motivo: '', mal: 0 };
         const bot = edita ? '<span class="dv-bot" data-k="' + esc(p.k) + '"><button class="si' + (est === 'ESTA' ? ' on' : '') + '" data-e="ESTA">Está</button><button class="no' + (est === 'NO_ESTA' ? ' on' : '') + '" data-e="NO_ESTA">No está</button>' +
-            (est === 'NO_ESTA' && !p.sin ? ' llegaron <input type="number" min="0" max="' + esc(p.q) + '" step="any" value="' + esc(lle || 0) + '" aria-label="Cuántos llegaron"> de ' + esc(p.q) : '') + '</span>'
-          : (est === 'ESTA' ? marca('está', 'ok') : est === 'NO_ESTA' ? marca('no está' + (p.sin ? '' : ' · llegaron ' + (lle || 0) + ' de ' + p.q), 'mal') : marca('sin revisar', 'gris'));
+            (est === 'NO_ESTA' && !p.sin ? ' llegaron <input class="dv-lle" type="number" min="0" max="' + esc(p.q) + '" step="any" value="' + esc(lle || 0) + '" aria-label="Cuántos llegaron"> de ' + esc(p.q) : '') +
+            (llegoAlgo ? ' <select class="dv-cond" aria-label="Condición en que llegó" style="width:auto;padding:5px 8px"><option value="">Llegó en buen estado</option>' + condOpciones(p.n).map(o => '<option' + (cd.motivo === o ? ' selected' : '') + '>' + esc(o) + '</option>').join('') +
+              (cd.motivo && condOpciones(p.n).indexOf(cd.motivo) < 0 ? '<option selected>' + esc(cd.motivo) + '</option>' : '') + '</select>' +
+              (cd.motivo && !p.sin ? ' <input class="dv-mal" type="number" min="0" max="' + esc(maxMal) + '" step="any" value="' + esc(Math.min(num(cd.mal) || maxMal, maxMal)) + '" aria-label="Cuántos en mal estado"> en mal estado' : '') : '') + '</span>'
+          : (est === 'ESTA' ? marca('está', 'ok') : est === 'NO_ESTA' ? marca('no está' + (p.sin ? '' : ' · llegaron ' + (lle || 0) + ' de ' + p.q), 'mal') : marca('sin revisar', 'gris')) +
+            (cd.motivo ? ' ' + marca(cd.motivo.toLowerCase() + (p.sin ? '' : ' · ' + (num(cd.mal) || 0)), 'ojo') : '');
         return '<tr><td class="ancho">' + esc(p.n) + '</td><td>' + esc(p.c) + '</td><td class="n">' + (p.sin ? '—' : esc(p.q)) + '</td><td>' + bot + (c ? ' ' + marca('sin guardar', 'ojo') : '') + '</td><td>' + (p.marca && !c ? esc(p.marca.por || '') + ' · ' + esc(p.marca.hora || '') : '') + '</td></tr>';
       }).join('') + '</tbody></table>';
   });
   const rs = devResumen(R);
   let pend = 0; R.facs.forEach(f => f.prods.forEach(p => { if (p.nv) return; const c = DV.cambios[p.k]; if (!(c ? c.est : (p.marca && p.marca.est))) pend++; }));
-  if (edita) h += '<div class="dv-barra"><span>' + (pend ? marca(pend + ' sin revisar', 'ojo') : nCamb ? marca('todo marcado: falta guardar', 'ojo') : marca('todo revisado', 'ok')) + (rs.nFalt ? ' ' + marca('faltan ' + rs.nFalt + ' · ' + plata(rs.valor), 'mal') : '') + '</span>' +
+  if (edita) h += '<div class="dv-barra"><span>' + (pend ? marca(pend + ' sin revisar', 'ojo') : nCamb ? marca('todo marcado: falta guardar', 'ojo') : marca('todo revisado', 'ok')) + (rs.nFalt ? ' ' + marca('faltan ' + rs.nFalt + ' · ' + plata(rs.valor), 'mal') : '') + (rs.nMal ? ' ' + marca(rs.nMal + ' en mal estado', 'ojo') : '') + '</span>' +
     '<button id="dvTodo">Marcar como "está" lo que falta</button><button class="pri" id="dvGuardar"' + (nCamb ? '' : ' disabled') + '>Guardar revisión' + (nCamb ? ' (' + nCamb + ')' : '') + '</button>' +
     (X.puede_cerrar ? '<textarea id="dvObs" rows="1" placeholder="Observación del cierre (opcional)"></textarea><button class="pri" id="dvCerrar"' + (nCamb || rs.pendientes ? ' disabled' : '') + '>Cerrar devolución</button>' : '') + '</div>';
   $('cCuerpo').innerHTML = h;
@@ -415,14 +427,18 @@ $('cCuerpo').addEventListener('click', async ev => {
   const b = ev.target.closest('.dv-bot button[data-e]');
   if (b) { const k = b.parentElement.dataset.k, p = devProd(k), act = DV.cambios[k] ? DV.cambios[k].est : (p.marca ? p.marca.est : '');
     const nuevo = act === b.dataset.e ? '' : b.dataset.e;
-    DV.cambios[k] = { est: nuevo, lle: nuevo === 'NO_ESTA' ? 0 : 0 };
-    if ((p.marca ? p.marca.est : '') === nuevo && (nuevo !== 'NO_ESTA')) delete DV.cambios[k];
+    const prev = DV.cambios[k] || {};
+    DV.cambios[k] = { est: nuevo, lle: 0 };
+    if (nuevo === 'ESTA' && 'mot' in prev) { DV.cambios[k].mot = prev.mot; DV.cambios[k].mal = prev.mal; }
+    if (nuevo !== 'ESTA' && (p.cond || 'mot' in prev)) { DV.cambios[k].mot = ''; DV.cambios[k].mal = 0; }
+    if ((p.marca ? p.marca.est : '') === nuevo && nuevo !== 'NO_ESTA' && !('mot' in DV.cambios[k])) delete DV.cambios[k];
     DV.msg = ''; pintarDev(); return; }
   if (ev.target.id === 'dvTodo') { DV.R.facs.forEach(f => f.prods.forEach(p => { if (!p.nv && !p.marca && !DV.cambios[p.k]) DV.cambios[p.k] = { est: 'ESTA', lle: 0 }; })); DV.msg = ''; pintarDev(); return; }
   if (ev.target.id === 'dvGuardar') {
     ev.target.disabled = true;
     const marcas = Object.keys(DV.cambios).map(k => { const p = devProd(k), c = DV.cambios[k]; return { k: k, c: p.c, n: p.n, q: p.q, est: c.est, lle: c.est === 'NO_ESTA' ? Math.min(num(c.lle), p.q) : 0 }; });
-    try { const r = await rpc('dev_marcar', { p_dia: SEL, p_marcas: marcas }); await cargarDev('Revisión guardada: ' + r.n + ' productos, a nombre de ' + r.por + '.'); }
+    const conds = Object.keys(DV.cambios).filter(k => 'mot' in DV.cambios[k]).map(k => ({ k: k, motivo: DV.cambios[k].mot, mal: DV.cambios[k].mal }));
+    try { const r = await rpc('dev_marcar', { p_dia: SEL, p_marcas: marcas }); if (conds.length) await rpc('dev_condicion_lote', { p_dia: SEL, p_items: conds }); await cargarDev('Revisión guardada: ' + r.n + ' productos, a nombre de ' + r.por + '.'); }
     catch (e) { DV.msg = 'No se guardó: ' + (e.message || e); pintarDev(); }
     return; }
   if (ev.target.id === 'dvCerrar') {
@@ -435,10 +451,15 @@ $('cCuerpo').addEventListener('click', async ev => {
   }
 });
 $('cCuerpo').addEventListener('change', ev => {
-  if (PEST !== 'dev' || !DV || ev.target.tagName !== 'INPUT') return;
+  if (PEST !== 'dev' || !DV) return;
   const sp = ev.target.closest('.dv-bot'); if (!sp) return;
-  const k = sp.dataset.k, p = devProd(k);
-  DV.cambios[k] = { est: 'NO_ESTA', lle: Math.max(0, Math.min(num(ev.target.value), p.q)) }; DV.msg = ''; pintarDev();
+  const k = sp.dataset.k, p = devProd(k), c = DV.cambios[k] || { est: p.marca ? p.marca.est : '', lle: p.marca ? p.marca.lle : 0 };
+  const tope = () => c.est === 'ESTA' ? p.q : num(c.lle);
+  if (ev.target.classList.contains('dv-lle')) { c.est = 'NO_ESTA'; c.lle = Math.max(0, Math.min(num(ev.target.value), p.q)); const cd = condDe(p); if (cd.motivo) { c.mot = c.lle > 0 ? cd.motivo : ''; c.mal = Math.min(num(cd.mal), c.lle); } }
+  else if (ev.target.classList.contains('dv-cond')) { c.mot = ev.target.value; c.mal = c.mot ? (p.sin ? 1 : tope()) : 0; }
+  else if (ev.target.classList.contains('dv-mal')) { const cd = condDe(p); c.mot = cd.motivo; c.mal = Math.max(0, Math.min(num(ev.target.value), tope())); }
+  else return;
+  DV.cambios[k] = c; DV.msg = ''; pintarDev();
 });
 function devProd(k) { let r = null; DV.R.facs.some(f => f.prods.some(p => p.k === k && (r = p))); return r; }
 function verInforme(x) {
@@ -451,7 +472,8 @@ function verInforme(x) {
       if (p.nv) return '<tr><td ' + td + '>' + esc(p.n) + '</td><td ' + td + '>' + esc(p.c) + '</td><td ' + tdr + '>' + esc(p.q) + '</td><td ' + tdr + '>—</td><td ' + tdr + '>—</td><td ' + tdr + '>—</td><td ' + td + '>Faltó en la carga (no vuelve)</td></tr>';
       const m = p.marca || {}, llego = m.est === 'ESTA' ? p.q : (m.lle || 0), falta = p.sin ? '' : (m.est === 'NO_ESTA' ? p.q - llego : 0);
       return '<tr><td ' + td + '>' + esc(p.n) + '</td><td ' + td + '>' + esc(p.c) + '</td><td ' + tdr + '>' + (p.sin ? '—' : esc(p.q)) + '</td><td ' + tdr + '>' + (p.sin ? '—' : esc(llego)) + '</td><td ' + tdr + '>' + (falta || (falta === 0 ? '0' : '—')) +
-        '</td><td ' + tdr + '>' + (falta ? plata(Math.round((p.v || 0) * falta)) : '') + '</td><td ' + td + '>' + (m.est === 'ESTA' ? '✓ Está' : m.est === 'NO_ESTA' ? '<b style="color:#B4232C">✗ No está</b>' : 'Sin revisar') + '</td></tr>';
+        '</td><td ' + tdr + '>' + (falta ? plata(Math.round((p.v || 0) * falta)) : '') + '</td><td ' + td + '>' + (m.est === 'ESTA' ? '✓ Está' : m.est === 'NO_ESTA' ? '<b style="color:#B4232C">✗ No está</b>' : 'Sin revisar') +
+          (p.cond && p.cond.motivo ? ' · <b>' + esc(p.cond.motivo) + (p.sin ? '' : ': ' + esc(p.cond.mal)) + '</b>' : '') + '</td></tr>';
     }).join('')).join('');
   const tot = (k, v) => '<tr><td style="border:1px solid #999;padding:5px 8px;font-size:12px">' + k + '</td><td style="border:1px solid #999;padding:5px 8px;font-size:12px;text-align:right;width:140px">' + v + '</td></tr>';
   $('informe').innerHTML = '<div class="noimp"><button class="pri" onclick="window.print()">Imprimir o guardar como PDF</button><button onclick="document.body.classList.remove(\'inf\')">Volver</button></div>' +
@@ -459,9 +481,11 @@ function verInforme(x) {
     '<td>Repartidor : ' + esc(R.conductor || '') + '<br>Auditó : ' + esc(x.auditor || '') + '</td><td style="text-align:right">Día del reparto : ' + esc(String(t.fecha || '').split('-').reverse().join('-')) + '<br>Auditado : ' + esc(x.hora || '') + '</td></tr></table>' +
     '<h3 style="text-align:center;margin:10px 0">Devolución de Mercadería · Auditoría por factura</h3><table style="border-collapse:collapse;margin:0 0 12px">' +
     tot('Facturas de vuelta', rs.facturas + ' (' + rs.nulas + ' nulas completas · ' + rs.parciales + ' parciales)') + tot('Monto devuelto (según facturas)', plata(rs.monto)) +
-    tot('<b>Productos que NO llegaron</b>', '<b>' + rs.nFalt + '</b>') + tot('<b>Valor de lo que no llegó</b>', '<b style="color:#B4232C">' + plata(rs.valor) + '</b>') + '</table>' +
+    tot('<b>Productos que NO llegaron</b>', '<b>' + rs.nFalt + '</b>') + tot('<b>Valor de lo que no llegó</b>', '<b style="color:#B4232C">' + plata(rs.valor) + '</b>') +
+    (rs.nMal ? tot('Llegaron en mal estado', rs.nMal + ' (' + plata(rs.valorMal) + ')') : '') + '</table>' +
     '<table style="border-collapse:collapse;width:100%"><tr>' + ['Producto', 'Código', 'Debía volver', 'Llegó', 'Faltó', 'Valor faltante', 'Estado'].map(th).join('') + '</tr>' + filas + '</table>' +
     ((rs.noVuelve || []).length ? '<p style="font-size:11px;margin-top:10px"><b>Faltó en la carga (error de bodega, no se cobra al repartidor):</b><br>' + rs.noVuelve.map(z => '• ' + esc(z.doc) + ' · ' + esc(z.cli) + ': ' + esc(z.q) + ' × ' + esc(z.n) + (z.valor ? ' (' + plata(z.valor) + ')' : '')).join('<br>') + '</p>' : '') +
+    ((rs.malos || []).length ? '<p style="font-size:11px;margin-top:10px"><b>Llegó en mal estado:</b><br>' + rs.malos.map(z => '• ' + esc(z.doc) + ' · ' + esc(z.cli) + ': ' + esc(z.q) + ' × ' + esc(z.n) + ' · <b>' + esc(z.motivo) + '</b>' + (z.valor ? ' (' + plata(z.valor) + ')' : '')).join('<br>') + '</p>' : '') +
     '<p style="font-size:10px;color:#555">El valor faltante es aproximado: sale del precio de la factura (en packs, repartido por unidad). La nota de crédito exacta la hace Disvet.</p>' +
     (x.obs ? '<p style="font-size:11px">Observación: ' + esc(x.obs) + '</p>' : '') +
     '<table style="width:100%;margin-top:40px;font-size:11px"><tr><td style="text-align:center">______________________<br>Firma Repartidor</td><td style="text-align:center">______________________<br>Firma Auditor</td></tr></table></div>';
