@@ -418,7 +418,7 @@ function pintarDev() {
   let pend = 0; R.facs.forEach(f => f.prods.forEach(p => { if (p.nv) return; const c = DV.cambios[p.k]; if (!(c ? c.est : (p.marca && p.marca.est))) pend++; }));
   if (edita) h += '<div class="dv-barra"><span>' + (pend ? marca(pend + ' sin revisar', 'ojo') : nCamb ? marca('todo marcado: falta guardar', 'ojo') : marca('todo revisado', 'ok')) + (rs.nFalt ? ' ' + marca('faltan ' + rs.nFalt + ' · ' + plata(rs.valor), 'mal') : '') + (rs.nMal ? ' ' + marca(rs.nMal + ' en mal estado', 'ojo') : '') + '</span>' +
     '<button id="dvTodo">Marcar como "está" lo que falta</button><button class="pri" id="dvGuardar"' + (nCamb ? '' : ' disabled') + '>Guardar revisión' + (nCamb ? ' (' + nCamb + ')' : '') + '</button>' +
-    (X.puede_cerrar ? '<textarea id="dvObs" rows="1" placeholder="Observación del cierre (opcional)"></textarea><button class="pri" id="dvCerrar"' + (nCamb || rs.pendientes ? ' disabled' : '') + '>Cerrar devolución</button>' : '') + '</div>';
+    (X.puede_cerrar ? '<textarea id="dvObs" rows="1" placeholder="Observación del cierre (opcional)"></textarea><button class="pri" id="dvCerrar"' + (pend ? ' disabled title="Primero revisa todos los productos"' : '') + '>' + (nCamb ? 'Guardar y cerrar devolución' : 'Cerrar devolución') + '</button>' : '') + '</div>';
   $('cCuerpo').innerHTML = h;
 }
 $('cCuerpo').addEventListener('click', async ev => {
@@ -436,20 +436,29 @@ $('cCuerpo').addEventListener('click', async ev => {
   if (ev.target.id === 'dvTodo') { DV.R.facs.forEach(f => f.prods.forEach(p => { if (!p.nv && !p.marca && !DV.cambios[p.k]) DV.cambios[p.k] = { est: 'ESTA', lle: 0 }; })); DV.msg = ''; pintarDev(); return; }
   if (ev.target.id === 'dvGuardar') {
     ev.target.disabled = true;
-    const marcas = Object.keys(DV.cambios).map(k => { const p = devProd(k), c = DV.cambios[k]; return { k: k, c: p.c, n: p.n, q: p.q, est: c.est, lle: c.est === 'NO_ESTA' ? Math.min(num(c.lle), p.q) : 0 }; });
-    const conds = Object.keys(DV.cambios).filter(k => 'mot' in DV.cambios[k]).map(k => ({ k: k, motivo: DV.cambios[k].mot, mal: DV.cambios[k].mal }));
-    try { const r = await rpc('dev_marcar', { p_dia: SEL, p_marcas: marcas }); if (conds.length) await rpc('dev_condicion_lote', { p_dia: SEL, p_items: conds }); await cargarDev('Revisión guardada: ' + r.n + ' productos, a nombre de ' + r.por + '.'); }
+    try { const r = await guardarDev(); await cargarDev('Revisión guardada: ' + r.n + ' productos, a nombre de ' + r.por + '.'); }
     catch (e) { DV.msg = 'No se guardó: ' + (e.message || e); pintarDev(); }
     return; }
   if (ev.target.id === 'dvCerrar') {
     ev.target.disabled = true;
-    const rs = devResumen(DV.R), d = (DET && DET.dia) || {}, obs = ($('dvObs') || {}).value || '';
-    const res = { conductor: DV.R.conductor || d.chofer || '', facturas: rs.facturas, nulas: rs.nulas, parciales: rs.parciales, monto: rs.monto, nFalt: rs.nFalt, valor: rs.valor, pendientes: rs.pendientes,
-      detalle: { R: DV.R, rs: rs, fecha: d.fecha, camion: d.camion, ruta: d.ruta } };
-    try { await rpc('dev_cerrar', { p_dia: SEL, p_resumen: res, p_obs: obs }); await cargarDia(SEL); }
-    catch (e) { DV.msg = 'No se cerró: ' + (e.message || e); pintarDev(); }
+    const obs = ($('dvObs') || {}).value || '';
+    try {
+      if (Object.keys(DV.cambios).length) { await guardarDev(); await cargarDev(); }   // cerrar guarda primero lo que esté marcado
+      const rs = devResumen(DV.R), d = (DET && DET.dia) || {};
+      if (rs.pendientes) throw new Error('Faltan ' + rs.pendientes + ' productos por revisar');
+      const res = { conductor: DV.R.conductor || d.chofer || '', facturas: rs.facturas, nulas: rs.nulas, parciales: rs.parciales, monto: rs.monto, nFalt: rs.nFalt, valor: rs.valor, pendientes: rs.pendientes,
+        detalle: { R: DV.R, rs: rs, fecha: d.fecha, camion: d.camion, ruta: d.ruta } };
+      await rpc('dev_cerrar', { p_dia: SEL, p_resumen: res, p_obs: obs }); await cargarDia(SEL);
+    } catch (e) { DV.msg = 'No se cerró: ' + (e.message || e); pintarDev(); }
   }
 });
+async function guardarDev() {
+  const marcas = Object.keys(DV.cambios).map(k => { const p = devProd(k), c = DV.cambios[k]; return { k: k, c: p.c, n: p.n, q: p.q, est: c.est, lle: c.est === 'NO_ESTA' ? Math.min(num(c.lle), p.q) : 0 }; });
+  const conds = Object.keys(DV.cambios).filter(k => 'mot' in DV.cambios[k]).map(k => ({ k: k, motivo: DV.cambios[k].mot, mal: DV.cambios[k].mal }));
+  const r = await rpc('dev_marcar', { p_dia: SEL, p_marcas: marcas });
+  if (conds.length) await rpc('dev_condicion_lote', { p_dia: SEL, p_items: conds });
+  return r;
+}
 $('cCuerpo').addEventListener('change', ev => {
   if (PEST !== 'dev' || !DV) return;
   const sp = ev.target.closest('.dv-bot'); if (!sp) return;
