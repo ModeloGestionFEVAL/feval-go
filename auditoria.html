@@ -1,0 +1,321 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>FEVAL · Auditoría</title>
+<link rel="icon" href="icon-192.png">
+<style>
+:root{--azul:#0D2A5C;--azul2:#1D4ED8;--fondo:#F3F5F9;--tinta:#16233B;--gris:#64708A;--linea:#DCE1EA;--ok:#12805C;--okf:#E3F5EC;--mal:#B4232C;--malf:#FCE8E9;--ojo:#9A5B00;--ojof:#FFF1D6;--blanco:#fff}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--fondo);color:var(--tinta);font:14px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer;border:1px solid var(--linea);background:var(--blanco);border-radius:8px;padding:8px 14px}
+button.pri{background:var(--azul);color:#fff;border-color:var(--azul);font-weight:600}
+button.lnk{border:0;background:none;color:var(--azul2);padding:4px 0;text-decoration:underline}
+button:disabled{opacity:.5;cursor:default}
+input,select{border:1px solid var(--linea);border-radius:8px;padding:9px 11px;background:#fff;width:100%}
+.oculto{display:none!important}
+/* entrada */
+#entrada{min-height:100vh;display:grid;place-items:center;padding:20px}
+.caja{background:#fff;border:1px solid var(--linea);border-radius:14px;padding:26px;width:100%;max-width:380px}
+.caja h1{margin:0 0 2px;font-size:20px;color:var(--azul)}
+.caja p{margin:0 0 16px;color:var(--gris)}
+.caja label{display:block;font-size:12px;color:var(--gris);margin:12px 0 4px}
+.caja .fila{display:flex;gap:10px;margin-top:18px;align-items:center;justify-content:space-between}
+.aviso{margin-top:14px;padding:10px 12px;border-radius:8px;background:var(--ojof);color:var(--ojo);font-size:13px}
+.aviso.mal{background:var(--malf);color:var(--mal)}
+.aviso.ok{background:var(--okf);color:var(--ok)}
+/* app */
+header{background:var(--azul);color:#fff;padding:10px 18px;display:flex;gap:14px;align-items:center;flex-wrap:wrap}
+header b{font-size:16px;letter-spacing:.2px}
+header .esp{flex:1}
+header select{width:auto;border-color:transparent;color:var(--tinta)}
+header button{background:transparent;color:#fff;border-color:rgba(255,255,255,.4);padding:6px 12px}
+header .yo{font-size:12px;opacity:.9;text-align:right;line-height:1.25}
+main{padding:16px 18px 60px;max-width:1500px;margin:0 auto}
+.tiras{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:14px}
+.tira{background:#fff;border:1px solid var(--linea);border-radius:10px;padding:10px 12px}
+.tira small{display:block;color:var(--gris);font-size:11px;text-transform:uppercase;letter-spacing:.4px}
+.tira span{font-size:19px;font-weight:650;font-variant-numeric:tabular-nums}
+.panel{background:#fff;border:1px solid var(--linea);border-radius:12px;overflow:hidden;margin-bottom:16px}
+.panel>h2{margin:0;padding:11px 14px;font-size:14px;border-bottom:1px solid var(--linea);display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.panel>h2 .esp{flex:1}
+.rueda{overflow:auto}
+table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}
+th,td{padding:7px 10px;border-bottom:1px solid var(--linea);text-align:left;vertical-align:top;white-space:nowrap}
+th{font-size:11px;text-transform:uppercase;letter-spacing:.4px;color:var(--gris);background:#FAFBFD;position:sticky;top:0}
+td.n,th.n{text-align:right}
+td.ancho{white-space:normal;min-width:180px}
+tbody tr.clic{cursor:pointer}
+tbody tr.clic:hover{background:#F5F8FF}
+tbody tr.sel{background:#EAF0FF}
+tfoot td{font-weight:650;background:#FAFBFD}
+.marca{display:inline-block;padding:1px 8px;border-radius:99px;font-size:12px;font-weight:600;white-space:nowrap}
+.marca.ok{background:var(--okf);color:var(--ok)}.marca.mal{background:var(--malf);color:var(--mal)}.marca.ojo{background:var(--ojof);color:var(--ojo)}.marca.gris{background:#EEF1F6;color:var(--gris)}
+.pestanas{display:flex;gap:4px;padding:8px 10px 0;border-bottom:1px solid var(--linea);flex-wrap:wrap}
+.pestanas button{border:0;border-bottom:3px solid transparent;border-radius:0;background:none;padding:8px 12px;color:var(--gris);font-weight:600}
+.pestanas button.act{color:var(--azul);border-bottom-color:var(--azul)}
+.vacio{padding:22px;color:var(--gris);text-align:center}
+a{color:var(--azul2)}
+.cuadre{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:0;border-bottom:1px solid var(--linea)}
+.cuadre div{padding:10px 14px;border-right:1px solid var(--linea)}
+.cuadre small{display:block;color:var(--gris);font-size:11px;text-transform:uppercase;letter-spacing:.4px}
+.cuadre b{font-size:16px;font-variant-numeric:tabular-nums}
+.nota{padding:10px 14px;color:var(--gris);font-size:12px}
+@media print{header button,header select,.pestanas,#accesos{display:none!important}body{background:#fff}.panel{border:0}}
+</style>
+</head>
+<body>
+
+<div id="entrada">
+  <form class="caja" id="fEntrar" autocomplete="on">
+    <h1>FEVAL · Auditoría</h1>
+    <p id="eSub">Entra con tu usuario y tu clave.</p>
+    <label for="eUsr">Usuario o correo</label>
+    <input id="eUsr" name="username" autocomplete="username" required autocapitalize="none" spellcheck="false">
+    <label for="eCla">Clave</label>
+    <input id="eCla" name="password" type="password" autocomplete="current-password" required minlength="8">
+    <div id="eRep" class="oculto">
+      <label for="eCla2">Repite la clave</label>
+      <input id="eCla2" type="password" autocomplete="new-password" minlength="8">
+    </div>
+    <div class="fila">
+      <button type="button" class="lnk" id="eModo">Es mi primera vez</button>
+      <button class="pri" id="eBtn">Entrar</button>
+    </div>
+    <div id="eAviso" class="aviso oculto"></div>
+  </form>
+</div>
+
+<div id="app" class="oculto">
+  <header>
+    <b>FEVAL · Auditoría</b>
+    <select id="selFecha" aria-label="Día de reparto"></select>
+    <button id="btnRefrescar">Actualizar</button>
+    <span class="esp"></span>
+    <button id="btnAccesos" class="oculto">Accesos</button>
+    <span class="yo" id="yo"></span>
+    <button id="btnSalir">Salir</button>
+  </header>
+  <main>
+    <div id="accesos" class="panel oculto"></div>
+    <div class="tiras" id="tiras"></div>
+    <div class="panel">
+      <h2>Camiones del día <span class="esp"></span><span class="nota" style="padding:0">Toca un camión para ver su detalle</span></h2>
+      <div class="rueda"><table id="tDia"></table></div>
+    </div>
+    <div class="panel oculto" id="pCamion">
+      <h2 id="cTitulo"></h2>
+      <div class="cuadre" id="cCuadre"></div>
+      <div class="pestanas" id="cPest"></div>
+      <div class="rueda" id="cCuerpo"></div>
+    </div>
+  </main>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script>
+'use strict';
+const SB = supabase.createClient('https://bvjkwvbxggrxmmwvazbn.supabase.co', 'sb_publishable_dHBIpGxfO0Jak4IrLqJ-6A_FFjmue_x');
+const DOM_INTERNO = '@usuarios.distribuidorafeval.cl';   // para quien no tiene correo: nunca se le envía nada
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const plata = n => (n == null || n === '') ? '' : '$' + Math.round(Number(n)).toLocaleString('es-CL');
+const num = n => Number(n || 0);
+const enlace = (u, t) => /^https:\/\//.test(String(u || '')) ? '<a href="' + esc(u) + '" target="_blank" rel="noopener noreferrer">' + esc(t) + '</a>' : '';
+const marca = (t, c) => '<span class="marca ' + c + '">' + esc(t) + '</span>';
+const CARGOS = {supervisor:'Supervisor', auditoria:'Auditoría', gerencia:'Gerencia', oficina:'Oficina', bodega:'Bodega', chofer:'Chofer', vendedor:'Vendedor', admin:'Administrador'};
+let YO = null, DIA = [], SEL = null, DET = null, PEST = 'liq', registro = false;
+
+function aviso(t, c) { const a = $('eAviso'); a.textContent = t || ''; a.className = 'aviso ' + (c || '') + (t ? '' : ' oculto'); }
+function correoDe(u) { u = String(u).trim().toLowerCase(); return u.includes('@') ? u : u.replace(/[^a-z0-9._-]/g, '') + DOM_INTERNO; }
+
+$('eModo').onclick = () => {
+  registro = !registro;
+  $('eRep').classList.toggle('oculto', !registro);
+  $('eBtn').textContent = registro ? 'Crear mi clave' : 'Entrar';
+  $('eModo').textContent = registro ? 'Ya tengo clave' : 'Es mi primera vez';
+  $('eSub').textContent = registro ? 'Elige tu clave (mínimo 8 caracteres). Nadie más la ve. Después un administrador aprueba tu acceso.' : 'Entra con tu usuario y tu clave.';
+  $('eCla').autocomplete = registro ? 'new-password' : 'current-password';
+  aviso('');
+};
+$('fEntrar').onsubmit = async ev => {
+  ev.preventDefault(); aviso('');
+  const email = correoDe($('eUsr').value), password = $('eCla').value;
+  $('eBtn').disabled = true;
+  try {
+    if (registro) {
+      if (password !== $('eCla2').value) throw new Error('Las dos claves no son iguales.');
+      const { data, error } = await SB.auth.signUp({ email, password });
+      if (error) throw error;
+      if (!data.session) { aviso('Tu clave quedó creada. Avísale a Miguel para que apruebe tu acceso y después entra con "Ya tengo clave".', 'ok'); return; }
+    } else {
+      const { error } = await SB.auth.signInWithPassword({ email, password });
+      if (error) throw error;
+    }
+    await iniciar();
+  } catch (e) {
+    const m = String(e.message || e);
+    aviso(/Invalid login/i.test(m) ? 'Usuario o clave incorrectos.' : /not confirmed/i.test(m) ? 'Tu acceso todavía no está aprobado. Avísale a Miguel.' :
+      /already registered/i.test(m) ? 'Ese usuario ya tiene clave. Usa "Ya tengo clave".' : m, 'mal');
+  } finally { $('eBtn').disabled = false; }
+};
+$('btnSalir').onclick = async () => { await SB.auth.signOut(); location.reload(); };
+
+async function rpc(fn, args) { const { data, error } = await SB.rpc(fn, args || {}); if (error) throw error; return data; }
+
+async function iniciar() {
+  const { data: { session } } = await SB.auth.getSession();
+  if (!session) return;
+  YO = await rpc('mi_acceso');
+  if (YO.estado !== 'activo') {
+    $('app').classList.add('oculto'); $('entrada').classList.remove('oculto');
+    aviso('Tu clave funciona, pero tu acceso todavía no está aprobado. Avísale a Miguel.', '');
+    return;
+  }
+  $('entrada').classList.add('oculto'); $('app').classList.remove('oculto');
+  $('yo').innerHTML = esc(YO.nombre) + '<br>' + esc(CARGOS[YO.cargo] || YO.cargo) + (YO.master ? ' · máster' : YO.admin ? ' · administrador' : '');
+  $('btnAccesos').classList.toggle('oculto', !YO.master);
+  const fechas = await rpc('aud_fechas');
+  $('selFecha').innerHTML = fechas.map(f => '<option value="' + esc(f.fecha) + '">' + esc(f.fecha.split('-').reverse().join('-')) + ' · ' + f.camiones + ' camiones</option>').join('');
+  const q = new URLSearchParams(location.search).get('f');
+  if (q && fechas.some(f => f.fecha === q)) $('selFecha').value = q;
+  await cargarDia();
+}
+$('selFecha').onchange = cargarDia;
+$('btnRefrescar').onclick = async () => { await cargarDia(SEL); };
+
+async function cargarDia(mantener) {
+  DIA = await rpc('aud_dia', { p_fecha: $('selFecha').value });
+  const s = k => DIA.reduce((a, r) => a + num(r[k]), 0);
+  const tot = s('total_facturas'), noe = s('no_entregado');
+  $('tiras').innerHTML = [
+    ['Camiones', DIA.length], ['Facturas', s('facturas').toLocaleString('es-CL')], ['Total facturado', plata(tot)],
+    ['No entregado', plata(noe) + (tot ? ' · ' + (noe * 100 / tot).toFixed(1).replace('.', ',') + '%' : '')],
+    ['Efectivo', plata(s('efectivo'))], ['Transferencias', plata(s('transferencia'))], ['Cheques', plata(s('cheque'))],
+    ['Transf. sin comprobante', s('transf_sin_comprobante')]
+  ].map(t => '<div class="tira"><small>' + esc(t[0]) + '</small><span>' + esc(t[1]) + '</span></div>').join('');
+  const fila = r => {
+    const falta = num(r.paradas) - num(r.registradas);
+    return '<tr class="clic' + (SEL === r.dia_id ? ' sel' : '') + '" data-id="' + r.dia_id + '">' +
+      '<td><b>' + esc(r.camion) + '</b></td><td>' + esc(r.ruta || '') + '</td><td>' + esc(r.chofer || 'sin asignar') + '</td>' +
+      '<td class="n">' + r.registradas + ' / ' + r.paradas + (falta > 0 ? ' ' + marca('faltan ' + falta, 'ojo') : '') + '</td>' +
+      '<td class="n">' + r.facturas + '</td><td class="n">' + plata(r.total_facturas) + '</td><td class="n">' + plata(r.no_entregado) + '</td>' +
+      '<td class="n">' + plata(r.efectivo) + '</td><td class="n">' + plata(r.transferencia) + '</td><td class="n">' + plata(r.cheque) + '</td>' +
+      '<td>' + (num(r.transf_sin_comprobante) ? marca(r.transf_sin_comprobante + ' de ' + r.transf_n + ' sin foto', 'mal') : num(r.transf_n) ? marca('completos', 'ok') : '') + '</td>' +
+      '<td class="n">' + plata(r.depositos) + '</td>' +
+      '<td>' + (r.liquidacion === 'cerrada' ? marca('cerrada', 'ok') + (num(r.diferencia) ? ' ' + marca('dif. ' + plata(r.diferencia), 'mal') : '') : r.liquidacion ? marca(r.liquidacion, 'ojo') : marca('sin cerrar', 'gris')) + '</td>' +
+      '<td>' + (r.dev_cerrada ? marca('cerrada', 'ok') : num(r.dev_lineas) ? marca('en revisión', 'ojo') : marca('sin revisar', 'gris')) + (num(r.dev_faltan) ? ' ' + marca('faltan ' + r.dev_faltan, 'mal') : '') + '</td>' +
+      '<td>' + (num(r.aut_pendientes) ? marca(r.aut_pendientes + ' pendientes', 'ojo') : '') + '</td></tr>';
+  };
+  $('tDia').innerHTML = '<thead><tr><th>Camión</th><th>Ruta</th><th>Chofer</th><th class="n">Registradas</th><th class="n">Facturas</th><th class="n">Facturado</th><th class="n">No entregado</th>' +
+    '<th class="n">Efectivo</th><th class="n">Transferencia</th><th class="n">Cheque</th><th>Comprobantes</th><th class="n">Depósitos</th><th>Liquidación</th><th>Devolución</th><th>Autorizaciones</th></tr></thead>' +
+    '<tbody>' + (DIA.map(fila).join('') || '<tr><td colspan="15" class="vacio">Sin camiones ese día.</td></tr>') + '</tbody>' +
+    '<tfoot><tr><td colspan="4">Total del día</td><td class="n">' + s('facturas') + '</td><td class="n">' + plata(tot) + '</td><td class="n">' + plata(noe) + '</td><td class="n">' + plata(s('efectivo')) +
+    '</td><td class="n">' + plata(s('transferencia')) + '</td><td class="n">' + plata(s('cheque')) + '</td><td></td><td class="n">' + plata(s('depositos')) + '</td><td colspan="3"></td></tr></tfoot>';
+  if (mantener && DIA.some(r => r.dia_id === mantener)) await abrir(mantener); else { SEL = null; $('pCamion').classList.add('oculto'); }
+}
+$('tDia').onclick = ev => { const tr = ev.target.closest('tr[data-id]'); if (tr) abrir(Number(tr.dataset.id)); };
+
+async function abrir(id) {
+  SEL = id;
+  document.querySelectorAll('#tDia tr[data-id]').forEach(tr => tr.classList.toggle('sel', Number(tr.dataset.id) === id));
+  DET = await rpc('aud_camion', { p_dia: id });
+  const d = DET.dia || {}, r = DIA.find(x => x.dia_id === id) || {};
+  $('cTitulo').innerHTML = 'Camión ' + esc(d.camion) + ' · ' + esc(d.ruta || '') + ' · ' + esc(d.chofer || 'sin chofer') + (d.patente ? ' · ' + esc(d.patente) : '') +
+    '<span class="esp"></span><button onclick="window.print()">Imprimir</button>';
+  const cobrado = num(r.efectivo) + num(r.transferencia) + num(r.cheque) + num(r.otros);
+  const esperado = num(r.total_facturas) - num(r.no_entregado);
+  const redondeo = DET.paradas.reduce((t, p) => t + (p.pagos || []).reduce((u, g) => u + num(g.redondeo), 0), 0);
+  const dif = cobrado - esperado - redondeo;
+  $('cCuadre').innerHTML = [
+    ['Facturado', plata(r.total_facturas)], ['No entregado', plata(r.no_entregado)], ['Debía cobrar', plata(esperado)],
+    ['Efectivo', plata(r.efectivo)], ['Transferencias', plata(r.transferencia)], ['Cheques', plata(r.cheque)], ['Crédito y otros', plata(r.otros)],
+    ['Cobrado', plata(cobrado)], ['Redondeo legal', plata(redondeo)], ['Diferencia', (dif ? '<span style="color:var(--mal)">' : '<span style="color:var(--ok)">') + plata(dif) + '</span>'],
+    ['Depositado', plata(r.depositos)], ['Efectivo por entregar', plata(num(r.efectivo) - num(r.depositos))]
+  ].map(t => '<div><small>' + esc(t[0]) + '</small><b>' + t[1] + '</b></div>').join('');
+  const P = [['liq', 'Entregas y pagos (' + DET.paradas.length + ')'], ['dep', 'Depósitos (' + DET.depositos.length + ')'], ['cie', 'Liquidación (' + DET.liquidaciones.length + ')'],
+    ['dev', 'Devoluciones (' + DET.devoluciones.length + ')'], ['aut', 'Autorizaciones (' + DET.autorizaciones.length + ')']];
+  $('cPest').innerHTML = P.map(p => '<button data-p="' + p[0] + '"' + (p[0] === PEST ? ' class="act"' : '') + '>' + esc(p[1]) + '</button>').join('');
+  $('pCamion').classList.remove('oculto');
+  pintar();
+}
+$('cPest').onclick = ev => { const b = ev.target.closest('button[data-p]'); if (!b) return; PEST = b.dataset.p; document.querySelectorAll('#cPest button').forEach(x => x.classList.toggle('act', x === b)); pintar(); };
+
+const EST = { ENTREGADO: ['entregado', 'ok'], PARCIAL: ['parcial', 'ojo'], NO_ENTREGADO: ['no entregado', 'mal'] };
+function pintar() {
+  const c = $('cCuerpo'); let h = '';
+  if (PEST === 'liq') {
+    h = '<table><thead><tr><th class="n">N°</th><th>Cliente</th><th>Facturas</th><th class="n">Monto</th><th>Estado</th><th class="n">No entregado</th><th>Pago</th><th class="n">Pagado</th><th>Comprobante</th><th>Hora</th><th>Motivo o comentario</th></tr></thead><tbody>' +
+      DET.paradas.map(p => {
+        const e = EST[String(p.estado || '').toUpperCase()] || (p.estado ? [String(p.estado).toLowerCase(), 'gris'] : ['sin registrar', 'gris']);
+        const pg = p.pagos || [];
+        const monto = (p.facturas || []).reduce((a, f) => a + num(f.monto), 0);
+        const comp = pg.map(g => g.forma === 'transferencia' ? (enlace(g.comprobante, 'ver foto') || marca('sin foto', 'mal')) + (g.nro_operacion ? ' · op. ' + esc(g.nro_operacion) : '') :
+          g.forma === 'cheque' ? 'N° ' + esc(g.nro_cheque || '?') + (g.fecha_cheque ? ' · ' + esc(String(g.fecha_cheque).split('-').reverse().join('-')) : '') + (enlace(g.comprobante, ' · foto') ? ' · ' + enlace(g.comprobante, 'foto') : '') : '').filter(Boolean).join('<br>');
+        return '<tr><td class="n">' + esc(p.orden) + '</td><td class="ancho"><b>' + esc(p.cliente || '') + '</b><br><span style="color:var(--gris)">' + esc(p.rut || '') + '</span></td>' +
+          '<td>' + (p.facturas || []).map(f => esc(f.folio)).join('<br>') + '</td><td class="n">' + plata(monto) + '</td><td>' + marca(e[0], e[1]) + '</td>' +
+          '<td class="n">' + (num(p.no_entregado) ? plata(p.no_entregado) : '') + '</td><td>' + pg.map(g => esc(g.forma)).join('<br>') + '</td>' +
+          '<td class="n">' + pg.map(g => plata(g.monto)).join('<br>') + '</td><td>' + comp + '</td><td>' + esc(p.hora || '') + '</td>' +
+          '<td class="ancho">' + esc([p.motivo, p.comentario].filter(Boolean).join(' · ')) + (enlace(p.foto, 'foto') ? ' ' + enlace(p.foto, 'foto') : '') + '</td></tr>';
+      }).join('') + '</tbody></table>';
+    if (!DET.paradas.length) h = '<div class="vacio">Tu cargo no ve las entregas ni los pagos de este camión.</div>';
+  } else if (PEST === 'dep') {
+    h = DET.depositos.length ? '<table><thead><tr><th>Tipo</th><th>N° de transacción</th><th class="n">Monto</th><th>Registrado</th><th>Comprobante</th></tr></thead><tbody>' +
+      DET.depositos.map(x => '<tr><td>' + esc(x.tipo) + '</td><td>' + esc(x.nro || '') + '</td><td class="n">' + plata(x.monto) + '</td><td>' + esc(x.hora || '') + '</td><td>' + (enlace(x.foto, 'ver foto') || marca('sin foto', 'mal')) + '</td></tr>').join('') + '</tbody></table>'
+      : '<div class="vacio">Este camión no tiene depósitos registrados.</div>';
+  } else if (PEST === 'cie') {
+    h = DET.liquidaciones.length ? '<table><thead><tr><th>Tipo</th><th>Estado</th><th class="n">Facturas</th><th class="n">Total</th><th class="n">Contado</th><th class="n">Transferencia</th><th class="n">Cheque</th><th class="n">Crédito</th><th class="n">Retorno parcial</th><th class="n">Nulos</th><th class="n">Depósitos</th><th class="n">Efectivo a entregar</th><th class="n">Diferencia</th><th>Cerró</th><th>Documento</th></tr></thead><tbody>' +
+      DET.liquidaciones.map(l => '<tr><td>' + (l.ajuste_de ? 'Ajuste' : 'Principal') + '</td><td>' + marca(l.estado, l.estado === 'cerrada' ? 'ok' : 'ojo') + '</td><td class="n">' + esc(l.facturas ?? '') + '</td><td class="n">' + plata(l.total_facturas) + '</td><td class="n">' + plata(l.contado) +
+        '</td><td class="n">' + plata(l.transferencia) + '</td><td class="n">' + plata(l.cheque) + '</td><td class="n">' + plata(l.credito) + '</td><td class="n">' + plata(l.retorno_parcial) + '</td><td class="n">' + plata(l.nulos) + '</td><td class="n">' + plata(l.depositos) +
+        '</td><td class="n">' + plata(l.efectivo_entregar) + '</td><td class="n">' + (num(l.diferencia) ? marca(plata(l.diferencia), 'mal') : plata(0)) + '</td><td>' + esc(l.cerrada_por_nombre || '') + '</td><td>' + enlace(l.pdf_url, 'abrir') + '</td></tr>').join('') + '</tbody></table>'
+      : '<div class="vacio">Este camión no tiene liquidación cerrada.</div>';
+  } else if (PEST === 'dev') {
+    const ci = DET.dev_cierres.map(x => '<div class="nota">Cierre de ' + esc(x.auditor || '') + ' · ' + esc(x.hora || '') + ' · ' + esc(x.facturas ?? 0) + ' facturas (' + esc(x.nulas ?? 0) + ' nulas, ' + esc(x.parciales ?? 0) + ' parciales) · devuelto ' + plata(x.monto_devuelto) +
+      (num(x.productos_faltantes) ? ' · ' + marca('faltan ' + x.productos_faltantes + ' (' + plata(x.valor_faltante) + ')', 'mal') : ' · ' + marca('llegó todo', 'ok')) + ' ' + enlace(x.pdf, 'abrir informe') + '</div>').join('');
+    h = ci + (DET.devoluciones.length ? '<table><thead><tr><th>Factura</th><th>Código</th><th>Producto</th><th class="n">Devuelto</th><th class="n">Llegó</th><th>Estado</th><th>Revisó</th><th>Foto</th></tr></thead><tbody>' +
+      DET.devoluciones.map(v => '<tr><td>' + esc(v.folio ?? '') + '</td><td>' + esc(v.codigo || '') + '</td><td class="ancho">' + esc(v.producto || '') + '</td><td class="n">' + esc(v.cantidad) + '</td><td class="n">' + esc(v.llegaron ?? '') + '</td><td>' +
+        (v.estado === 'llego' ? marca('llegó', 'ok') : v.estado === 'no_llego' ? marca('no llegó', 'mal') : marca('sin revisar', 'gris')) + '</td><td>' + esc(v.por || '') + '</td><td>' + enlace(v.foto, 'ver') + '</td></tr>').join('') + '</tbody></table>'
+      : '<div class="vacio">Este camión no tiene mercadería devuelta registrada.</div>');
+  } else {
+    h = DET.autorizaciones.length ? '<table><thead><tr><th class="n">N°</th><th>Cliente</th><th>Tipo</th><th>Motivo</th><th>Comentario del chofer</th><th class="n">Distancia al cliente</th><th>Foto</th><th>Hora</th><th>Estado</th><th>Resolvió</th></tr></thead><tbody>' +
+      DET.autorizaciones.map(a => '<tr><td class="n">' + esc(a.orden) + '</td><td class="ancho">' + esc(a.cliente || '') + '</td><td>' + esc(String(a.tipo || '').replace('_', ' ')) + '</td><td class="ancho">' + esc([a.motivo_entrega, a.motivo].filter(Boolean).join(' · ')) + '</td><td class="ancho">' + esc(a.comentario || '') +
+        '</td><td class="n">' + (a.distancia_m == null ? '' : num(a.distancia_m) > 300 ? marca(Number(a.distancia_m).toLocaleString('es-CL') + ' m', 'mal') : Number(a.distancia_m).toLocaleString('es-CL') + ' m') + '</td><td>' + enlace(a.foto, 'ver') + '</td><td>' + esc(a.hora || '') + '</td><td>' +
+        marca(String(a.estado || '').replace('_', ' '), a.estado === 'aprobada' ? 'ok' : a.estado === 'pendiente' ? 'ojo' : 'gris') + '</td><td>' + esc(a.resolvio || '') + '</td></tr>').join('') + '</tbody></table>'
+      : '<div class="vacio">Este camión no pidió autorizaciones.</div>';
+  }
+  c.innerHTML = h;
+}
+
+/* Accesos: solo máster */
+$('btnAccesos').onclick = async () => {
+  const p = $('accesos');
+  if (!p.classList.contains('oculto')) { p.classList.add('oculto'); return; }
+  await pintarAccesos(); p.classList.remove('oculto');
+};
+async function pintarAccesos(msg) {
+  const pend = await rpc('accesos_pendientes');
+  const { data: pers } = await SB.from('personas').select('id,nombre,cargo,auth_user_id').is('auth_user_id', null).eq('activo', true).not('cargo', 'in', '(chofer,vendedor)').order('nombre');
+  $('accesos').innerHTML = '<h2>Accesos por aprobar</h2>' + (msg ? '<div class="nota">' + esc(msg) + '</div>' : '') +
+    (pend.length ? '<table><thead><tr><th>Usuario que creó su clave</th><th>Cuándo</th><th>Es esta persona</th><th></th></tr></thead><tbody>' + pend.map(u =>
+      '<tr><td>' + esc(String(u.correo || '').replace(DOM_INTERNO, '')) + '</td><td>' + esc(new Date(u.pedido_en).toLocaleString('es-CL')) + '</td><td><select data-u="' + esc(u.user_id) + '"><option value="">Elige…</option>' +
+      (pers || []).map(x => '<option value="' + x.id + '"' + (u.sugerida && u.sugerida.id === x.id ? ' selected' : '') + '>' + esc(x.nombre) + ' · ' + esc(CARGOS[x.cargo] || x.cargo) + '</option>').join('') +
+      '</select></td><td><button class="pri" data-ap="' + esc(u.user_id) + '">Aprobar</button></td></tr>').join('') + '</tbody></table>' +
+      '<div class="nota">Aprueba solo si la persona te confirmó que acaba de crear su clave. Queda registrado a tu nombre.</div>'
+      : '<div class="vacio">Nadie está esperando aprobación.</div>');
+}
+$('accesos').onclick = async ev => {
+  const b = ev.target.closest('button[data-ap]'); if (!b) return;
+  const sel = $('accesos').querySelector('select[data-u="' + b.dataset.ap + '"]');
+  if (!sel.value) { await pintarAccesos('Elige primero a qué persona corresponde.'); return; }
+  b.disabled = true;
+  try { const r = await rpc('aprobar_acceso', { p_user: b.dataset.ap, p_persona: Number(sel.value) }); await pintarAccesos('Acceso aprobado para ' + r.persona + '.'); }
+  catch (e) { await pintarAccesos('No se pudo aprobar: ' + (e.message || e)); }
+};
+
+iniciar().catch(e => aviso(String(e.message || e), 'mal'));
+</script>
+</body>
+</html>
