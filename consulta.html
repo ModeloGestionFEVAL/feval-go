@@ -99,7 +99,7 @@ $('#res').addEventListener('click', async e => { const b = e.target.closest('[da
   try { await navigator.clipboard.writeText(t); toast('Copiado: pégalo en WhatsApp'); } catch (x) { prompt('Copia este texto:', t); } });
 let tm = 0, n = 0;
 async function buscar() {
-  const q = $('#q').value.trim(), pin = $('#pin').value.trim();
+  const q = $('#q').value.trim().replace(/\s*-\s*/g, '-').replace(/\s+/g, ' '), pin = $('#pin').value.trim();   /* RUT con espacios: «13710924 - 7» → «13710924-7» */
   if (q.length < 3) { $('#res').innerHTML = ''; $('#estado').textContent = ''; return; }
   if (!pin) { $('#secPin').classList.remove('oculto'); $('#pin').focus(); toast('Escribe la clave de supervisor'); return; }
   const my = ++n; $('#estado').textContent = 'Buscando…';
