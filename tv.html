@@ -34,6 +34,12 @@
   .anillo .centro{position:absolute;text-align:center}
   .anillo .centro b{font-size:130px;line-height:1;font-variant-numeric:tabular-nums}
   .anillo .centro span{display:block;font-size:30px;color:var(--suave);margin-top:6px}
+  .anillo .centro em{display:block;font-style:normal;font-size:30px;color:var(--suave);margin-top:14px}.anillo .centro em b{font-size:54px;color:var(--txt)}
+  .kpi small{display:block;font-size:24px;color:var(--suave);margin-top:4px;font-variant-numeric:tabular-nums}.kpi small b{display:inline;font-size:30px;color:var(--txt);margin:0}
+  .nul{display:grid;grid-template-columns:560px 1fr;gap:50px;height:calc(100% - 70px)}
+  .nul .ley2{display:grid;gap:14px;align-content:start}
+  .nul .mot{display:grid;grid-template-columns:22px 1fr auto auto;align-items:center;gap:18px;background:var(--card);border-radius:14px;padding:14px 22px;font-size:30px;font-variant-numeric:tabular-nums}
+  .nul .mot i{width:22px;height:22px;border-radius:5px;background:var(--c)}.nul .mot b{font-size:40px}.nul .mot em{font-style:normal;color:var(--suave);font-size:24px;text-align:right;min-width:190px}
   .kpis{display:grid;grid-template-columns:1fr 1fr;gap:24px;align-content:start}
   .kpi{background:var(--card);border-radius:18px;padding:18px 28px;border-left:10px solid var(--c)}
   .kpi p{font-size:26px;color:var(--suave)}
@@ -110,7 +116,7 @@ const API_URL='https://script.google.com/macros/s/AKfycbwRushmNbu6oPFWqRffoAuewF
 const CADA=60000, Q=new URLSearchParams(location.search), F=Q.get('f')||'', TODOS=Q.get('todos')==='1';
 const FIJOS=15; /* solo los camiones de ruta 1 a 15; los de pendientes o segunda vuelta (16+) no se muestran. ?todos=1 los muestra */
 const mem={get(){try{return localStorage.getItem('fg_tv_k')||''}catch(e){return ''}},set(v){try{v?localStorage.setItem('fg_tv_k',v):localStorage.removeItem('fg_tv_k')}catch(e){}}};
-let T=[], grupos=[], fechaSrv='', ultOk=0, cargado=false, clave=mem.get();
+let T=[], NUL=[], grupos=[], fechaSrv='', ultOk=0, cargado=false, clave=mem.get();
 const hechas=t=>t.nEnt+t.nParc+t.nRech;
 const $=n=>'$'+Math.round(n).toLocaleString('es-CL');
 const M=n=>'$'+(n/1e6).toLocaleString('es-CL',{minimumFractionDigits:1,maximumFractionDigits:1})+' M';
@@ -133,14 +139,24 @@ function estadoFlota(){
 }
 function lamResumen(){
   const s=total(),r=2*Math.PI*230;
-  const a=pc(s.nEnt,s.par),b=pc(s.nParc,s.par),c=pc(s.nRech,s.par),np=s.par-hechas(s);
+  const a=pc(s.ent,s.monto),b=pc(s.parc,s.monto),c=pc(s.rech,s.monto),af=pc(s.nEnt,s.par),np=s.par-hechas(s);
   const seg=(val,col,off)=>`<circle cx="260" cy="260" r="230" fill="none" stroke="${col}" stroke-width="44" stroke-dasharray="${r*val/100} ${r}" stroke-dashoffset="${-r*off/100}"/>`;
-  const k=(txt,col,p,n,mon)=>`<div class="kpi" style="--c:${col}"><p>${txt}</p><b>${p}%</b><span>${n} facturas · ${M(mon)}</span></div>`;
+  const k=(txt,col,mon,n)=>`<div class="kpi" style="--c:${col}"><p>${txt}</p><b>${pc(mon,s.monto)}%</b><span>${M(mon)}</span><small><b>${pc(n,s.par)}%</b> facturas · ${n.toLocaleString('es-CL')}</small></div>`;
   return `<h2>Reparto ${F?'del día':'de hoy'}<small>${hechas(s)} de ${s.par} facturas registradas · ${T.length} camiones · despachado ${$(s.monto)}</small></h2>
   <div class="resumen"><div class="anillo"><svg viewBox="0 0 520 520"><circle cx="260" cy="260" r="230" fill="none" stroke="var(--pend)" stroke-width="44"/>${seg(a,'var(--ok)',0)}${seg(b,'var(--parc)',a)}${seg(c,'var(--rech)',a+b)}</svg>
-   <div class="centro"><b>${a}%</b><span>entregado</span></div></div>
-   <div><div class="kpis">${k('Entregadas','var(--ok)',a,s.nEnt,s.ent)}${k('Parciales','var(--parc)',b,s.nParc,s.parc)}${k('Rechazadas','var(--rech)',c,s.nRech,s.rech)}${k('Pendientes','var(--pend)',pc(np,s.par),np,pend(s))}</div>
-    ${barra(s)}<div class="pie"><span>% sobre las facturas del día · el monto va bajo cada %</span></div>${estadoFlota()}</div></div>`;
+   <div class="centro"><b>${a}%</b><span>plata entregada</span><em><b>${af}%</b> facturas</em></div></div>
+   <div><div class="kpis">${k('Entregadas','var(--ok)',s.ent,s.nEnt)}${k('Parciales','var(--parc)',s.parc,s.nParc)}${k('Rechazadas','var(--rech)',s.rech,s.nRech)}${k('Pendientes','var(--pend)',pend(s),np)}</div>
+    ${barraM(s)}<div class="pie"><span>% grande sobre la plata del día · abajo el % de facturas</span></div>${estadoFlota()}</div></div>`;
+}
+const COL_NUL=['#E5484D','#F5A524','#8E6CEF','#12A594','#E93D82','#3E8BFF','#F76B15','#9BA1A6'];
+function motivos(){const g={};NUL.forEach(x=>{const k=String(x.m||'Sin motivo').trim()||'Sin motivo';g[k]=g[k]||{m:k,n:0,mon:0};g[k].n+=x.n;g[k].mon+=x.mon});
+  const L=Object.values(g).sort((a,b)=>b.mon-a.mon||b.n-a.n);if(L.length>8){const o=L.slice(7).reduce((a,x)=>({m:'Otros motivos',n:a.n+x.n,mon:a.mon+x.mon}),{n:0,mon:0});return L.slice(0,7).concat([o])}return L}
+function lamNulos(){
+  const L=motivos(),tn=L.reduce((a,x)=>a+x.n,0),tm=L.reduce((a,x)=>a+x.mon,0),s=total(),r=2*Math.PI*200;let off=0;
+  const arcs=L.map((x,i)=>{const v=tm?100*x.mon/tm:0,c=`<circle cx="260" cy="260" r="200" fill="none" stroke="${COL_NUL[i%8]}" stroke-width="90" stroke-dasharray="${r*v/100} ${r}" stroke-dashoffset="${-r*off/100}"/>`;off+=v;return c}).join('');
+  return `<h2>Nulos del día por motivo<small>${tn} facturas nulas · ${$(tm)} · ${pc(tm,s.monto)}% de la plata despachada</small></h2>
+  <div class="nul"><div class="anillo"><svg viewBox="0 0 520 520">${arcs}</svg><div class="centro"><b style="font-size:62px">${M(tm)}</b><span>${tn} facturas nulas</span></div></div>
+  <div class="ley2">${L.map((x,i)=>`<div class="mot" style="--c:${COL_NUL[i%8]}"><i></i><span>${esc(x.m)}</span><b>${pc(x.mon,tm)}%</b><em>${$(x.mon)}<br>${x.n} factura${x.n===1?'':'s'}</em></div>`).join('')}</div></div>`;
 }
 function franja(i,n){
   const s=total(),np=s.par-hechas(s);
@@ -167,13 +183,14 @@ const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;'
 /* ===== Rotación ===== */
 const DUR_RES=20000, DUR_CAM=12000;
 let idx=0,inicio=0,dur=DUR_RES;
-const nLam=()=>1+grupos.length;
+const conNul=()=>NUL.some(x=>x.n>0), off=()=>conNul()?2:1;
+const nLam=()=>off()+grupos.length;
 function pintar(){
   const L=document.getElementById('laminas');
   if(!cargado){L.innerHTML='<section class="lamina on"><div class="vacio"><b>Conectando con FEVAL GO…</b></div></section>';return}
   if(!T.length){L.innerHTML=`<section class="lamina on"><div class="vacio"><b>Sin despacho cargado</b><span>Todavía no hay camiones cargados en FEVAL GO para ${F?'ese día':'hoy'}. Esta pantalla se actualiza sola.</span></div></section>`;document.getElementById('puntos').innerHTML='';return}
   if(idx>=nLam())idx=0;
-  L.innerHTML=`<section class="lamina on">${idx===0?lamResumen():lamCam(grupos[idx-1],idx,grupos.length)}</section>`;
+  L.innerHTML=`<section class="lamina on">${idx===0?lamResumen():(idx===1&&conNul())?lamNulos():lamCam(grupos[idx-off()],idx,grupos.length)}</section>`;
   document.getElementById('puntos').innerHTML=Array.from({length:nLam()},(_,k)=>`<span class="punto ${k===idx?'on':''}"></span>`).join('');
 }
 function ir(k){const n=nLam();idx=((k%n)+n)%n;dur=idx===0?DUR_RES:DUR_CAM;inicio=Date.now();if(pausado)pausaEn=inicio;pintar()}
@@ -194,7 +211,7 @@ async function cargar(desdeClave){
     const d=r.r;
     if(!d||d.ok===false){if(/clave/i.test(d&&d.msg||'')){mem.set('');clave='';pedirClave(d.msg);return}throw new Error(d&&d.msg||'Sin datos')}
     mem.set(clave);document.getElementById('clave').classList.remove('on');document.getElementById('k').value='';
-    T=(d.cams||[]).filter(t=>TODOS||Number(t.v)<=FIJOS);grupos=[];for(let i=0;i<T.length;i+=3)grupos.push(T.slice(i,i+3));
+    T=(d.cams||[]).filter(t=>TODOS||Number(t.v)<=FIJOS);NUL=(d.motivos||[]).filter(x=>TODOS||Number(x.v)<=FIJOS);grupos=[];for(let i=0;i<T.length;i+=3)grupos.push(T.slice(i,i+3));
     fechaSrv=d.fecha;cargado=true;ultOk=Date.now();
     const [y,m,dd]=d.fecha.split('-').map(Number);
     document.getElementById('fecha').textContent=new Date(y,m-1,dd).toLocaleDateString('es-CL',{weekday:'long',day:'numeric',month:'long'});
