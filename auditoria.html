@@ -59,6 +59,11 @@ tbody tr.clic{cursor:pointer}
 tbody tr.clic:hover{background:#F5F8FF}
 tbody tr.sel{background:#EAF0FF}
 tfoot td{font-weight:650;background:#FAFBFD}
+.cob-filtros{display:flex;gap:8px;flex-wrap:wrap;padding:10px 14px;border-bottom:1px solid var(--linea);align-items:center}
+.cob-filtros button.act{background:var(--azul);color:#fff;border-color:var(--azul)}
+.cob-kpi{display:flex;gap:10px;flex-wrap:wrap;padding:10px 14px}.cob-kpi div{background:#F7F9FC;border:1px solid var(--linea);border-radius:10px;padding:8px 12px;min-width:150px}.cob-kpi b{display:block;font-size:20px}.cob-kpi .rojo{border-color:#F0B8B3;background:#FDF0EF}.cob-kpi .rojo b{color:var(--mal)}
+tr.cob-viejo td{background:#FDF3F2}
+.cob-carga{padding:10px 14px;border-bottom:1px solid var(--linea);display:flex;gap:10px;flex-wrap:wrap;align-items:center;font-size:13px}
 .marca{display:inline-block;padding:1px 8px;border-radius:99px;font-size:12px;font-weight:600;white-space:nowrap}
 .marca.ok{background:var(--okf);color:var(--ok)}.marca.mal{background:var(--malf);color:var(--mal)}.marca.ojo{background:var(--ojof);color:var(--ojo)}.marca.gris{background:#EEF1F6;color:var(--gris)}
 .pestanas{display:flex;gap:4px;padding:8px 10px 0;border-bottom:1px solid var(--linea);flex-wrap:wrap}
@@ -138,11 +143,13 @@ body.inf #informe .noimp{margin-bottom:14px;display:flex;gap:10px}
     <button id="btnRefrescar">Actualizar</button>
     <span class="yo" id="copia" style="text-align:left"></span>
     <span class="esp"></span>
+    <button id="btnCob" class="oculto">Cobranza Disvet</button>
     <button id="btnAccesos" class="oculto">Accesos</button>
     <span class="yo" id="yo"></span>
     <button id="btnSalir">Salir</button>
   </header>
   <main>
+    <div id="cobranza" class="panel oculto"></div>
     <div id="accesos" class="panel oculto"></div>
     <div id="panelDia" class="panel"></div>
     <div class="tiras" id="tiras"></div>
@@ -161,6 +168,7 @@ body.inf #informe .noimp{margin-bottom:14px;display:flex;gap:10px}
 
 <div id="informe"></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js" defer></script>
 <script>
 'use strict';
 const SB = supabase.createClient('https://bvjkwvbxggrxmmwvazbn.supabase.co', 'sb_publishable_dHBIpGxfO0Jak4IrLqJ-6A_FFjmue_x');
@@ -227,6 +235,7 @@ async function iniciar() {
   $('entrada').classList.add('oculto'); $('app').classList.remove('oculto');
   $('yo').innerHTML = esc(YO.nombre) + '<br>' + esc(CARGOS[YO.cargo] || YO.cargo) + (YO.master ? ' · máster' : YO.admin ? ' · administrador' : '');
   $('btnAccesos').classList.toggle('oculto', !YO.master);
+  $('btnCob').classList.toggle('oculto', !(YO.admin || YO.master || ['auditoria','oficina','gerencia','supervisor'].includes(YO.cargo)));
   const fechas = await rpc('aud_fechas'); FECHAS = fechas;
   $('selFecha').innerHTML = fechas.map(f => '<option value="' + esc(f.fecha) + '">' + (f.prueba ? 'PRUEBA · camión para practicar' : esc(f.fecha.split('-').reverse().join('-')) + ' · ' + f.camiones + ' camiones') + '</option>').join('');
   if (YO.cargo === 'bodega') PEST = 'dev';
@@ -809,6 +818,106 @@ function verLiqDoc(l) {
     ((l.motivo_ajuste || l.observacion) ? '<p style="font-size:11px">' + (l.ajuste_de ? 'Motivo del ajuste: ' : 'Observación: ') + esc(l.motivo_ajuste || l.observacion) + '</p>' : '') + '</td>' +
     '<td style="vertical-align:bottom;text-align:center;font-size:11px">______________________<br>Firma Transportista</td><td style="vertical-align:bottom;text-align:center;font-size:11px">______________________<br>Firma Auditoría</td></tr></table></div>';
   document.body.classList.add('inf'); window.scrollTo(0, 0);
+}
+
+
+/* Cobranza Disvet: lo cobrado en la calle (FEVAL GO) que hay que aplicar en la caja de Disvet.
+   Si no se aplica, Disvet bloquea al cliente por "factura pendiente" y su pedido no se factura. */
+let CB = { filas: [], info: null, vista: 'pend', dias: 14, msg: '', busca: '' };
+$('btnCob').onclick = async () => {
+  const p = $('cobranza');
+  if (!p.classList.contains('oculto')) { p.classList.add('oculto'); return; }
+  p.classList.remove('oculto'); await cargarCob(); p.scrollIntoView({ behavior: 'smooth', block: 'start' });
+};
+async function cargarCob(msg) {
+  CB.msg = msg || ''; $('cobranza').innerHTML = '<h2>Cobranza Disvet</h2><p class="nota" style="padding:14px">Cargando…</p>';
+  const hasta = hoyCL(), d = new Date(hasta + 'T12:00:00'); d.setDate(d.getDate() - CB.dias);
+  try {
+    const [f, i] = await Promise.all([rpc('cob_lista', { p_desde: d.toLocaleDateString('sv-SE'), p_hasta: hasta }), rpc('cob_info')]);
+    CB.filas = f || []; CB.info = i || {};
+  } catch (e) { CB.filas = []; CB.info = {}; CB.msg = 'No se pudo cargar: ' + (e.message || e); }
+  pintarCob();
+}
+const cobPend = r => !r.aplicado && (CB.info && CB.info.facturas ? num(r.saldo_disvet) > 0 : true);
+function pintarCob() {
+  const I = CB.info || {}, hay = num(I.facturas) > 0, puede = YO && (YO.admin || YO.master || ['auditoria', 'oficina'].includes(YO.cargo));
+  const P = CB.filas.filter(cobPend), A = CB.filas.filter(r => !cobPend(r));
+  const viejos = P.filter(r => num(r.dias) >= 5), plataP = P.reduce((a, r) => a + num(hay ? r.saldo_disvet : r.a_cobrar), 0);
+  let L = CB.vista === 'pend' ? P : CB.vista === 'ok' ? A : CB.filas;
+  const q = CB.busca.trim().toLowerCase();
+  if (q) L = L.filter(r => [r.cliente, r.razon, r.rut, r.folios, r.chofer, r.ops].join(' ').toLowerCase().includes(q));
+  const carga = hay ? 'Partidas abiertas de Disvet cargadas el <b>' + esc(new Date(I.cargado_en).toLocaleString('es-CL', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })) + '</b>' + (I.por ? ' por ' + esc(I.por) : '') + ' · ' + num(I.facturas).toLocaleString('es-CL') + ' facturas abiertas'
+    : '<b style="color:var(--mal)">Todavía no se cargan las Partidas Abiertas de Disvet.</b> Sin eso la lista muestra todo lo cobrado, no solo lo que Disvet ve impago.';
+  let h = '<h2>Cobranza Disvet <span class="nota" style="padding:0;font-weight:400">lo que los choferes cobraron y Disvet todavía ve impago</span><span class="esp"></span><button class="lnk" id="cobCerrar">Cerrar</button></h2>' +
+    '<div class="cob-carga"><span>' + carga + '</span><span class="esp"></span>' + (puede ? '<label style="cursor:pointer;font-weight:600;border:1px solid var(--azul);color:var(--azul);border-radius:8px;padding:7px 12px">Subir Partidas Abiertas (Excel)<input type="file" id="cobArch" accept=".xlsx,.xls,.csv" style="display:none"></label>' : '') + '</div>' +
+    (puede ? '<p class="nota" style="padding:6px 14px 0">En Disvet: Caja y Cobranza → Partidas Abiertas → Generar, sin filtros. Sube ese archivo aquí una vez al día, antes de aplicar los pagos.</p>' : '') +
+    (CB.msg ? '<p class="nota" style="padding:8px 14px;color:' + (/^No /.test(CB.msg) ? 'var(--mal)' : 'var(--ok)') + '">' + esc(CB.msg) + '</p>' : '') +
+    '<div class="cob-kpi"><div><span class="nota" style="padding:0">Por aplicar en Disvet</span><b>' + P.length + '</b>' + plata(plataP) + '</div><div class="' + (viejos.length ? 'rojo' : '') + '"><span class="nota" style="padding:0">Con 5 días o más</span><b>' + viejos.length + '</b>Disvet ya bloquea o está por bloquear</div><div><span class="nota" style="padding:0">Ya aplicadas o cerradas</span><b>' + A.length + '</b>últimos ' + CB.dias + ' días</div></div>' +
+    '<div class="cob-filtros"><button data-cbv="pend"' + (CB.vista === 'pend' ? ' class="act"' : '') + '>Por aplicar (' + P.length + ')</button><button data-cbv="ok"' + (CB.vista === 'ok' ? ' class="act"' : '') + '>Aplicadas (' + A.length + ')</button><button data-cbv="todo"' + (CB.vista === 'todo' ? ' class="act"' : '') + '>Todo (' + CB.filas.length + ')</button>' +
+    '<select id="cobDias" aria-label="Días hacia atrás" style="width:auto;flex:0 0 auto">' + [7, 14, 30].map(n => '<option value="' + n + '"' + (n === CB.dias ? ' selected' : '') + '>Últimos ' + n + ' días</option>').join('') + '</select>' +
+    '<input id="cobBusca" type="search" placeholder="Buscar cliente, RUT, factura, chofer" value="' + esc(CB.busca) + '" style="flex:1 1 220px;width:auto;min-width:200px;padding:7px 10px;border:1px solid var(--linea);border-radius:8px;font:inherit"></div>';
+  h += '<div class="rueda"><table><thead><tr><th class="n">Días</th><th>Reparto</th><th>Cliente</th><th>Facturas</th><th class="n">Saldo Disvet</th><th class="n">Efectivo</th><th class="n">Transferencia</th><th class="n">Cheque</th><th>Liquidación</th><th></th></tr></thead><tbody>' +
+    (L.length ? L.map(r => {
+      const ab = String(r.abiertas || '').split(', ').filter(Boolean);
+      const fol = String(r.folios || '').split(', ').filter(Boolean).map(f => ab.includes(f) ? '<b>' + esc(f) + '</b>' : '<span style="color:var(--gris)">' + esc(f) + '</span>').join(', ');
+      const acc = r.aplicado ? marca('aplicado', 'ok') + '<br><span class="nota" style="padding:0">' + esc(r.aplicado_por || '') + ' · ' + esc(fDia(String(r.aplicado).slice(0, 10))) + '</span>' + (puede ? ' <button class="lnk" data-cbq="' + r.entrega + '">quitar</button>' : '')
+        : (puede ? '<button data-cbm="' + r.entrega + '" style="font-weight:600;border-color:var(--ok);color:var(--ok)">Ya lo apliqué en Disvet</button>' : marca('por aplicar', 'ojo'));
+      return '<tr' + (!r.aplicado && cobPend(r) && num(r.dias) >= 5 ? ' class="cob-viejo"' : '') + '><td class="n"><b>' + esc(r.dias) + '</b></td><td>' + esc(fDia(r.fecha)) + '<br><span class="nota" style="padding:0">C' + esc(r.camion) + ' · ' + esc(r.chofer || '') + '</span></td>' +
+        '<td class="ancho"><b>' + esc(r.cliente || '') + '</b><br><span class="nota" style="padding:0">' + esc(r.rut || '') + (r.estado === 'parcial' ? ' · parcial' : '') + '</span></td><td>' + fol + '</td>' +
+        '<td class="n">' + (hay ? (num(r.saldo_disvet) ? '<b>' + plata(r.saldo_disvet) + '</b>' : marca('cerrada', 'ok')) : '—') + '</td>' +
+        '<td class="n">' + (num(r.ef) ? plata(r.ef) : '') + '</td><td class="n">' + (num(r.tr) ? plata(r.tr) + (r.ops ? '<br><span class="nota" style="padding:0">op. ' + esc(r.ops) + '</span>' : '') : '') + (r.comp ? '<br>' + fotoLink(r.comp, 'comprobante') : '') + '</td>' +
+        '<td class="n">' + (num(r.ch) ? plata(r.ch) + '<br><span class="nota" style="padding:0">' + esc(r.chq ? 'N° ' + r.chq : '') + (r.fch ? ' · ' + esc(fDia(r.fch)) : '') + '</span>' : '') + '</td>' +
+        '<td>' + (r.liq === 'cerrada' ? marca('cerrada', 'ok') : marca('abierta', 'gris')) + '</td><td>' + acc + '</td></tr>';
+    }).join('') : '<tr><td colspan="10" class="nota" style="padding:16px">' + (CB.vista === 'pend' ? 'No hay pagos por aplicar en Disvet.' : 'No hay filas.') + '</td></tr>') + '</tbody></table></div>';
+  $('cobranza').innerHTML = h;
+}
+$('cobranza').addEventListener('click', async ev => {
+  const t = ev.target;
+  if (t.id === 'cobCerrar') { $('cobranza').classList.add('oculto'); return; }
+  const v = t.closest('[data-cbv]'); if (v) { CB.vista = v.dataset.cbv; pintarCob(); return; }
+  const m = t.closest('[data-cbm],[data-cbq]');
+  if (m) {
+    m.disabled = true; const id = Number(m.dataset.cbm || m.dataset.cbq), on = !!m.dataset.cbm;
+    try { await rpc('cob_marcar', { p_entrega: id, p_aplicado: on }); const r = CB.filas.find(x => x.entrega === id); if (r) { r.aplicado = on ? new Date().toISOString() : null; r.aplicado_por = on ? YO.nombre : null; } CB.msg = ''; }
+    catch (e) { CB.msg = 'No se pudo guardar: ' + (e.message || e); }
+    pintarCob(); return;
+  }
+});
+$('cobranza').addEventListener('input', ev => { if (ev.target.id === 'cobBusca') { CB.busca = ev.target.value; const pos = ev.target.selectionStart; pintarCob(); const b = $('cobBusca'); b.focus(); b.setSelectionRange(pos, pos); } });
+$('cobranza').addEventListener('change', async ev => {
+  if (ev.target.id === 'cobDias') { CB.dias = Number(ev.target.value); await cargarCob(); return; }
+  if (ev.target.id === 'cobArch' && ev.target.files[0]) {
+    try { const filas = await leerPartidas(ev.target.files[0]); const r = await rpc('cob_cargar_abiertas', { p_filas: filas }); await cargarCob('Listo: se cargaron ' + r.facturas + ' facturas abiertas de Disvet.'); }
+    catch (e) { await cargarCob('No se cargó el archivo: ' + (e.message || e)); }
+  }
+});
+/* Lee el Excel o CSV de Partidas Abiertas de Disvet. Busca la fila de títulos y toma solo las facturas. */
+async function leerPartidas(file) {
+  if (!window.XLSX) throw new Error('falta la librería para leer Excel; recarga la página e intenta de nuevo');
+  const wb = XLSX.read(await file.arrayBuffer(), { type: 'array', cellDates: true });
+  const A = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { header: 1, raw: true, defval: '' });
+  const norm = x => String(x || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]/g, '');
+  let hi = -1, H = [];
+  for (let i = 0; i < Math.min(A.length, 30); i++) { const r = A[i].map(norm); if (r.some(c => c.includes('saldo')) && r.some(c => c.includes('doc') || c.includes('folio'))) { hi = i; H = r; break; } }
+  if (hi < 0) throw new Error('no encontré la fila de títulos (con "Saldo" y "Docto"). ¿Es el informe de Partidas Abiertas?');
+  const col = (...pr) => H.findIndex(c => pr.some(p => p(c)));
+  const cFol = col(c => /^(n|no|num|numero)?docto?$/.test(c) || c === 'numdocto' || c === 'ndocto' || c === 'folio' || ((c.includes('docto') || c.includes('documento')) && !c.includes('tipo') && !c.includes('orig'))),
+    cTipo = col(c => c.includes('tipo') && c.includes('doc')), cSaldo = col(c => c === 'saldo' || c.startsWith('saldo')),
+    cRut = col(c => c.includes('rut')), cCli = col(c => (c.includes('nombre') || c.includes('cliente') || c.includes('razon')) && !c.includes('rut')),
+    cTot = col(c => c === 'total' || c.includes('monto')), cEm = col(c => c.includes('emision')), cVe = col(c => c.includes('venc')),
+    cTr = col(c => c.includes('tramo')), cVen = col(c => c.includes('territ') || c.includes('vendedor'));
+  if (cFol < 0 || cSaldo < 0) throw new Error('no encontré las columnas de N° documento y Saldo');
+  const fecha = v => v instanceof Date ? v.toLocaleDateString('sv-SE') : (/^\d{8}$/.test(String(v)) ? String(v).replace(/(\d{4})(\d{2})(\d{2})/, '$1-$2-$3') : (/^\d{1,2}[-\/]\d{1,2}[-\/]\d{4}$/.test(String(v)) ? String(v).split(/[-\/]/).reverse().map(x => x.padStart(2, '0')).join('-') : ''));
+  const n = v => typeof v === 'number' ? v : Number(String(v || '').replace(/\$|\s|\./g, '').replace(',', '.')) || 0;
+  const out = [];
+  for (let i = hi + 1; i < A.length; i++) {
+    const r = A[i], fol = String(r[cFol] || '').replace(/\D/g, ''), tipo = cTipo >= 0 ? String(r[cTipo] || '').toUpperCase() : 'FACT';
+    if (!fol || !/FACT|FAC|33/.test(tipo)) continue;
+    out.push({ folio: fol, saldo: n(r[cSaldo]), total: cTot >= 0 ? n(r[cTot]) : null, rut: cRut >= 0 ? String(r[cRut]).trim() : '', cliente: cCli >= 0 ? String(r[cCli]).trim() : '',
+      emision: cEm >= 0 ? fecha(r[cEm]) : '', vence: cVe >= 0 ? fecha(r[cVe]) : '', tramo: cTr >= 0 ? String(r[cTr]).trim() : '', vendedor: cVen >= 0 ? String(r[cVen]).trim() : '' });
+  }
+  if (!out.length) throw new Error('el archivo no trae facturas');
+  return out;
 }
 
 /* Accesos: solo máster */
