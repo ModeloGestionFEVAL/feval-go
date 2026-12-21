@@ -145,7 +145,7 @@ function lamResumen(){
 function franja(i,n){
   const s=total(),np=s.par-hechas(s);
   const seg=(col,txt,nf,mon,g)=>`<div class="seg${g?' gr':''}" style="--c:${col}"><div class="et"><i></i>${txt}</div>
-    <div class="dos"><div><span class="l">% facturas</span><b>${pc(nf,s.par)}%</b><em>${nf.toLocaleString('es-CL')} facturas</em></div><div><span class="l">% plata</span><b>${pc(mon,s.monto)}%</b><em>${M(mon)}</em></div></div></div>`;
+    <div class="dos"><div><span class="l">% plata</span><b>${pc(mon,s.monto)}%</b><em>${M(mon)}</em></div><div><span class="l">% facturas</span><b>${pc(nf,s.par)}%</b><em>${nf.toLocaleString('es-CL')} facturas</em></div></div></div>`;
   return `<div class="franja">${seg('var(--ok)','Entregado',s.nEnt,s.ent,1)}${seg('var(--parc)','Parciales',s.nParc,s.parc)}${seg('var(--rech)','Rechazadas',s.nRech,s.rech)}${seg('var(--pend)','Pendientes',np,pend(s))}
    <span class="der">Total del día <b>${M(s.monto)}</b><small>con IVA · ${s.par} facturas · ${hechas(s)} registradas</small></span></div>`;
 }
