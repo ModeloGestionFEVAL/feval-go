@@ -275,6 +275,9 @@ label{display:block;font-weight:650;margin-top:14px;font-size:14px}
 .bloq{border:1px solid #E9B3AE;background:#FDECEA;color:#7A2018;border-radius:12px;padding:12px;margin:10px 0;font-size:14px;line-height:1.4}
 .bloq label{color:inherit}.aut{border-left:4px solid #D98E04}.aut .ac{display:flex;gap:8px;margin-top:10px}.aut .ac .btn{margin:0;flex:1}
 
+.nloc{margin-top:8px;padding:8px 10px;border-radius:10px;background:#E8F0FB;color:#123B6D;font-size:14px;line-height:1.35}.nloc .mini{color:#40597F;margin-top:2px}
+.ubic-b{padding:10px;margin-top:10px}.ub-op{display:grid;gap:6px;margin-top:6px}.ub-op .btn{margin:0;text-align:left}.ub-op .btn.sel{background:#123B6D;color:#fff;border-color:#123B6D}
+.ub-alerta{background:#FDECEA;color:#9B2A20;border-radius:10px;padding:8px 10px;font-weight:700;font-size:13px;margin-top:8px}.ub-ok{background:#E7F6EE;color:#17603A;border-radius:10px;padding:6px 10px;font-size:13px;margin-top:8px}
 .fotob{display:flex;gap:8px}.fotob .btn{flex:1;margin:4px 0;text-align:center;cursor:pointer}.fotoin{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}
 
 .dep{display:flex;justify-content:space-between;gap:8px;border-top:1px solid var(--linea);padding:10px 0;font-size:14px}.lnk{background:none;border:0;color:#9B2A20;font-weight:700;padding:4px 0;cursor:pointer}.depf{border-top:1px solid var(--linea);margin-top:8px;padding-top:4px}
@@ -1013,6 +1016,7 @@ function tarjeta(p, conBoton){
     <div class="dir">📍 ${esc(p.Direccion)}, ${esc(p.Comuna)}</div>
     ${p.Referencia ? `<div class="ref">Referencia: ${esc(p.Referencia)}</div>` : ''}
     ${p.Obs ? `<div class="ref" style="color:#8A5A00">⚠ ${esc(p.Obs)}</div>` : ''}
+    ${notaLocalHTML(p)}
     <div class="chips">${chips.join('')}</div>
     <div class="mini" style="margin-top:8px">${nDocs(p) > 1 ? (p.docs[0].tipo === 'Pedido' ? 'Pedidos ' : 'Facturas ') : (p.docs && p.docs[0] && p.docs[0].tipo === 'Factura' ? 'Factura ' : 'Pedido ')}${esc(p.Pedido)}${p.RUT ? ' · RUT ' + esc(p.RUT) : ''}${p.Vendedor ? ' · Vendedor ' + esc(p.Territorio) + ' ' + esc(p.Vendedor) : ''}</div>
     ${docsHTML(p)}
@@ -1027,11 +1031,13 @@ function tarjeta(p, conBoton){
       <a class="acc ${tel?'':'off'}" target="_blank" href="${tel ? 'https://wa.me/' + tel : '#'}"><b>💬</b>Cliente</a>
       <a class="acc ${p.VendTel?'':'off'}" target="_blank" href="${waVend(p) || '#'}"><b>🧑‍💼</b>Vendedor</a>
     </div>
+    ${conBoton && !S.soloLectura && !S.ayuda ? `<button class="btn sec ubic-b" data-ubic="${p.Parada}">📍 Corregir ubicación</button>` : ''}
     ${conBoton && !S.soloLectura ? `<button class="btn" data-reg="${p.Parada}">${p.estado === 'PENDIENTE' ? 'Registrar entrega' : 'Cambiar registro'}</button>` : ''}
   </div>`;
 }
 function enlazarRegistro(root){
   (root || document).querySelectorAll('[data-reg]').forEach(b => b.onclick = () => abrirRegistro(+b.dataset.reg));
+  (root || document).querySelectorAll('[data-ubic]').forEach(b => b.onclick = () => abrirUbic(+b.dataset.ubic));
 }
 function pintarSiguiente(){
   const PO = pendOrden(), sig = PO[0];
@@ -1117,6 +1123,72 @@ function verParada(n){
   document.body.appendChild(m);
   m.querySelector('#cerrar').onclick = () => m.remove();
   m.querySelectorAll('[data-reg]').forEach(b => b.onclick = () => { m.remove(); abrirRegistro(+b.dataset.reg); });
+  m.querySelectorAll('[data-ubic]').forEach(b => b.onclick = () => { m.remove(); abrirUbic(+b.dataset.ubic); });
+}
+/* ======================= v108: Corregir ubicación (chofer) =======================
+   Guarda el GPS del teléfono como nuevo punto del local, una nota fija y la foto de la fachada.
+   No cambia la entrega de hoy: rige desde el próximo despacho. A más de 300 m o si el cliente se cambió, la aprueba un supervisor. */
+function notaLocalHTML(p){
+  if (!p.notaLocal && !p.ubicCorr) return '';
+  return `<div class="nloc">${p.notaLocal ? `📌 <b>Nota del local:</b> ${esc(p.notaLocal)}` : '📍 Ubicación corregida'}${p.ubicCorr ? `<div class="mini">Ubicación corregida por ${esc(p.ubicCorr)}</div>` : ''}</div>`;
+}
+const UBIC_TIPOS = [['PIN','El pin está en otro lugar'],['ENTRADA','La entrada es por otra calle'],['CAMBIO','El cliente se cambió de local']];
+let U = null;
+function abrirUbic(n){
+  const p = S.paradas.find(x => x.Parada === n); if (!p) return;
+  iniciarGPS();
+  U = { p, tipo: '', foto: '' };
+  const m = document.createElement('div'); m.className = 'modal';
+  m.innerHTML = `<div class="hoja"><div class="asa"></div>
+    <div class="cliente" style="font-size:19px">Corregir ubicación</div>
+    <div class="mini">Parada ${p.Parada} · ${esc(p.Fantasia || p.Cliente)}</div>
+    <div class="val" id="ugps" style="background:#EEF2F7;color:#123B6D;text-align:left"></div>
+    <label style="margin-top:12px">¿Qué pasa con la ubicación?</label>
+    <div class="ub-op">${UBIC_TIPOS.map(t => `<button type="button" class="btn sec" data-ut="${t[0]}">${t[1]}</button>`).join('')}</div>
+    <label style="margin-top:12px">Nota fija del local <span class="mini">(la verán todos los choferes)</span></label>
+    <textarea id="unota" rows="2" maxlength="300" placeholder="Ej: portón verde al lado de la botillería, tocar el timbre de arriba">${esc(p.notaLocal || '')}</textarea>
+    <label style="margin-top:12px">Foto de la fachada (obligatoria)</label>
+    ${fotoBtns('ufoto')}<div id="uprev"></div>
+    <div class="mini" id="uinfo" style="margin-top:10px"></div>
+    <div class="err" id="uerr" style="color:var(--no);font-weight:700;margin-top:8px"></div>
+    <button class="btn" id="ugo" style="margin-top:8px">Guardar ubicación nueva</button>
+    <button class="btn sec" id="ucerrar">Cancelar</button></div>`;
+  document.body.appendChild(m);
+  const cerrar = () => { clearInterval(U && U.t); m.remove(); U = null; };
+  m.onclick = e => { if (e.target === m) cerrar(); };
+  m.querySelector('#ucerrar').onclick = cerrar;
+  m.querySelectorAll('[data-ut]').forEach(b => b.onclick = () => { U.tipo = b.dataset.ut; m.querySelectorAll('[data-ut]').forEach(x => x.classList.toggle('sel', x === b)); pintaUbic(); });
+  ['#ufoto','#ufotog'].forEach(k => { const i = m.querySelector(k); if (i) i.onchange = e => { const f = e.target.files[0]; if (!f) return; const tenia = R; R = R || {}; comprimir(f, '_ufoto', '#uprev', () => { if (U) U.foto = R._ufoto; delete R._ufoto; if (!tenia) R = null; }); }; });
+  m.querySelector('#ugo').onclick = guardarUbic;
+  U.t = setInterval(pintaUbic, 1500); pintaUbic();
+}
+function pintaUbic(){
+  if (!U || !$('#ugps')) return;
+  const p = U.p, pos = S.pos && Date.now() - S.pos.t < 60000 ? S.pos : null;
+  const d = pos && geoOk(p) ? distM(pos.lat, pos.lng, p.Lat, p.Lng) : null;
+  U.d = d;
+  $('#ugps').innerHTML = !pos ? '⏳ Buscando tu ubicación GPS… (activa la ubicación del teléfono)'
+    : `<b>${d != null ? 'Estás a ' + fmtDist(d) + ' de donde marca el pin' : 'Esta parada no tiene pin: se guarda tu punto'}</b><div class="mini" style="color:#123B6D">GPS con precisión de ${Math.round(pos.acc)} m · se guarda tu punto actual${pos.acc > 60 ? ' · <b style="color:#9B2A20">señal débil: espera unos segundos o sal a la calle</b>' : ''}</div>`;
+  const sup = U.tipo === 'CAMBIO' || d == null || d > 300;
+  $('#uinfo').innerHTML = `Rige desde el <b>próximo despacho</b>; la entrega de hoy no cambia.${U.tipo ? (sup ? ' Como ' + (U.tipo === 'CAMBIO' ? 'el cliente se cambió de local' : 'son más de 300 m') + ', <b>la aprueba un supervisor</b>.' : ' Son menos de 300 m: queda guardada al tiro.') : ''}`;
+}
+async function guardarUbic(){
+  if (!U) return;
+  const err = t => { $('#uerr').textContent = t; };
+  const pos = S.pos && Date.now() - S.pos.t < 60000 ? S.pos : null;
+  if (!U.tipo) return err('Elige qué pasa con la ubicación.');
+  if (!pos) return err('Todavía no tengo tu GPS. Activa la ubicación y espera unos segundos.');
+  if (pos.acc > 150) return err('La señal GPS está muy débil (' + Math.round(pos.acc) + ' m). Espera unos segundos o sal a la calle.');
+  if (!U.foto) return err('Saca la foto de la fachada: es obligatoria.');
+  const b = $('#ugo'); b.disabled = true; b.textContent = 'Guardando…'; err('');
+  const p = U.p, nota = $('#unota').value.trim();
+  try {
+    const r = await api('apiCorregirUbic', { id: 'U' + Date.now() + Math.random().toString(36).slice(2, 6), pin: S.pin, fecha: S.fecha, vehiculo: S.vehiculo, parada: p.Parada,
+      conductor: S.conductor || '', tipo: U.tipo, lat: pos.lat, lng: pos.lng, acc: pos.acc, nota, foto: U.foto });
+    if (!r || !r.ok) { b.disabled = false; b.textContent = 'Guardar ubicación nueva'; return err((r && r.msg) || 'No se pudo guardar'); }
+    toast(r.estado === 'APLICADA' ? '✓ Ubicación guardada: rige desde el próximo despacho' : '✓ Enviada: un supervisor la aprueba y rige desde el próximo despacho', 4500);
+    clearInterval(U.t); document.querySelectorAll('.modal').forEach(x => { if (x.querySelector('#ugo')) x.remove(); }); U = null;
+  } catch (e) { b.disabled = false; b.textContent = 'Guardar ubicación nueva'; err(/no permitida/i.test(e.message) ? 'Esta función todavía no está activa en el servidor.' : 'Sin señal: intenta de nuevo en un momento.'); }
 }
 
 /* ======================= v49: Carga (beta) — Valida tu pedido y arma por factura =======================
@@ -2502,6 +2574,7 @@ async function verSeguimiento(fecha, cache){
     <select id="sfecha">${fechas.slice().reverse().map(f => `<option value="${f}" ${f===S.fecha?'selected':''}>${esc(fechaLarga(f))}</option>`).join('')}</select>
     <div style="height:10px"></div>
     ${autBloque(r.aut || [])}
+    <div id="ubicbox">${S.ubicL ? ubicBloque(S.ubicL) : ''}</div>
     ${S.segTab === 'ef' && r.topeEf != null ? (efectivoBloque(r) || '<div class="vacio">Todavía no hay efectivo cobrado en la calle.</div>') : `
     ${r.buscar ? '<button class="btn" id="bpanel" style="width:100%;margin-bottom:8px">🗂️ Panel del día · choferes, alertas y cierre de ayer</button>' : ''}${r.buscar ? '<button class="btn sec" id="bbuscar" style="width:100%;margin-bottom:12px">🔎 Buscar factura (recorrido, camión y estado)</button>' : ''}
     ${r.vehiculos.length ? avanceSeg(tot) : ''}
@@ -2533,7 +2606,44 @@ async function verSeguimiento(fecha, cache){
   document.querySelectorAll('[data-vv]').forEach(b => b.onclick = () => { clearInterval(timerSeg); S.soloLectura = true; S.vehiculo = +b.dataset.vv;
     S.condSeg = (vv => vv && !vv.asignado ? vv.conductor || '' : '')((r.vehiculos || []).find(v => v.vehiculo == S.vehiculo)); S.tab = 'lista'; cargarRuta(); });
   clearInterval(timerSeg); timerSeg = setInterval(() => { if (S.rol === 'sup' && !S.soloLectura && !document.querySelector('.modal')) verSeguimiento(); }, 60000);
+  cargarUbicSup();
 }
+/* v108: ubicaciones corregidas por los choferes (más de 300 m o cliente que se cambió: esperan aprobación) */
+async function cargarUbicSup(){
+  try { const r = await apiBase('apiUbicLista', S.pin, 7); if (!r || !r.ok) return; S.ubicL = r.L || []; const bx = $('#ubicbox'); if (bx) bx.innerHTML = ubicBloque(S.ubicL); } catch (e) {}
+}
+function ubicBloque(L){
+  if (!L || !L.length) return '';
+  const pend = L.filter(a => a.estado === 'PENDIENTE'), res = L.filter(a => a.estado !== 'PENDIENTE');
+  const nom = ls.get('rep_supnom', '');
+  const ver = (la, lo) => la && lo ? 'https://maps.google.com/?q=' + la + ',' + lo : '';
+  const tarj = a => `<div class="card aut"><div class="etq">Camión ${a.veh} · Parada ${a.par} · ${esc(a.reg)} · ${esc(a.cond || '')}</div>
+    <div class="cliente" style="font-size:16px">${esc(a.cli)}</div><div class="mini">${esc(a.dir || '')}${a.rut ? ' · RUT ' + esc(a.rut) : ''}</div>
+    <div class="mini" style="margin-top:6px"><b>${esc(a.tipo)}</b> · ${a.dist != null ? 'a <b>' + fmtDist(a.dist) + '</b> del pin' : 'sin pin para comparar'}${a.acc ? ' · GPS ±' + esc(a.acc) + ' m' : ''}</div>
+    ${a.nota ? `<div class="mini" style="margin-top:6px">“${esc(a.nota)}”</div>` : ''}
+    <div class="mini" style="margin-top:6px">${a.foto ? `<a href="${esc(a.foto)}" target="_blank">foto fachada</a> · ` : ''}${ver(a.laA, a.loA) ? `<a href="${ver(a.laA, a.loA)}" target="_blank">pin antiguo</a> · ` : ''}<a href="${ver(a.la, a.lo)}" target="_blank">punto nuevo</a></div>
+    ${a.alerta ? `<div class="ub-alerta">⚠ La corrigió lejos del pin y después registró No entregado${a.ent && a.ent.mot ? ' (' + esc(a.ent.mot) + ')' : ''}. Revísalo con el vendedor antes de aprobar.</div>`
+      : a.ent && a.ent.d != null && a.ent.est !== 'NO_ENTREGADO' ? `<div class="ub-ok">✓ Registró la entrega a ${fmtDist(a.ent.d)} del punto nuevo</div>` : ''}
+    ${a.estado === 'PENDIENTE' ? `<div class="ac"><button class="btn sec" data-ubr="${esc(a.id)}" data-ok="0" style="color:#9B2A20">✖ Rechazar</button><button class="btn" data-ubr="${esc(a.id)}" data-ok="1">✅ Aprobar</button></div>` : ''}</div>`;
+  return `<div class="av" style="border:2px solid ${pend.length ? '#D98E04' : 'transparent'}"><div class="lb">📍 Ubicaciones corregidas ${pend.length ? '· ' + pend.length + ' por aprobar' : '· sin pendientes'}</div>
+    <div class="mini" style="color:inherit;opacity:.85">Menos de 300 m: entra sola. Más de 300 m o cliente que se cambió: espera tu aprobación. Al aprobar se actualiza FEVAL GO, la Maestra y la base nueva, desde el próximo despacho.</div>
+    ${pend.length && !$('#autpor') ? `<label style="margin-top:8px">Tu nombre (queda registrado al aprobar o rechazar)</label><input id="autpor" value="${esc(nom)}" placeholder="Ej: Miguel Barrera">` : ''}</div>
+    ${pend.map(tarj).join('')}
+    ${res.length ? `<details class="mini" style="margin:-4px 0 12px 4px"><summary>Últimas resueltas (${res.length})</summary>${res.slice(0, 20).map(a => `C${a.veh}-P${a.par} ${esc(a.cli)} ${a.estado === 'RECHAZADA' ? '✖' : '✅'} ${esc(a.por || '')}${a.dist != null ? ' · ' + fmtDist(a.dist) : ''}`).join('<br>')}</details>` : ''}`;
+}
+document.addEventListener('click', async e => {
+  const b = e.target.closest && e.target.closest('[data-ubr]'); if (!b) return;
+  const por = ls.get('rep_supnom', '');
+  if (!por) { toast('Escribe tu nombre arriba antes de aprobar o rechazar'); const i = $('#autpor'); if (i) i.focus(); return; }
+  const ok = b.dataset.ok === '1';
+  b.closest('.ac').querySelectorAll('button').forEach(x => x.disabled = true); b.textContent = ok ? 'Aprobando…' : 'Rechazando…';
+  try {
+    const r = await api('apiUbicResolver', S.pin, b.dataset.ubr, ok, por, '');
+    if (!r || !r.ok) toast((r && r.msg) || 'No se pudo', 4000);
+    else toast(ok ? '✓ Aprobada: rige desde el próximo despacho' : 'Rechazada: se mantiene el pin anterior', 4000);
+  } catch (er) { toast('Sin conexión'); }
+  cargarUbicSup();
+});
 
 /* ======================= v6: Devoluciones (validar lo que vuelve en el camión) ======================= */
 /* v68: número de ruta Disvet, el que sale impreso en la factura (columna CodRuta de REP_PARADAS) */
