@@ -357,7 +357,7 @@ function alertasCierre(rows, fecha) {
 function tarjeta(a) {
   if (!a.it.length) return '';
   return '<div class="al ' + a.n + '"' + (a.it.length > 6 ? ' style="grid-column:span 2"' : '') + '><b class="t">' + esc(a.t) + ' · ' + a.it.length + '</b><div class="chips">' + a.it.map(x =>
-    '<button data-ir="' + esc(x.fecha) + '|' + x.dia + '|' + x.p + '|' + (x.abre || '') + '" title="Abrir el camión ' + esc(x.camion) + '">Camión ' + esc(x.camion) + ' · ' + esc(x.d) + '</button>').join('') + '</div></div>';
+    '<button data-ir="' + esc(x.fecha) + '|' + x.dia + '|' + x.p + '|' + (x.abre || '') + '" title="Abrir el camión ' + esc(x.camion) + '">Camión ' + esc(x.camion) + ' · ' + esc(x.d) + '</button>').join('') + '</div>' + (a.ir || '') + '</div>';
 }
 async function pintarPanel() {
   const S = $('selFecha').value, hoy = hoyCL(), el = $('panelDia'), bod = YO.cargo === 'bodega';
@@ -372,7 +372,7 @@ async function pintarPanel() {
   let h = '<h2>Panel del ' + (S === hoy ? 'día · hoy ' : '') + esc(fDia(S)) + '<span class="esp"></span><span class="nota" style="padding:0">Toca un camión para abrirlo</span></h2>';
   const dia = DIA.filter(r => !r.es_prueba);
   const hoyA = [];
-  if (!bod) hoyA.push({ n: 'mal', t: 'Camiones sin chofer asignado', it: dia.filter(r => !r.chofer && !r.es_pendientes).map(r => ({ fecha: S, dia: r.dia_id, camion: r.camion, d: r.ruta || 'sin ruta', p: 'liq' })) });
+  if (!bod) hoyA.push({ n: 'mal', t: 'Camiones sin chofer asignado', ir: '<a href="index.html" target="_blank" rel="noopener" style="display:inline-block;margin-top:8px;font-weight:600">Asignar choferes en FEVAL GO ↗</a>', it: dia.filter(r => !r.chofer && !r.es_pendientes).map(r => ({ fecha: S, dia: r.dia_id, camion: r.camion, d: r.ruta || 'sin ruta', p: 'liq' })) });
   if (!bod) hoyA.push({ n: 'ojo', t: 'Autorizaciones esperando respuesta', it: dia.filter(r => num(r.aut_pendientes)).map(r => ({ fecha: S, dia: r.dia_id, camion: r.camion, d: r.aut_pendientes + ' pendientes', p: 'aut' })) });
   let lista = S < hoy ? hoyA.concat(alertasCierre(dia, S)) : hoyA.concat(alertasCierre(dia, S).filter(a => /comprobante|no llegó/.test(a.t)));
   let cuerpo = '';
