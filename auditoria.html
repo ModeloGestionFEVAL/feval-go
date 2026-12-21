@@ -905,7 +905,7 @@ async function leerPartidas(file) {
     cTipo = col(c => c.includes('tipo') && c.includes('doc')), cSaldo = col(c => c === 'saldo' || c.startsWith('saldo')),
     cRut = col(c => c.includes('rut')), cCli = col(c => (c.includes('nombre') || c.includes('cliente') || c.includes('razon')) && !c.includes('rut')),
     cTot = col(c => c === 'total' || c.includes('monto')), cEm = col(c => c.includes('emision')), cVe = col(c => c.includes('venc')),
-    cTr = col(c => c.includes('tramo')), cVen = col(c => c.includes('territ') || c.includes('vendedor'));
+    cTr = col(c => c.includes('tramo')), cVen = (i => i >= 0 ? i : col(c => c.includes('territ') || c.includes('vendedor')))(col(c => c.includes('nombreterrit') || c === 'vendedor'));
   if (cFol < 0 || cSaldo < 0) throw new Error('no encontré las columnas de N° documento y Saldo');
   const fecha = v => v instanceof Date ? v.toLocaleDateString('sv-SE') : (/^\d{8}$/.test(String(v)) ? String(v).replace(/(\d{4})(\d{2})(\d{2})/, '$1-$2-$3') : (/^\d{1,2}[-\/]\d{1,2}[-\/]\d{4}$/.test(String(v)) ? String(v).split(/[-\/]/).reverse().map(x => x.padStart(2, '0')).join('-') : ''));
   const n = v => typeof v === 'number' ? v : Number(String(v || '').replace(/\$|\s|\./g, '').replace(',', '.')) || 0;
