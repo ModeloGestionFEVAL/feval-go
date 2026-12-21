@@ -77,16 +77,16 @@
   .vacio b{font-size:72px}.vacio span{font-size:32px;opacity:.75}
   .vivo.off{color:var(--parc)}.vivo.off i{background:var(--parc);animation:none}
   body.quieto{cursor:none}
-  .franja{display:flex;align-items:stretch;gap:14px;white-space:nowrap;overflow:hidden;height:150px;margin-bottom:20px;padding:10px 22px;background:var(--card);border-radius:16px;border-left:10px solid var(--oro);font-variant-numeric:tabular-nums}
+  .franja{display:flex;align-items:stretch;gap:14px;white-space:nowrap;overflow:hidden;height:172px;margin-bottom:14px;padding:8px 22px;background:var(--card);border-radius:16px;border-left:10px solid var(--oro);font-variant-numeric:tabular-nums}
   .franja .seg{flex:1;min-width:0;display:flex;flex-direction:column;justify-content:center;gap:2px;padding:6px 14px;overflow:hidden;border-radius:14px;background:rgba(255,255,255,.05);border-top:5px solid var(--c)}
   .franja .seg.gr{background:rgba(46,191,113,.12)}
-  .franja .et{font-size:24px;color:var(--suave);display:flex;align-items:center;gap:10px}.franja .et i{width:16px;height:16px;border-radius:4px;background:var(--c)}
-  .franja .dos{display:flex;gap:14px;font-size:20px;color:var(--suave)}.franja .dos b{font-size:40px;font-weight:800;color:var(--txt)}.franja .seg.gr .dos b{color:var(--ok)}
+  .franja .et{font-size:22px;color:var(--suave);display:flex;align-items:center;gap:10px}.franja .et i{width:16px;height:16px;border-radius:4px;background:var(--c)}
+  .franja .dos{display:grid;grid-template-columns:1fr 1fr;gap:10px;font-size:20px;color:var(--suave)}.franja .dos>div{line-height:1.05}.franja .dos .l{display:block;font-size:20px;color:var(--suave)}.franja .dos b{display:block;font-size:44px;font-weight:800;color:var(--txt)}.franja .dos em{display:block;font-style:normal;font-size:26px;font-weight:700;color:var(--txt);margin-top:2px}.franja .seg.gr .dos b{color:var(--ok)}
   .franja .mon{font-size:30px;font-weight:700}.franja .mon small{font-size:22px;font-weight:400;color:var(--suave)}
   .franja .der{flex:0 0 250px;white-space:normal;align-self:center;font-size:24px;color:var(--suave);text-align:right;line-height:1.15}.franja .der small{display:block;font-size:22px}.franja .der b{display:block;font-size:46px;font-weight:800;color:var(--txt)}
   .pausa{display:none;margin-left:20px;font-size:22px;font-weight:800;color:#071936;background:var(--oro);padding:4px 14px;border-radius:999px}
   body.pausado .pausa{display:inline-block}
-  .tres.con{height:calc(100% - 170px)}
+  .tres.con{height:calc(100% - 186px)}
 </style>
 </head>
 <body>
@@ -142,7 +142,7 @@ function lamResumen(){
 function franja(i,n){
   const s=total(),np=s.par-hechas(s);
   const seg=(col,txt,nf,mon,g)=>`<div class="seg${g?' gr':''}" style="--c:${col}"><div class="et"><i></i>${txt}</div>
-    <div class="dos"><span><b>${pc(nf,s.par)}%</b> facturas</span><span><b>${pc(mon,s.monto)}%</b> plata</span></div><div class="mon">${M(mon)} <small>· ${nf} fact.</small></div></div>`;
+    <div class="dos"><div><span class="l">% facturas</span><b>${pc(nf,s.par)}%</b><em>${nf.toLocaleString('es-CL')} facturas</em></div><div><span class="l">% plata</span><b>${pc(mon,s.monto)}%</b><em>${M(mon)}</em></div></div></div>`;
   return `<div class="franja">${seg('var(--ok)','Entregado',s.nEnt,s.ent,1)}${seg('var(--parc)','Parciales',s.nParc,s.parc)}${seg('var(--rech)','Rechazadas',s.nRech,s.rech)}${seg('var(--pend)','Pendientes',np,pend(s))}
    <span class="der">Total del día <b>${M(s.monto)}</b><small>con IVA · ${s.par} facturas · ${hechas(s)} registradas</small></span></div>`;
 }
