@@ -237,7 +237,7 @@ async function iniciar() {
   $('btnAccesos').classList.toggle('oculto', !YO.master);
   $('btnCob').classList.toggle('oculto', !(YO.admin || YO.master || ['auditoria','oficina','gerencia','supervisor'].includes(YO.cargo)));
   const fechas = await rpc('aud_fechas'); FECHAS = fechas;
-  $('selFecha').innerHTML = fechas.map(f => '<option value="' + esc(f.fecha) + '">' + (f.prueba ? 'PRUEBA · camión para practicar' : esc(f.fecha.split('-').reverse().join('-')) + ' · ' + f.camiones + ' camiones') + '</option>').join('');
+  $('selFecha').innerHTML = fechas.map(f => '<option value="' + esc(f.fecha) + '">' + (f.prueba ? (Number(f.camiones) > 1 ? 'ENSAYO · los ' + f.camiones + ' camiones del lunes 21-12' : 'PRUEBA · camión para practicar') : esc(f.fecha.split('-').reverse().join('-')) + ' · ' + f.camiones + ' camiones') + '</option>').join('');
   if (YO.cargo === 'bodega') PEST = 'dev';
   const q = new URLSearchParams(location.search).get('f');
   if (q && fechas.some(f => f.fecha === q)) $('selFecha').value = q;
