@@ -102,9 +102,10 @@
 </div>
 <script>
 /* FEVAL GO · TV en vivo. No trae datos de clientes: solo números por camión, pedidos al servidor con la clave de la tele.
-   La clave se escribe una vez en esta pantalla y queda guardada en este computador. ?f=2026-12-18 muestra un día pasado. */
+   La clave se escribe una vez en esta pantalla y queda guardada en este computador. ?f=2026-12-18 muestra un día pasado. Muestra solo los camiones 1 a 15; ?todos=1 muestra también los de pendientes. */
 const API_URL='https://script.google.com/macros/s/AKfycbwRushmNbu6oPFWqRffoAuewFarycMm_WQgrsBh0p40H7bdObWJPDII4PubSQRXKTAoMQ/exec';
-const CADA=60000, F=new URLSearchParams(location.search).get('f')||'';
+const CADA=60000, Q=new URLSearchParams(location.search), F=Q.get('f')||'', TODOS=Q.get('todos')==='1';
+const FIJOS=15; /* solo los camiones de ruta 1 a 15; los de pendientes o segunda vuelta (16+) no se muestran. ?todos=1 los muestra */
 const mem={get(){try{return localStorage.getItem('fg_tv_k')||''}catch(e){return ''}},set(v){try{v?localStorage.setItem('fg_tv_k',v):localStorage.removeItem('fg_tv_k')}catch(e){}}};
 let T=[], grupos=[], fechaSrv='', ultOk=0, cargado=false, clave=mem.get();
 const hechas=t=>t.nEnt+t.nParc+t.nRech;
@@ -187,7 +188,7 @@ async function cargar(desdeClave){
     const d=r.r;
     if(!d||d.ok===false){if(/clave/i.test(d&&d.msg||'')){mem.set('');clave='';pedirClave(d.msg);return}throw new Error(d&&d.msg||'Sin datos')}
     mem.set(clave);document.getElementById('clave').classList.remove('on');document.getElementById('k').value='';
-    T=d.cams||[];grupos=[];for(let i=0;i<T.length;i+=3)grupos.push(T.slice(i,i+3));
+    T=(d.cams||[]).filter(t=>TODOS||Number(t.v)<=FIJOS);grupos=[];for(let i=0;i<T.length;i+=3)grupos.push(T.slice(i,i+3));
     fechaSrv=d.fecha;cargado=true;ultOk=Date.now();
     const [y,m,dd]=d.fecha.split('-').map(Number);
     document.getElementById('fecha').textContent=new Date(y,m-1,dd).toLocaleDateString('es-CL',{weekday:'long',day:'numeric',month:'long'});
