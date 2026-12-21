@@ -77,16 +77,16 @@
   .vacio b{font-size:72px}.vacio span{font-size:32px;opacity:.75}
   .vivo.off{color:var(--parc)}.vivo.off i{background:var(--parc);animation:none}
   body.quieto{cursor:none}
-  .franja{display:flex;align-items:center;gap:18px;white-space:nowrap;overflow:hidden;height:140px;margin-bottom:20px;padding:0 26px;background:var(--card);border-radius:16px;border-left:10px solid var(--oro);font-variant-numeric:tabular-nums}
-  .franja .g{font-size:66px;font-weight:800;line-height:1}
-  .franja .g small{font-size:28px;color:var(--suave);font-weight:400;margin-left:8px}
-  .franja .p{display:inline-flex;align-items:center;gap:12px;font-size:40px;font-weight:700;padding:8px 20px;border-radius:999px;background:rgba(255,255,255,.06)}
-  .franja .p em,.franja .g em{display:block;font-style:normal;font-size:32px;font-weight:700;color:var(--txt);line-height:1.15;margin-top:4px}.franja .p em u,.franja .g em u{text-decoration:none;font-weight:400;color:var(--suave);font-size:26px}.franja .g em{color:var(--ok)}.franja .p .t{line-height:1.05}
-  .franja .p i{width:20px;height:20px;border-radius:4px;background:var(--c)}
-  .franja .der{margin-left:auto;font-size:32px;color:var(--suave);text-align:right;line-height:1.15}.franja .der small{display:block;font-size:24px}.franja .der b{color:var(--txt)}
+  .franja{display:flex;align-items:stretch;gap:14px;white-space:nowrap;overflow:hidden;height:150px;margin-bottom:20px;padding:10px 22px;background:var(--card);border-radius:16px;border-left:10px solid var(--oro);font-variant-numeric:tabular-nums}
+  .franja .seg{flex:1;min-width:0;display:flex;flex-direction:column;justify-content:center;gap:2px;padding:6px 14px;overflow:hidden;border-radius:14px;background:rgba(255,255,255,.05);border-top:5px solid var(--c)}
+  .franja .seg.gr{background:rgba(46,191,113,.12)}
+  .franja .et{font-size:24px;color:var(--suave);display:flex;align-items:center;gap:10px}.franja .et i{width:16px;height:16px;border-radius:4px;background:var(--c)}
+  .franja .dos{display:flex;gap:14px;font-size:20px;color:var(--suave)}.franja .dos b{font-size:40px;font-weight:800;color:var(--txt)}.franja .seg.gr .dos b{color:var(--ok)}
+  .franja .mon{font-size:30px;font-weight:700}.franja .mon small{font-size:22px;font-weight:400;color:var(--suave)}
+  .franja .der{flex:0 0 250px;white-space:normal;align-self:center;font-size:24px;color:var(--suave);text-align:right;line-height:1.15}.franja .der small{display:block;font-size:22px}.franja .der b{display:block;font-size:46px;font-weight:800;color:var(--txt)}
   .pausa{display:none;margin-left:20px;font-size:22px;font-weight:800;color:#071936;background:var(--oro);padding:4px 14px;border-radius:999px}
   body.pausado .pausa{display:inline-block}
-  .tres.con{height:calc(100% - 160px)}
+  .tres.con{height:calc(100% - 170px)}
 </style>
 </head>
 <body>
@@ -141,9 +141,10 @@ function lamResumen(){
 }
 function franja(i,n){
   const s=total(),np=s.par-hechas(s);
-  const p=(col,val,txt,mon)=>`<span class="p" style="--c:${col}"><i></i><span class="t">${val}% <span style="font-size:26px;font-weight:400;color:var(--suave)">${txt}</span><em>${M(mon)} <u>· ${pc(mon,s.monto)}%</u></em></span></span>`;
-  return `<div class="franja"><span class="g">${pc(s.nEnt,s.par)}%<small>entregado</small><em>${M(s.ent)} <u>· ${pc(s.ent,s.monto)}%</u></em></span>${p('var(--parc)',pc(s.nParc,s.par),'parciales',s.parc)}${p('var(--rech)',pc(s.nRech,s.par),'rechazadas',s.rech)}${p('var(--pend)',pc(np,s.par),'pendientes',pend(s))}
-   <span class="der">Total del día <b>${M(s.monto)}</b><small>con IVA · ${hechas(s)}/${s.par} facturas</small><small>% grande: facturas · % chico: plata</small></span></div>`;
+  const seg=(col,txt,nf,mon,g)=>`<div class="seg${g?' gr':''}" style="--c:${col}"><div class="et"><i></i>${txt}</div>
+    <div class="dos"><span><b>${pc(nf,s.par)}%</b> facturas</span><span><b>${pc(mon,s.monto)}%</b> plata</span></div><div class="mon">${M(mon)} <small>· ${nf} fact.</small></div></div>`;
+  return `<div class="franja">${seg('var(--ok)','Entregado',s.nEnt,s.ent,1)}${seg('var(--parc)','Parciales',s.nParc,s.parc)}${seg('var(--rech)','Rechazadas',s.nRech,s.rech)}${seg('var(--pend)','Pendientes',np,pend(s))}
+   <span class="der">Total del día <b>${M(s.monto)}</b><small>con IVA · ${s.par} facturas · ${hechas(s)} registradas</small></span></div>`;
 }
 function lamCam(g,i,n){
   return `${franja(i,n)}<div class="tres con">${g.map(t=>{
