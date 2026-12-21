@@ -144,7 +144,7 @@ function lamResumen(){
   const k=(txt,col,mon,n)=>`<div class="kpi" style="--c:${col}"><p>${txt}</p><b>${pc(mon,s.monto)}%</b><span>${M(mon)}</span><small><b>${pc(n,s.par)}%</b> facturas · ${n.toLocaleString('es-CL')}</small></div>`;
   return `<h2>Reparto ${F?'del día':'de hoy'}<small>${hechas(s)} de ${s.par} facturas registradas · ${T.length} camiones · despachado ${$(s.monto)}</small></h2>
   <div class="resumen"><div class="anillo"><svg viewBox="0 0 520 520"><circle cx="260" cy="260" r="230" fill="none" stroke="var(--pend)" stroke-width="44"/>${seg(a,'var(--ok)',0)}${seg(b,'var(--parc)',a)}${seg(c,'var(--rech)',a+b)}</svg>
-   <div class="centro"><b>${a}%</b><span>plata entregada</span><em><b>${af}%</b> facturas</em></div></div>
+   <div class="centro"><b>${a}%</b><span>plata entregada</span><em><b>${pc(s.nEnt+s.nParc,s.par)}%</b> facturas entregadas</em></div></div>
    <div><div class="kpis">${k('Entregadas','var(--ok)',s.ent,s.nEnt)}${k('Parciales','var(--parc)',s.parc,s.nParc)}${k('Rechazadas','var(--rech)',s.rech,s.nRech)}${k('Pendientes','var(--pend)',pend(s),np)}</div>
     ${barraM(s)}<div class="pie"><span>% grande sobre la plata del día · abajo el % de facturas</span></div>${estadoFlota()}</div></div>`;
 }
@@ -172,7 +172,7 @@ function lamCam(g,i,n){
     const f=(txt,col,nn,mon)=>`<div class="fila" style="--c:${col}"><span><i></i>${txt}</span><b>${pc(mon,t.monto)}% · ${$(mon)}<em>${nn} fact.</em></b></div>`;
     return `<div class="cam ${pc(t.nRech,t.par)>=UMBRAL_RECH?'alerta':''}"><h3>Camión ${t.v}<small>${esc(t.ruta)}</small></h3><div class="chofer">${esc(nom(t.chofer))||'Sin chofer asignado'}</div>
     <div class="pct"><b>${pc(t.ent,t.monto)}%</b><span>plata<br>entregada</span></div>
-    <div class="pct2"><b>${pc(t.nEnt,t.par)}%</b><span>facturas entregadas · ${t.nEnt} de ${t.par}</span></div>${barraM(t)}
+    <div class="pct2"><b>${pc(t.nEnt+t.nParc,t.par)}%</b><span>facturas entregadas · ${t.nEnt+t.nParc} de ${t.par}${t.nParc?' ('+t.nParc+' parcial'+(t.nParc>1?'es':'')+')':''}</span></div>${barraM(t)}
     <div class="filas">
      <div class="fila"><span>Total</span><b>${t.par}<em>${$(t.monto)}</em></b></div>
      ${f('Entregadas','var(--ok)',t.nEnt,t.ent)}${f('Parciales','var(--parc)',t.nParc,t.parc)}${f('Rechazadas','var(--rech)',t.nRech,t.rech)}${f('Pendientes','var(--pend)',nPend(t),pend(t))}</div>
