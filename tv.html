@@ -49,9 +49,11 @@
   .cam.alerta{border-top-color:var(--rech)}
   .cam h3{font-size:40px}.cam h3 small{font-size:26px;color:var(--oro);font-weight:600;margin-left:10px}
   .cam .chofer{font-size:26px;color:var(--suave);margin-top:4px}
-  .cam .pct{display:flex;align-items:baseline;gap:14px;margin:22px 0 6px}
+  .cam .pct{display:flex;align-items:baseline;gap:14px;margin:16px 0 4px}
   .cam .pct b{font-size:120px;line-height:1;font-variant-numeric:tabular-nums}
   .cam .pct span{font-size:28px;color:var(--suave)}
+  .cam .pct2{display:flex;align-items:baseline;gap:10px;white-space:nowrap;font-size:24px;color:var(--suave);font-variant-numeric:tabular-nums}.cam .pct2 b{font-size:46px;line-height:1;color:var(--txt)}
+  .cam .filas{margin-top:18px;gap:10px}.cam .fila{font-size:27px;white-space:nowrap}.cam .fila em{font-size:20px}
   .cam .barra{height:30px;margin-top:10px}
   .filas{margin-top:26px;display:grid;gap:16px}
   .fila{display:flex;justify-content:space-between;font-size:32px;font-variant-numeric:tabular-nums}
@@ -116,6 +118,7 @@ const pc=(a,b)=>b?Math.round(100*a/b):0;
 const pend=t=>Math.max(t.monto-t.ent-t.parc-t.rech,0);
 const nPend=t=>Math.max(t.par-hechas(t),0);
 const w=(a,b)=>b?100*a/b:0;
+const barraM=t=>`<div class="barra"><div style="width:${w(t.ent,t.monto)}%;background:var(--ok)"></div><div style="width:${w(t.parc,t.monto)}%;background:var(--parc)"></div><div style="width:${w(t.rech,t.monto)}%;background:var(--rech)"></div></div>`;
 const barra=t=>`<div class="barra"><div style="width:${w(t.nEnt,t.par)}%;background:var(--ok)"></div><div style="width:${w(t.nParc,t.par)}%;background:var(--parc)"></div><div style="width:${w(t.nRech,t.par)}%;background:var(--rech)"></div></div>`;
 const hhmm=d=>d.toLocaleTimeString('es-CL',{hour:'2-digit',minute:'2-digit',hour12:false});
 const hace=m=>m>=120?'hace +'+Math.floor(m/60)+' h':'hace '+m+' min';
@@ -150,9 +153,10 @@ function lamCam(g,i,n){
   return `${franja(i,n)}<div class="tres con">${g.map(t=>{
     const h=hechas(t),fin=h>=t.par;
     const est=fin?['Terminó','var(--ok)']:h===0?['Sin registros aún','var(--suave)']:quieto(t)?['Sin registrar '+hace(t.ult),'var(--parc)']:['En ruta','var(--suave)'];
-    const f=(txt,col,nn,mon)=>`<div class="fila" style="--c:${col}"><span><i></i>${txt}</span><b>${nn} · ${pc(nn,t.par)}%<em>${$(mon)}</em></b></div>`;
+    const f=(txt,col,nn,mon)=>`<div class="fila" style="--c:${col}"><span><i></i>${txt}</span><b>${pc(mon,t.monto)}% · ${$(mon)}<em>${nn} fact.</em></b></div>`;
     return `<div class="cam ${pc(t.nRech,t.par)>=UMBRAL_RECH?'alerta':''}"><h3>Camión ${t.v}<small>${esc(t.ruta)}</small></h3><div class="chofer">${esc(nom(t.chofer))||'Sin chofer asignado'}</div>
-    <div class="pct"><b>${pc(t.nEnt,t.par)}%</b><span>entregado</span></div>${barra(t)}
+    <div class="pct"><b>${pc(t.ent,t.monto)}%</b><span>plata<br>entregada</span></div>
+    <div class="pct2"><b>${pc(t.nEnt,t.par)}%</b><span>facturas entregadas · ${t.nEnt} de ${t.par}</span></div>${barraM(t)}
     <div class="filas">
      <div class="fila"><span>Total</span><b>${t.par}<em>${$(t.monto)}</em></b></div>
      ${f('Entregadas','var(--ok)',t.nEnt,t.ent)}${f('Parciales','var(--parc)',t.nParc,t.parc)}${f('Rechazadas','var(--rech)',t.nRech,t.rech)}${f('Pendientes','var(--pend)',nPend(t),pend(t))}</div>
