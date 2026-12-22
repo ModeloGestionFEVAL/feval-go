@@ -691,6 +691,8 @@ function pintarLogin(msg){
 }
 const AYUDA_SUP = true;   /* v103: beta: supervisor entra como el chofer (nombre + camión + PIN de supervisor, sin patente) a ayudarle a registrar; todo queda a nombre del chofer */
 const MASTER = /^miguel barrera$/i;   /* v85: modo master: entra a cualquier ruta solo a mirar, sin patente ni registros */
+const RETIRO = 26;   /* v110: el retiro del cliente en bodega lo registra Miguel: en esa ruta no entra en modo solo mirar */
+function esMaster(nom){ return MASTER.test(nom) && Number(S.vehiculo) !== RETIRO; }
 function rutValido(r){ r = String(r || '').replace(/[^0-9kK]/g, '').toUpperCase(); if (r.length < 7) return false; const cu = r.slice(0, -1), dv = r.slice(-1); let s = 0, m = 2; for (let i = cu.length - 1; i >= 0; i--) { s += +cu[i] * m; m = m === 7 ? 2 : m + 1; } const d = 11 - (s % 11); return (d === 11 ? '0' : d === 10 ? 'K' : String(d)) === dv; }
 function rutFormato(r){ r = String(r || '').replace(/[^0-9kK]/g, '').toUpperCase(); return r.slice(0, -1).replace(/\B(?=(\d{3})+(?!\d))/g, '.') + '-' + r.slice(-1); }
 /* v103: modo ayuda. El supervisor entra con el nombre del chofer y su camión, sin patente, con el PIN de supervisor.
@@ -698,7 +700,7 @@ function rutFormato(r){ r = String(r || '').replace(/[^0-9kK]/g, '').toUpperCase
    no pide estar en el local. Todo queda a nombre del chofer; el Id del registro termina en -AYU (marca interna). */
 async function entrarAyuda(pin, nom){
   S.pin = pin; S.rol = 'tra'; S.ayuda = true; S.conductor = nom;
-  S.master = MASTER.test(nom); S.soloLectura = S.master;
+  S.master = esMaster(nom); S.soloLectura = S.master;
   try {
     const rr = await api('apiRuta', pin, S.fecha, S.vehiculo);
     if (!rr || rr.ok === false) { $('#lerr').textContent = (rr && rr.msg) || 'No pude abrir esa ruta'; $('#lbtn').disabled = false; S.ayuda = false; return; }
@@ -719,11 +721,11 @@ async function entrar(){
   if (M === 'tra' && (pin || nuevo)) {
     if (!nom) { $('#lerr').textContent = 'Elige tu nombre'; return; }
     if (!S.vehiculo) { $('#lerr').textContent = 'Toca la ruta que te tocó hoy'; return; }
-    pat = MASTER.test(nom) ? '' : ($('#lpat') ? $('#lpat').value : '').toUpperCase().replace(/[^A-Z0-9]/g, '');   /* v83: la patente la escribe el transportista (v85: el master no) */
-    if ($('#lpat') && !MASTER.test(nom) && !(AYUDA_SUP && !pat) && !/^[A-Z]{2,4}[0-9]{2,4}$/.test(pat)) { $('#lerr').textContent = 'Escribe la patente del camión (ej: WGRH-61)'; return; }
+    pat = esMaster(nom) ? '' : ($('#lpat') ? $('#lpat').value : '').toUpperCase().replace(/[^A-Z0-9]/g, '');   /* v83: la patente la escribe el transportista (v85: el master no) */
+    if ($('#lpat') && !esMaster(nom) && !(AYUDA_SUP && !pat) && !/^[A-Z]{2,4}[0-9]{2,4}$/.test(pat)) { $('#lerr').textContent = 'Escribe la patente del camión (ej: WGRH-61)'; return; }
     pat = pat.replace(/^([A-Z]+)([0-9]+)$/, '$1-$2');
     const f = ((S.inicio || {}).flota || []).find(x => x.v == S.vehiculo);
-    if (MASTER.test(nom) ? !confirm('Modo master: vas a ver el Camión ' + S.vehiculo + (f && f.nombre ? ' · ' + f.nombre : '') + ' solo para mirar. No se registra nada.') : !confirm(nom + ', vas a entrar al Camión ' + S.vehiculo + (pat ? ' (patente ' + pat + ')' : '') + (f && f.nombre ? ' · ' + f.nombre : '') + (f && f.paradas ? ' (' + f.paradas + ' paradas)' : '') + '.\n\nTodo lo que registres hoy queda a tu nombre. ¿Es tu camión?')) return;
+    if (esMaster(nom) ? !confirm('Modo master: vas a ver el Camión ' + S.vehiculo + (f && f.nombre ? ' · ' + f.nombre : '') + ' solo para mirar. No se registra nada.') : !confirm(nom + ', vas a entrar al Camión ' + S.vehiculo + (pat ? ' (patente ' + pat + ')' : '') + (f && f.nombre ? ' · ' + f.nombre : '') + (f && f.paradas ? ' (' + f.paradas + ' paradas)' : '') + '.\n\nTodo lo que registres hoy queda a tu nombre. ¿Es tu camión?')) return;
   }
   $('#lbtn').disabled = true; $('#lerr').textContent = '';
   try {
@@ -732,11 +734,11 @@ async function entrar(){
     S.pin = r.pase || pin; S.rol = r.rol; S.fecha = r.fecha || S.inicio.fecha;   /* v53: el apoyo nuevo sin PIN usa el pase que le da el servidor */
     if (M !== 'tra' && r.rol !== 'sup') { $('#lerr').textContent = 'Ese PIN no es de ' + (M === 'sup' ? 'supervisor' : 'administración') + '.'; $('#lbtn').disabled = false; return; }
     if (M === 'tra' && r.rol === 'sup' && AYUDA_SUP && nom && S.vehiculo) return entrarAyuda(pin, nom);
-    if (M === 'tra' && r.rol === 'tra' && $('#lpat') && !MASTER.test(nom) && !pat) { $('#lerr').textContent = 'Escribe la patente del camión (ej: WGRH-61)'; $('#lbtn').disabled = false; return; }
+    if (M === 'tra' && r.rol === 'tra' && $('#lpat') && !esMaster(nom) && !pat) { $('#lerr').textContent = 'Escribe la patente del camión (ej: WGRH-61)'; $('#lbtn').disabled = false; return; }
     if (r.rol === 'sup') { S.modo = M === 'adm' ? 'adm' : 'sup'; ls.set('rep_ses', { pin, rol:'sup', fecha:S.fecha, modo:S.modo }); return S.modo === 'adm' ? verDevoluciones() : verSeguimiento(); }
     if (!nom) { $('#lerr').textContent = 'Elige tu nombre'; $('#lbtn').disabled = false; return; }
     S.conductor = nom; ls.set('rep_conductor', nom);
-    S.master = M === 'tra' && MASTER.test(nom); if (S.master) S.soloLectura = true;
+    S.master = M === 'tra' && esMaster(nom); if (S.master) S.soloLectura = true;
     ls.set('rep_ses', { pin: S.pin, rol:'tra', fecha:S.fecha, vehiculo:S.vehiculo });
     recibirRuta(r);
   } catch(e) { $('#lerr').textContent = 'Sin conexión. Intenta de nuevo.'; $('#lbtn').disabled = false; }
