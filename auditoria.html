@@ -143,12 +143,14 @@ body.inf #informe .noimp{margin-bottom:14px;display:flex;gap:10px}
     <button id="btnRefrescar">Actualizar</button>
     <span class="yo" id="copia" style="text-align:left"></span>
     <span class="esp"></span>
+    <button id="btnPag" class="oculto">Pagos del día</button>
     <button id="btnCob" class="oculto">Cobranza Disvet</button>
     <button id="btnAccesos" class="oculto">Accesos</button>
     <span class="yo" id="yo"></span>
     <button id="btnSalir">Salir</button>
   </header>
   <main>
+    <div id="pagosDia" class="panel oculto"></div>
     <div id="cobranza" class="panel oculto"></div>
     <div id="accesos" class="panel oculto"></div>
     <div id="panelDia" class="panel"></div>
@@ -236,6 +238,7 @@ async function iniciar() {
   $('yo').innerHTML = esc(YO.nombre) + '<br>' + esc(CARGOS[YO.cargo] || YO.cargo) + (YO.master ? ' · máster' : YO.admin ? ' · administrador' : '');
   $('btnAccesos').classList.toggle('oculto', !YO.master);
   $('btnCob').classList.toggle('oculto', !(YO.admin || YO.master || ['auditoria','oficina','gerencia','supervisor'].includes(YO.cargo)));
+  $('btnPag').classList.toggle('oculto', !(YO.admin || YO.master || ['auditoria','oficina','gerencia','supervisor'].includes(YO.cargo)));
   const fechas = await rpc('aud_fechas'); FECHAS = fechas;
   $('selFecha').innerHTML = fechas.map(f => '<option value="' + esc(f.fecha) + '">' + (f.prueba ? (Number(f.camiones) > 1 ? 'ENSAYO · los ' + f.camiones + ' camiones del lunes 21-12' : 'PRUEBA · camión para practicar') : esc(f.fecha.split('-').reverse().join('-')) + ' · ' + f.camiones + ' camiones') + '</option>').join('');
   if (YO.cargo === 'bodega') PEST = 'dev';
@@ -257,6 +260,7 @@ async function pintarCopia() {
 async function cargarDia(mantener) {
   pintarCopia();
   DIA = await rpc('aud_dia', { p_fecha: $('selFecha').value });
+  if (!$('pagosDia').classList.contains('oculto')) cargarPagos();
   const s = k => DIA.reduce((a, r) => a + num(r[k]), 0);
   const tot = s('total_facturas'), noe = s('no_entregado');
   $('tiras').innerHTML = [
@@ -820,6 +824,96 @@ function verLiqDoc(l) {
   document.body.classList.add('inf'); window.scrollTo(0, 0);
 }
 
+
+/* ---------- Pagos del día: todas las transferencias, cheques y efectivo de todos los camiones, con descarga a Excel ---------- */
+let PG = { fecha: '', filas: [], cams: [], vista: 'transferencia', busca: '', msg: '' };
+const PG_V = { transferencia: 'Transferencias', cheque: 'Cheques', efectivo: 'Efectivo', otros: 'Crédito y otros', todo: 'Todos' };
+const pgForma = g => ['transferencia', 'cheque', 'efectivo'].includes(g.forma) ? g.forma : 'otros';
+const pgSinFoto = r => ['transferencia', 'cheque'].includes(r.v) && !r.g.comprobante;
+$('btnPag').onclick = async () => {
+  const p = $('pagosDia');
+  if (!p.classList.contains('oculto')) { p.classList.add('oculto'); return; }
+  p.classList.remove('oculto'); await cargarPagos(); p.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' });
+};
+async function cargarPagos() {
+  const f = $('selFecha').value, ids = DIA.map(r => r.dia_id), out = [], P = $('pagosDia');
+  PG = Object.assign(PG, { fecha: f, filas: [], cams: [], msg: '', listo: false });
+  P.innerHTML = '<h2>Pagos del ' + esc(fDia(f)) + '</h2><p class="nota" style="padding:14px">Juntando los pagos de ' + ids.length + ' camiones…</p>';
+  try {
+    for (let i = 0; i < ids.length; i += 5) {   // de a 5 camiones para no recargar la base
+      out.push(...await Promise.all(ids.slice(i, i + 5).map(id => rpc('aud_camion', { p_dia: id }))));
+      if ($('selFecha').value !== f) return;
+    }
+  } catch (e) { P.innerHTML = '<h2>Pagos del ' + esc(fDia(f)) + '</h2><p class="nota" style="padding:14px;color:var(--mal)">No se pudo cargar: ' + esc(e.message || e) + '. Toca "Pagos del día" de nuevo.</p>'; return; }
+  PG.cams = out.map(c => ({ dia: c.dia || {}, paradas: c.paradas || [], depositos: (c.depositos || []) })).sort((a, b) => num(a.dia.camion) - num(b.dia.camion));
+  PG.cams.forEach(c => c.paradas.forEach(p => (p.pagos || []).forEach(g => PG.filas.push({ d: c.dia, p: p, g: g, v: pgForma(g) }))));
+  PG.listo = true; pintarPagos();
+}
+function pgVista() {
+  let L = PG.vista === 'todo' ? PG.filas : PG.vista === 'sinfoto' ? PG.filas.filter(pgSinFoto) : PG.filas.filter(r => r.v === PG.vista);
+  const q = PG.busca.trim().toLowerCase();
+  if (q) L = L.filter(r => [r.p.cliente, r.p.rut, (r.p.facturas || []).map(f => f.folio).join(' '), r.d.chofer, 'camión ' + r.d.camion, r.g.nro_operacion, r.g.nro_cheque, r.g.monto, plata(r.g.monto)].join(' ').toLowerCase().includes(q));
+  return L;
+}
+function pintarPagos() {
+  const de = v => PG.filas.filter(r => r.v === v), sum = L => L.reduce((a, r) => a + num(r.g.monto), 0), sf = PG.filas.filter(pgSinFoto), L = pgVista();
+  const kpi = (t, X, rojo) => '<div class="' + (rojo && X.length ? 'rojo' : '') + '"><span class="nota" style="padding:0">' + t + '</span><b>' + plata(sum(X)) + '</b>' + X.length + (X.length === 1 ? ' pago' : ' pagos') + '</div>';
+  const btn = (k, t, n) => '<button data-pgv="' + k + '"' + (PG.vista === k ? ' class="act"' : '') + '>' + t + ' (' + n + ')</button>';
+  const vigente = PG.fecha === hoyCL();
+  $('pagosDia').innerHTML = '<h2>Pagos del ' + esc(fDia(PG.fecha)) + '<span class="esp"></span><button class="pri" id="pgExcel"' + (PG.listo ? '' : ' disabled') + '>Descargar Excel del día</button> <button class="lnk" id="pgCerrar">Cerrar</button></h2>' +
+    (vigente ? '<p class="nota" style="padding:8px 14px 0">El reparto sigue en curso: esto es lo registrado hasta la última copia de FEVAL GO.</p>' : '') +
+    (PG.msg ? '<p class="nota" style="padding:8px 14px 0;color:var(--mal)">' + esc(PG.msg) + '</p>' : '') +
+    '<div class="cob-kpi">' + kpi('Transferencias', de('transferencia')) + kpi('Cheques', de('cheque')) + kpi('Efectivo', de('efectivo')) + kpi('Sin foto (transferencia o cheque)', sf, true) + '</div>' +
+    '<div class="cob-filtros">' + btn('transferencia', 'Transferencias', de('transferencia').length) + btn('cheque', 'Cheques', de('cheque').length) + btn('efectivo', 'Efectivo', de('efectivo').length) + (de('otros').length ? btn('otros', 'Crédito y otros', de('otros').length) : '') + btn('sinfoto', 'Sin foto', sf.length) + btn('todo', 'Todos', PG.filas.length) +
+    '<input id="pgBusca" type="search" placeholder="Buscar cliente, RUT, factura, chofer, monto u operación" value="' + esc(PG.busca) + '" style="flex:1 1 260px;width:auto;min-width:200px;padding:7px 10px;border:1px solid var(--linea);border-radius:8px;font:inherit"></div>' +
+    '<div class="rueda" style="max-height:70vh;overflow:auto"><table><thead><tr><th class="n">Camión</th><th>Chofer</th><th>Cliente</th><th>Facturas</th><th>Forma</th><th class="n">Monto</th><th>N° operación o cheque</th><th>Comprobante</th><th>Hora</th><th>Comentario</th></tr></thead><tbody>' +
+    (L.map(r => '<tr class="clic" data-pgir="' + r.d.dia_id + '" title="Abrir el camión ' + esc(r.d.camion) + '"><td class="n"><b>' + esc(r.d.camion) + '</b></td><td>' + esc(r.d.chofer || '') + '</td><td class="ancho"><b>' + esc(r.p.cliente || '') + '</b><br><span style="color:var(--gris)">' + esc(r.p.rut || '') + '</span></td>' +
+      '<td>' + (r.p.facturas || []).map(f => esc(f.folio)).join('<br>') + '</td><td>' + esc(r.g.forma) + '</td><td class="n"><b>' + plata(r.g.monto) + '</b></td><td>' + esc(r.g.nro_operacion || r.g.nro_cheque || '') + (r.g.fecha_cheque ? '<br><span class="nota" style="padding:0">para el ' + esc(fDia(r.g.fecha_cheque)) + '</span>' : '') + '</td>' +
+      '<td>' + (fotoLink(r.g.comprobante, 'ver foto') || (pgSinFoto(r) ? marca('sin foto', 'mal') : '')) + '</td><td>' + esc(r.p.hora || '') + '</td><td class="ancho">' + esc(r.p.comentario || '') + '</td></tr>').join('') || '<tr><td colspan="10" class="vacio">No hay pagos para mostrar.</td></tr>') +
+    '</tbody><tfoot><tr><td colspan="5">' + (PG.busca ? 'Total de la búsqueda' : 'Total') + ' · ' + L.length + (L.length === 1 ? ' pago' : ' pagos') + '</td><td class="n">' + plata(sum(L)) + '</td><td colspan="4"></td></tr></tfoot></table></div>';
+}
+function pgLibro() {
+  const X = XLSX, wb = X.utils.book_new(), links = u => /^https:\/\//.test(String(u || '')) ? String(u) : '';
+  const foto = u => links(u) ? { t: 's', v: 'ver foto', l: { Target: links(u) } } : (u ? 'guardada en la página' : '');
+  const hoja = (nom, cab, filas, anchos, pesos) => {
+    const ws = X.utils.aoa_to_sheet([cab].concat(filas)); ws['!cols'] = anchos.map(w => ({ wch: w }));
+    ws['!autofilter'] = { ref: X.utils.encode_range({ s: { r: 0, c: 0 }, e: { r: filas.length, c: cab.length - 1 } }) };
+    (pesos || []).forEach(c => { for (let i = 1; i <= filas.length; i++) { const z = ws[X.utils.encode_cell({ r: i, c: c })]; if (z && z.t === 'n') z.z = '"$"#,##0'; } });
+    X.utils.book_append_sheet(wb, ws, nom);
+  };
+  const base = r => [num(r.d.camion), r.d.ruta || '', r.d.chofer || '', num(r.p.orden), r.p.cliente || '', r.p.rut || '', (r.p.facturas || []).map(f => f.folio).join(', ')];
+  const CB = ['Camión', 'Ruta', 'Chofer', 'Parada', 'Cliente', 'RUT', 'Facturas'], AB = [8, 18, 22, 8, 36, 14, 16], de = v => PG.filas.filter(r => r.v === v);
+  const s = (c, v) => c.paradas.reduce((a, p) => a + (p.pagos || []).filter(g => pgForma(g) === v).reduce((b, g) => b + num(g.monto), 0), 0);
+  const res = PG.cams.map(c => [num(c.dia.camion), c.dia.ruta || '', c.dia.chofer || '', c.dia.patente || '', c.paradas.length, c.paradas.filter(p => p.estado).length,
+    c.paradas.reduce((a, p) => a + (p.facturas || []).reduce((b, f) => b + num(f.monto), 0), 0), c.paradas.reduce((a, p) => a + num(p.no_entregado), 0), s(c, 'efectivo'), s(c, 'transferencia'), s(c, 'cheque'), s(c, 'otros'),
+    c.depositos.filter(x => !x.anulado).reduce((a, x) => a + num(x.monto), 0), c.paradas.reduce((a, p) => a + (p.pagos || []).filter(g => g.forma === 'transferencia' && !g.comprobante).length, 0)]);
+  const tot = res.reduce((t, r) => { r.forEach((v, i) => { if (i > 3) t[i] = num(t[i]) + v; }); return t; }, ['Total', '', '', '']);
+  hoja('Resumen', ['Camión', 'Ruta', 'Chofer', 'Patente', 'Paradas', 'Registradas', 'Facturado', 'No entregado', 'Efectivo', 'Transferencias', 'Cheques', 'Crédito y otros', 'Depositado', 'Transf. sin foto'], res.concat([tot]), [8, 22, 24, 11, 9, 11, 14, 14, 14, 15, 14, 15, 14, 15], [6, 7, 8, 9, 10, 11, 12]);
+  hoja('Transferencias', CB.concat(['Monto', 'N° operación', 'Comprobante', 'Hora', 'Comentario']), de('transferencia').map(r => base(r).concat([num(r.g.monto), r.g.nro_operacion || '', foto(r.g.comprobante) || 'SIN FOTO', r.p.hora || '', r.p.comentario || ''])), AB.concat([13, 16, 14, 8, 40]), [7]);
+  hoja('Cheques', CB.concat(['Monto', 'N° cheque', 'Fecha del cheque', 'Foto', 'Hora', 'Comentario']), de('cheque').map(r => base(r).concat([num(r.g.monto), String(r.g.nro_cheque || ''), r.g.fecha_cheque ? fDia(r.g.fecha_cheque) : '', foto(r.g.comprobante) || 'SIN FOTO', r.p.hora || '', r.p.comentario || ''])), AB.concat([13, 14, 16, 12, 8, 40]), [7]);
+  hoja('Efectivo', CB.concat(['Monto', 'Redondeo', 'Hora', 'Comentario']), de('efectivo').map(r => base(r).concat([num(r.g.monto), num(r.g.redondeo), r.p.hora || '', r.p.comentario || ''])), AB.concat([13, 10, 8, 40]), [7, 8]);
+  if (de('otros').length) hoja('Crédito y otros', CB.concat(['Forma', 'Monto', 'Hora', 'Comentario']), de('otros').map(r => base(r).concat([r.g.forma, num(r.g.monto), r.p.hora || '', r.p.comentario || ''])), AB.concat([14, 13, 8, 40]), [8]);
+  const dep = []; PG.cams.forEach(c => c.depositos.forEach(x => dep.push([num(c.dia.camion), c.dia.chofer || '', x.tipo || '', String(x.nro_transaccion || x.nro || ''), num(x.monto), x.anulado ? 'anulado' : 'vigente'])));
+  hoja('Depósitos', ['Camión', 'Chofer', 'Tipo', 'N° de transacción', 'Monto', 'Estado'], dep, [8, 24, 16, 20, 13, 10], [4]);
+  const ent = []; PG.cams.forEach(c => c.paradas.forEach(p => { const g = v => (p.pagos || []).filter(x => pgForma(x) === v).reduce((a, x) => a + num(x.monto), 0);
+    ent.push([num(c.dia.camion), c.dia.ruta || '', c.dia.chofer || '', num(p.orden), p.cliente || '', p.rut || '', (p.facturas || []).map(f => f.folio).join(', '), (p.facturas || []).reduce((a, f) => a + num(f.monto), 0),
+      String(p.estado || 'sin registrar').replace('_', ' ').toLowerCase(), num(p.no_entregado), g('efectivo'), g('transferencia'), g('cheque'), g('otros'), p.hora || '', p.motivo || '', p.comentario || '', foto(p.foto)]); }));
+  hoja('Detalle completo', CB.concat(['Facturado', 'Estado', 'No entregado', 'Efectivo', 'Transferencia', 'Cheque', 'Crédito y otros', 'Hora', 'Motivo', 'Comentario', 'Foto entrega']), ent, AB.concat([13, 14, 13, 13, 14, 13, 14, 8, 26, 40, 12]), [7, 9, 10, 11, 12, 13]);
+  return wb;
+}
+$('pagosDia').addEventListener('click', async ev => {
+  const t = ev.target;
+  if (t.closest('a') || t.closest('button[data-sb]')) return;
+  if (t.id === 'pgCerrar') { $('pagosDia').classList.add('oculto'); return; }
+  if (t.id === 'pgExcel') {
+    if (!window.XLSX) { PG.msg = 'Falta cargar la librería de Excel. Recarga la página e intenta de nuevo.'; pintarPagos(); return; }
+    try { XLSX.writeFile(pgLibro(), 'Pagos FEVAL ' + fDia(PG.fecha) + '.xlsx'); PG.msg = ''; } catch (e) { PG.msg = 'No se pudo armar el Excel: ' + (e.message || e); pintarPagos(); }
+    return;
+  }
+  const v = t.closest('[data-pgv]'); if (v) { PG.vista = v.dataset.pgv; pintarPagos(); return; }
+  const f = t.closest('tr[data-pgir]'); if (f) { PEST = 'liq'; await abrir(Number(f.dataset.pgir)); $('pCamion').scrollIntoView({ block: 'start' }); }
+});
+$('pagosDia').addEventListener('input', ev => { if (ev.target.id === 'pgBusca') { PG.busca = ev.target.value; const pos = ev.target.selectionStart; pintarPagos(); const b = $('pgBusca'); b.focus(); b.setSelectionRange(pos, pos); } });
 
 /* Cobranza Disvet: lo cobrado en la calle (FEVAL GO) que hay que aplicar en la caja de Disvet.
    Si no se aplica, Disvet bloquea al cliente por "factura pendiente" y su pedido no se factura. */
