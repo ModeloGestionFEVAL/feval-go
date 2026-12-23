@@ -114,7 +114,7 @@
    La clave se escribe una vez en esta pantalla y queda guardada en este computador. ?f=2026-12-18 muestra un día pasado. Muestra los camiones 1 a 15 y el retiro en bodega (ruta 26); ?todos=1 muestra también los de pendientes. */
 const API_URL='https://script.google.com/macros/s/AKfycbwRushmNbu6oPFWqRffoAuewFarycMm_WQgrsBh0p40H7bdObWJPDII4PubSQRXKTAoMQ/exec';
 const CADA=60000, Q=new URLSearchParams(location.search), F=Q.get('f')||'', TODOS=Q.get('todos')==='1';
-const RETIRO=26, FIJOS=15, visible=v=>TODOS||Number(v)<=FIJOS||Number(v)===RETIRO; /* la ruta 26 es el retiro del cliente en bodega y sí se muestra; solo los camiones de ruta 1 a 15; los de pendientes o segunda vuelta (16+) no se muestran. ?todos=1 los muestra */
+const RETIRO=26, SEGUNDO=27, FIJOS=15, visible=v=>TODOS||Number(v)<=FIJOS||Number(v)===RETIRO||Number(v)===SEGUNDO; /* la ruta 26 es el retiro del cliente en bodega y sí se muestra; solo los camiones de ruta 1 a 15; los de pendientes o segunda vuelta (16+) no se muestran. La 27 es la segunda mitad de una ruta dividida (23-12: Poniente 4 B). ?todos=1 los muestra */
 const mem={get(){try{return localStorage.getItem('fg_tv_k')||''}catch(e){return ''}},set(v){try{v?localStorage.setItem('fg_tv_k',v):localStorage.removeItem('fg_tv_k')}catch(e){}}};
 let T=[], NUL=[], grupos=[], fechaSrv='', ultOk=0, cargado=false, clave=mem.get();
 const esRet=t=>Number(t.v)===RETIRO;
