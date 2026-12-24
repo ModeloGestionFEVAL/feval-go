@@ -2070,7 +2070,7 @@ function actualizarGPSModal(fallo){
   pintarBloqueo();
 }
 /* v22: Parcial y No entregado solo EN el local (máx. 50 m) y con foto. Si no, se pide autorización al supervisor. */
-function exigeLocal(){ return R && R.estado === 'NO_ENTREGADO' && !S.ayuda; }   /* v27: el Parcial ya no exige estar en el local */
+function exigeLocal(){ return R && R.estado === 'NO_ENTREGADO' && !S.ayuda && !(R.p && R.p.sinAut); }   /* v27: el Parcial ya no exige estar en el local · v112: los rechazos del 23-12 no piden autorización (lo decide el servidor) */
 function bloqueo(){
   if (S.ayuda || !exigeLocal()) return '';
   const rr = S.radioR || 50, d = distRegistro();
