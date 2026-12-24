@@ -24,6 +24,8 @@ a{color:inherit;text-decoration:none}
 .prog i{display:block;height:100%}
 .prog .ok{background:#5BD49A}.prog .par{background:#FFC24D}.prog .no{background:#FF7A6E}
 .resumen{font-size:12.5px;opacity:.9;margin-top:5px;display:flex;justify-content:space-between}
+.dias{display:grid;grid-template-columns:1fr 1.5fr;gap:8px;background:#0B2A55;padding:8px 12px 10px}.dias button{border:0;border-radius:11px;padding:7px 10px;background:rgba(255,255,255,.1);color:#C5D2E8;text-align:center}.dias b{display:block;font-size:15px}.dias span{font-size:12.5px}.dias button.on{background:#E2C27E;color:#0B2A55}.form .dias{border-radius:14px;margin-top:12px;padding:8px}
+.psw{display:flex;justify-content:space-between;align-items:center;gap:10px;width:100%;border:0;border-top:1px solid #E3E8F0;background:none;margin-top:10px;padding:12px 0 2px;font-weight:700;text-align:left}.psw i{width:46px;height:26px;border-radius:99px;background:#C3CAD6;position:relative;flex:none}.psw i:after{content:'';position:absolute;width:22px;height:22px;border-radius:50%;background:#fff;left:2px;top:2px}.psw.si i{background:#1E8E5A}.psw.si i:after{left:22px}
 .tabs{display:flex;background:var(--azul2)}
 .tabs button{flex:1;background:none;border:0;color:#B9C8E3;padding:11px 0;font-weight:600;border-bottom:3px solid transparent}
 .tabs button.act{color:#fff;border-color:#fff}
@@ -465,6 +467,16 @@ function distM(a1,o1,a2,o2){
 }
 function fmtDist(m){ return m==null ? '' : (m < 1000 ? m + ' m' : (m/1000).toFixed(1).replace('.',',') + ' km'); }
 function porCobrar(p){ return !!(p && p.pago && p.estado !== 'NO_ENTREGADO' && p.estado !== 'PENDIENTE' && /pendiente/i.test(p.pago.forma || '')); }   /* v44 */
+/* v111: terminar un día anterior ("Pendientes del 23"). Miguel deja prendidos los camiones que siguen; el chofer entra a ese día,
+   ve solo lo que quedó sin registro (más lo que registre hoy) y se liquida con el día original. */
+function hoyChile(){ try { return new Date().toLocaleDateString('en-CA', { timeZone: 'America/Santiago' }); } catch (e) { return ''; } }
+function esPend(){ return !!(S.rol === 'tra' && S.fecha && S.fecha < hoyChile()); }
+function pv(){ return esPend() ? (S.paradas || []).filter(p => p.estado === 'PENDIENTE' || p.diaReg !== S.fecha || porCobrar(p)) : (S.paradas || []); }
+function pendInfo(){ const x = S.inicio && S.inicio.pend; return x && x.fecha < hoyChile() && (x.flota || []).length ? x : null; }
+const diaN = f => String(+String(f).slice(8, 10));
+function filaDias(on, sub){ const P = pendInfo(), f = on ? S.fecha : (P && P.fecha); const h = hoyChile();
+  return `<div class="dias"><button type="button" data-dia="hoy" class="${on ? '' : 'on'}"><b>Hoy</b><span>${esc(fechaCorta(h))}</span></button><button type="button" data-dia="pend" class="${on ? 'on' : ''}"><b>Pendientes del ${diaN(f)}</b><span>${esc(sub || '')}</span></button></div>`; }
+function irDia(pend){ const n = S.conductor; salir(); S.conductor = n; S.modoLogin = 'tra'; ls.set('rep_modo', 'tra'); S.diaP = pend; S.vehiculo = 0; pintarLogin(); }
 function pendientesCobro(){ return (S.paradas || []).filter(porCobrar); }
 function claseEst(e){ return String(e||'PENDIENTE').replace(' ','_'); }
 /* v99: color visible de la parada: amarillo si quedó con transferencia por cobrar (pedido de los transportistas) */
@@ -497,7 +509,7 @@ const BODEGA = { lat: -33.6284, lng: -70.7164 };
 function ordenKey(){ return 'rep_orden_' + S.fecha + '_' + S.vehiculo; }
 function modoOrden(){ return S.soloLectura ? 'plan' : (ls.get(ordenKey(), 'plan') === 'dist' ? 'dist' : 'plan'); }
 function ancla(){
-  const hechas = S.paradas.filter(p => p.estado !== 'PENDIENTE' && geoOk(p) && p.horaReal).sort((a, b) => (min(b.horaReal) || 0) - (min(a.horaReal) || 0));
+  const hechas = pv().filter(p => p.estado !== 'PENDIENTE' && geoOk(p) && p.horaReal).sort((a, b) => (min(b.horaReal) || 0) - (min(a.horaReal) || 0));
   return hechas.length ? { lat: hechas[0].Lat, lng: hechas[0].Lng } : BODEGA;
 }
 function ordenDistancia(pend, desde){
@@ -521,7 +533,7 @@ function pendOrden(modo){
 }
 /* simula el recorrido desde ahora: km, llegada estimada y clientes a los que se llega tarde */
 function simular(orden){
-  const ahora = new Date(), hechas = S.paradas.some(p => p.estado !== 'PENDIENTE');
+  const ahora = new Date(), hechas = pv().some(p => p.estado !== 'PENDIENTE');
   let t = ahora.getHours() * 60 + ahora.getMinutes(); if (!hechas) t = Math.max(t, 510);
   let cur = ancla(), km = 0, tarde = 0; const eta = {};
   orden.forEach(p => {
@@ -594,7 +606,7 @@ async function inicio(){
   /* v44: si hay sesión y ruta guardada de HOY, se abre al tiro con lo guardado y se actualiza por detrás (no hay que esperar a Google) */
   const hoyCL = (() => { try { return new Date().toLocaleDateString('en-CA', { timeZone: 'America/Santiago' }); } catch (e) { return ''; } })();
   const gr = ls.get('rep_ruta', null);
-  if (ses && ses.pin && ses.rol !== 'sup' && ses.fecha === hoyCL && gr && gr.fecha === ses.fecha && gr.vehiculo === ses.vehiculo && (gr.paradas || []).length) {
+  if (ses && ses.pin && ses.rol !== 'sup' && (ses.fecha === hoyCL || ses.dia === hoyCL) && gr && gr.fecha === ses.fecha && gr.vehiculo === ses.vehiculo && (gr.paradas || []).length) {
     S.pin = ses.pin; S.fecha = ses.fecha; S.vehiculo = ses.vehiculo; S.rol = 'tra';
     if (ses.ayuda) { S.ayuda = true; S.conductor = ses.conductor || S.conductor; }
     S.inicio = ls.get('rep_inicio', null) || S.inicio;
@@ -612,7 +624,7 @@ async function inicio(){
   }
   try { S.inicio = await api('apiInicio'); ls.set('rep_inicio', S.inicio); ls.set('rep_inicio_ts', Date.now()); }
   catch(e){ $('#app').innerHTML = '<div class="vacio">No pude conectar. Revisa la señal y vuelve a abrir.<br><br><small>' + esc(e && e.message ? e.message : e) + '</small></div>'; return; }
-  if (ses && ses.fecha === S.inicio.fecha && ses.pin) {
+  if (ses && (ses.fecha === S.inicio.fecha || (ses.rol !== 'sup' && ses.dia === hoyCL)) && ses.pin) {
     S.pin = ses.pin; S.fecha = ses.fecha;
     if (ses.rol === 'sup') { S.rol = 'sup'; S.modo = ses.modo || 'sup'; return S.modo === 'adm' ? verDevoluciones() : verSeguimiento(); }
     S.vehiculo = ses.vehiculo; S.rol = 'tra';
@@ -632,6 +644,7 @@ const ICO = {
   adm: '<svg viewBox="0 0 24 24"><rect x="4.5" y="4" width="15" height="17" rx="2.2"/><path d="M9 4h6v3H9z"/><path d="M8.5 13.2l2.3 2.3 4.7-4.8"/></svg>' };
 const PIN_SVG = '<svg viewBox="0 0 200 250" width="56" height="70"><path d="M100 0C45 0 0 44 0 99c0 72 100 151 100 151s100-79 100-151C200 44 155 0 100 0z" fill="#fff"/><g transform="translate(3.5,-4.7) scale(.38)"><polygon points="75,133 215,185 215,370 75,433" fill="#0B2A55"/><polygon points="133,124 236,76 426,152 323,198" fill="#C49A4A"/><polygon points="333,220 433,180 433,425 333,377" fill="#0B2A55"/></g></svg>';
 const fechaCap = f => { const t = fechaLarga(f); return t.charAt(0).toUpperCase() + t.slice(1); };
+function filaDiasLogin(PD){ const h = hoyChile(); return `<div class="dias"><button type="button" data-dia="hoy" class="${S.diaP ? '' : 'on'}"><b>Hoy</b><span>${esc(fechaCorta(h))}</span></button><button type="button" data-dia="pend" class="${S.diaP ? 'on' : ''}"><b>Pendientes del ${diaN(PD.fecha)}</b><span>${PD.flota.length} ${PD.flota.length === 1 ? 'camión' : 'camiones'} por terminar</span></button></div>`; }
 const QUIEN = { tra: 'Choferes', sup: 'Supervisores', adm: 'Administración' };
 function pintarLogin(msg){
   const I = S.inicio, M = S.modoLogin;
@@ -657,21 +670,24 @@ function pintarLogin(msg){
       <button class="volver" id="lvolver">← Cambiar de entrada</button>
       <div class="pie">Distribuidora FEVAL · uso interno</div></div></div>`;
   } else {
+    const PD = pendInfo(); if (!PD) S.diaP = false; else if (S.diaP === undefined) S.diaP = I.fecha === PD.fecha;
+    const FL = S.diaP ? PD.flota : (PD && I.fecha === PD.fecha ? [] : (I.flota || []));
     if (!S.vehElegido) { S.vehiculo = 0; }
     const nombres = I.choferes || [], prin = nombres.filter(n => !APOYO.test(n)), apoyo = nombres.filter(n => APOYO.test(n));
     $('#app').innerHTML = `
   <div class="portada">${cab}<div class="panel"><div class="form">
+    ${PD ? filaDiasLogin(PD) : ''}
     <label>¿Quién maneja?</label>
     ${nombres.length ? `<select id="lnombre"><option value="">Elige tu nombre…</option><option value="__nuevo">➕ No estoy en la lista (apoyo nuevo)</option>${prin.map(n => `<option >${esc(n)}</option>`).join('')}${apoyo.length ? `<optgroup label="Apoyo en ruta">${apoyo.map(n => `<option >${esc(n)}</option>`).join('')}</optgroup>` : ''}</select>
     <div id="lnuevo" style="display:none"><label>Tu nombre y apellido</label><input id="lnnom" value="" placeholder="Ej: Juan Pérez" autocomplete="name"><label>Tu RUT <span class="mini">(obligatorio)</span></label><input id="lnrut" placeholder="12.345.678-9" inputmode="text" autocomplete="off"><div class="mini" style="margin-top:6px">Apoyo nuevo: no necesitas PIN. Deja el PIN en blanco, salvo que tu ruta tenga clave propia.</div></div>` : `<input id="lnombre" value="${esc(S.conductor)}" placeholder="Nombre y apellido" autocomplete="name">`}
-    <label>¿Qué ruta te toca hoy?</label>
-    ${I.flota && I.flota.length ? `<div class="vehs lista">${I.flota.map(f => `<button data-v="${f.v}" class="${f.v==S.vehiculo?'sel':''}">
+    <label>${S.diaP ? '¿Qué ruta terminas hoy?' : '¿Qué ruta te toca hoy?'}</label>
+    ${FL.length ? `<div class="vehs lista">${FL.map(f => `<button data-v="${f.v}" class="${f.v==S.vehiculo?'sel':''}">
       <span class="vc"><b>Camión ${f.v}</b></span>
       <span class="vr">${esc(f.nombre || f.rutas.join(' · ') || 'Sin ruta')}</span>
-      <span class="vd">${f.paradas} paradas · ${f.kg} kg</span></button>`).join('')}</div>` :
-    `<div class="vehs">${I.vehiculos.map(v => `<button data-v="${v}" class="${v==S.vehiculo?'sel':''}">${v}</button>`).join('') || '<div class="mini">No hay rutas cargadas para este día.</div>'}</div>`}
-    <label>Patente del camión <span class="mini">(obligatoria)</span></label>
-    <input id="lpat" value="" placeholder="Ej: WGRH-61" autocomplete="off" autocapitalize="characters" style="text-transform:uppercase">
+      <span class="vd">${f.paradas} ${S.diaP ? 'por entregar' : 'paradas'} · ${f.kg} kg</span></button>`).join('')}</div>` :
+    PD ? '<div class="mini">Todavía no hay rutas cargadas para hoy.</div>' : `<div class="vehs">${I.vehiculos.map(v => `<button data-v="${v}" class="${v==S.vehiculo?'sel':''}">${v}</button>`).join('') || '<div class="mini">No hay rutas cargadas para este día.</div>'}</div>`}
+    <label ${S.diaP ? 'style="display:none"' : ''}>Patente del camión <span class="mini">(obligatoria)</span></label>
+    <input id="${S.diaP ? 'lpat0' : 'lpat'}" ${S.diaP ? 'hidden' : ''} value="" placeholder="Ej: WGRH-61" autocomplete="off" autocapitalize="characters" style="text-transform:uppercase">
     <label>PIN</label>
     <input id="lpin" type="password" inputmode="numeric" placeholder="••••">
     <div class="err" id="lerr">${esc(msg||'')}</div>
@@ -681,6 +697,7 @@ function pintarLogin(msg){
     document.querySelectorAll('.vehs button').forEach(b => b.onclick = () => {
       S.vehiculo = +b.dataset.v; S.vehElegido = true; document.querySelectorAll('.vehs button').forEach(x => x.classList.toggle('sel', x === b));
     });
+    document.querySelectorAll('.form [data-dia]').forEach(b => b.onclick = () => { const q = b.dataset.dia === 'pend'; if (q === !!S.diaP) return; const n = $('#lnombre') ? $('#lnombre').value : ''; S.diaP = q; S.vehiculo = 0; S.vehElegido = false; pintarLogin(); if (n && $('#lnombre')) $('#lnombre').value = n; });
     /* v46: el camión ya no viene amarrado a un chofer: cada uno elige su nombre y la ruta que le tocó ese día */
     /* v52: un apoyo nuevo que no está en REP_CHOFERES escribe su nombre; el servidor lo agrega a la lista */
     if ($('#lnombre') && $('#lnombre').tagName === 'SELECT') $('#lnombre').onchange = () => { $('#lnuevo').style.display = $('#lnombre').value === '__nuevo' ? 'block' : 'none'; if ($('#lnombre').value === '__nuevo') $('#lnnom').focus(); };
@@ -704,7 +721,7 @@ async function entrarAyuda(pin, nom){
   try {
     const rr = await api('apiRuta', pin, S.fecha, S.vehiculo);
     if (!rr || rr.ok === false) { $('#lerr').textContent = (rr && rr.msg) || 'No pude abrir esa ruta'; $('#lbtn').disabled = false; S.ayuda = false; return; }
-    ls.set('rep_ses', { pin, rol:'tra', fecha:S.fecha, vehiculo:S.vehiculo, ayuda:true, conductor:nom });
+    ls.set('rep_ses', { pin, rol:'tra', fecha:S.fecha, vehiculo:S.vehiculo, ayuda:true, conductor:nom, dia:hoyChile() });
     recibirRuta(rr);
   } catch (e) { $('#lerr').textContent = 'Sin conexión. Intenta de nuevo.'; $('#lbtn').disabled = false; S.ayuda = false; }
 }
@@ -724,12 +741,12 @@ async function entrar(){
     pat = esMaster(nom) ? '' : ($('#lpat') ? $('#lpat').value : '').toUpperCase().replace(/[^A-Z0-9]/g, '');   /* v83: la patente la escribe el transportista (v85: el master no) */
     if ($('#lpat') && !esMaster(nom) && !(AYUDA_SUP && !pat) && !/^[A-Z]{2,4}[0-9]{2,4}$/.test(pat)) { $('#lerr').textContent = 'Escribe la patente del camión (ej: WGRH-61)'; return; }
     pat = pat.replace(/^([A-Z]+)([0-9]+)$/, '$1-$2');
-    const f = ((S.inicio || {}).flota || []).find(x => x.v == S.vehiculo);
-    if (esMaster(nom) ? !confirm('Modo master: vas a ver el Camión ' + S.vehiculo + (f && f.nombre ? ' · ' + f.nombre : '') + ' solo para mirar. No se registra nada.') : !confirm(nom + ', vas a entrar al Camión ' + S.vehiculo + (pat ? ' (patente ' + pat + ')' : '') + (f && f.nombre ? ' · ' + f.nombre : '') + (f && f.paradas ? ' (' + f.paradas + ' paradas)' : '') + '.\n\nTodo lo que registres hoy queda a tu nombre. ¿Es tu camión?')) return;
+    const f = ((S.diaP ? ((S.inicio || {}).pend || {}).flota : (S.inicio || {}).flota) || []).find(x => x.v == S.vehiculo);
+    if (esMaster(nom) ? !confirm('Modo master: vas a ver el Camión ' + S.vehiculo + (f && f.nombre ? ' · ' + f.nombre : '') + ' solo para mirar. No se registra nada.') : !confirm(nom + ', vas a entrar al Camión ' + S.vehiculo + (pat ? ' (patente ' + pat + ')' : '') + (f && f.nombre ? ' · ' + f.nombre : '') + (f && f.paradas ? ' (' + f.paradas + ' paradas)' : '') + (S.diaP ? ' para terminar los pendientes del ' + fechaLarga(S.inicio.pend.fecha) : '') + '.\n\nTodo lo que registres hoy queda a tu nombre. ¿Es tu camión?')) return;
   }
   $('#lbtn').disabled = true; $('#lerr').textContent = '';
   try {
-    const r = await api('apiEntrar', pin, M === 'tra' ? (S.vehiculo || '') : '', S.inicio.fecha, M === 'tra' ? nuevo : null, M === 'tra' ? pat : '');
+    const r = await api('apiEntrar', pin, M === 'tra' ? (S.vehiculo || '') : '', M === 'tra' && S.diaP ? S.inicio.pend.fecha : S.inicio.fecha, M === 'tra' ? nuevo : null, M === 'tra' ? pat : '');
     if (!r.ok) { $('#lerr').textContent = r.msg; $('#lbtn').disabled = false; return; }
     S.pin = r.pase || pin; S.rol = r.rol; S.fecha = r.fecha || S.inicio.fecha;   /* v53: el apoyo nuevo sin PIN usa el pase que le da el servidor */
     if (M !== 'tra' && r.rol !== 'sup') { $('#lerr').textContent = 'Ese PIN no es de ' + (M === 'sup' ? 'supervisor' : 'administración') + '.'; $('#lbtn').disabled = false; return; }
@@ -739,11 +756,11 @@ async function entrar(){
     if (!nom) { $('#lerr').textContent = 'Elige tu nombre'; $('#lbtn').disabled = false; return; }
     S.conductor = nom; ls.set('rep_conductor', nom);
     S.master = M === 'tra' && esMaster(nom); if (S.master) S.soloLectura = true;
-    ls.set('rep_ses', { pin: S.pin, rol:'tra', fecha:S.fecha, vehiculo:S.vehiculo });
+    ls.set('rep_ses', { pin: S.pin, rol:'tra', fecha:S.fecha, vehiculo:S.vehiculo, dia:hoyChile() });
     recibirRuta(r);
   } catch(e) { $('#lerr').textContent = 'Sin conexión. Intenta de nuevo.'; $('#lbtn').disabled = false; }
 }
-function salir(){ ls.set('rep_ses', null); S.ayuda=false; S.pin=''; S.rol=''; S.modo=''; S.modoLogin=''; ls.set('rep_modo', ''); S.paradas=[]; S.mapa=null; S.soloLectura=false; S.master=false; S.vehElegido=false; S.cargaVista=false; S.val=null; S.arm=null; C.paso=''; C.sup=''; pintarLogin(); }
+function salir(){ ls.set('rep_ses', null); S.diaP=undefined; S.volverPend=false; PDIA=null; S.ayuda=false; S.pin=''; S.rol=''; S.modo=''; S.modoLogin=''; ls.set('rep_modo', ''); S.paradas=[]; S.mapa=null; S.soloLectura=false; S.master=false; S.vehElegido=false; S.cargaVista=false; S.val=null; S.arm=null; C.paso=''; C.sup=''; pintarLogin(); }
 
 /* ======================= Ruta del transportista ======================= */
 async function cargarRuta(fondo){
@@ -777,8 +794,14 @@ function recibirRuta(r, offline){
 }
 function conteo(){
   const c = { ENTREGADO:0, PARCIAL:0, NO_ENTREGADO:0, PENDIENTE:0 }, kg = { pend:0 };
-  S.paradas.forEach(p => { c[claseEst(p.estado)]++; if (p.estado === 'PENDIENTE') kg.pend += p.Kg || 0; });
-  return { c, kgPend: Math.round(kg.pend), total: S.paradas.length };
+  const V = pv(); V.forEach(p => { c[claseEst(p.estado)]++; if (p.estado === 'PENDIENTE') kg.pend += p.Kg || 0; });
+  return { c, kgPend: Math.round(kg.pend), total: V.length };
+}
+function filaDiasRuta(k){
+  if (S.rol !== 'tra' || S.soloLectura || S.ayuda) return '';
+  if (esPend()) return filaDias(true, k.c.PENDIENTE + ' por entregar');
+  const P = pendInfo(); if (!P || !S.conductor) return '';
+  const m = P.flota.find(f => f.conductor && f.conductor.toLowerCase() === S.conductor.toLowerCase()); return m && m.paradas ? filaDias(false, m.paradas + ' por entregar') : '';
 }
 function pintarRuta(){
   const k = conteo(), t = k.total || 1;
@@ -793,6 +816,7 @@ function pintarRuta(){
       ${S.soloLectura && !S.master ? '' : '<button class="icono" id="bsalir">Salir</button>'}
     </div>
   </div>
+  ${filaDiasRuta(k)}
   <div class="fijo">
   <div class="top2">
     <div class="prog"><i class="ok" style="width:${100*k.c.ENTREGADO/t}%"></i><i class="par" style="width:${100*k.c.PARCIAL/t}%"></i><i class="no" style="width:${100*k.c.NO_ENTREGADO/t}%"></i></div>
@@ -807,12 +831,14 @@ function pintarRuta(){
   </div>
   </div>
   <div id="cola" class="cola" style="display:none"></div>
+  ${esPend() ? `<div class="cola" style="display:block;background:#FFF1D6;color:#7A4B00;border-color:#E9C27A">Estás terminando el <b>${esc(fechaLarga(S.fecha))}</b>. Se liquida con ese día.</div>` : ''}
   ${cobroHtml}
   <div class="cont" id="cont"></div>`;
+  document.querySelectorAll('.dias [data-dia]').forEach(b => b.onclick = () => { const q = b.dataset.dia === 'pend'; if (q === esPend()) return; if (confirm(q ? '¿Pasar a los pendientes del día anterior? Eliges el camión y pones tu PIN.' : '¿Pasar a la ruta de hoy? Eliges el camión y pones tu PIN.')) irDia(q); });
   document.querySelectorAll('.fijo .tabs button').forEach(b => b.onclick = () => { S.tab = b.dataset.t; pintarRuta(); window.scrollTo(0, 0); });
   $('#refrescar').onclick = cargarRuta;
   if ($('#bsalir')) $('#bsalir').onclick = () => { if (confirm('¿Salir de la app?')) salir(); };
-  if ($('#volver')) $('#volver').onclick = () => { S.soloLectura = false; verSeguimiento(); };
+  if ($('#volver')) $('#volver').onclick = () => { S.soloLectura = false; if (S.volverPend) { S.volverPend = false; S.fecha = (S.inicio && S.inicio.fecha) || S.fecha; return verPendDia(); } verSeguimiento(); };
   enlazarRegistro($('#app'));
   pintarCola();
   if (S.tab === 'carga' && cargaActiva()) pintarCarga();
@@ -1069,7 +1095,7 @@ function filaParada(p){
 function enlazarFilas(){ document.querySelectorAll('[data-ver]').forEach(f => f.onclick = () => verParada(+f.dataset.ver)); }
 function pintarLista(){
   if (modoOrden() === 'dist') {
-    const PO = pendOrden(), hechas = S.paradas.filter(p => p.estado !== 'PENDIENTE'); S.etaDist = simular(PO).eta;
+    const PO = pendOrden(), hechas = pv().filter(p => p.estado !== 'PENDIENTE'); S.etaDist = simular(PO).eta;
     const lr = linkRutaMaps();
     $('#cont').innerHTML = cajaOrden() + (lr ? `<a class="btn sec" target="_blank" style="text-align:center;margin:0 0 4px" href="${lr}">Abrir las próximas ${Math.min(10, PO.length)} paradas en Google Maps</a>` : '') +
       `<div class="grupo">Por cercanía · ${PO.length} por entregar</div><div class="card" style="padding:4px 12px">${PO.map(filaParada).join('')}</div>` +
@@ -1077,7 +1103,7 @@ function pintarLista(){
     S.etaDist = null; enlazarFilas(); enlazarOrden(); return;
   }
   const rutas = [];
-  S.paradas.forEach(p => { if (!rutas.length || rutas[rutas.length-1].ruta !== p.Ruta) rutas.push({ ruta:p.Ruta, ps:[] }); rutas[rutas.length-1].ps.push(p); });
+  pv().forEach(p => { if (!rutas.length || rutas[rutas.length-1].ruta !== p.Ruta) rutas.push({ ruta:p.Ruta, ps:[] }); rutas[rutas.length-1].ps.push(p); });
   const lr = linkRutaMaps();
   $('#cont').innerHTML = (lr && !S.soloLectura ? `<a class="btn sec" target="_blank" style="text-align:center;margin:0 0 4px" href="${lr}">Abrir las próximas ${Math.min(10, conteo().c.PENDIENTE)} paradas en Google Maps</a>` : '') +
     rutas.map(g => `<div class="grupo">${esc(g.ruta)} · ${g.ps.length} paradas</div><div class="card" style="padding:4px 12px">${g.ps.map(filaParada).join('')}</div>`).join('');
@@ -1247,7 +1273,7 @@ const CONS_N = {};
 /* v65: nombres de Disvet pegados ("ObleaChirimoya24x140gN2CL") se separan para que se lean y no se monten sobre la cantidad */
 const bonito = n => String(n || '').replace(/([a-záéíóúñ])([A-ZÁÉÍÓÚÑ])/g, '$1 $2').replace(/([A-Za-záéíóúñ])(\d+\s*(x|\())/g, '$1 $2').replace(/(\d(?:g|gr|kg|ml|cc|GRM|G)\)?)([A-Z]{2})/g, '$1 $2').replace(/([A-Z]{2,})([A-Z][a-záéíóúñ])/g, '$1 $2').replace(/\)([A-Za-z])/g, ') $1').replace(/\s{2,}/g, ' ').trim();
 const C = { paso: '', filtro: 'todos', q: '', abierta: null, sup: '' };
-function cargaActiva(){ return !!(S.val && S.val.activa && !S.soloLectura && !S.ayuda); }
+function cargaActiva(){ return !!(S.val && S.val.activa && !S.soloLectura && !S.ayuda && !esPend()); }
 function valKey(){ return 'fg_val_' + S.fecha + '_' + S.vehiculo; }
 function armKey(){ return 'fg_arm_' + S.fecha + '_' + S.vehiculo; }
 function valLocal(){ return ls.get(valKey(), null) || { v:{}, ini:0, ts:0 }; }
@@ -1661,7 +1687,7 @@ function dibujarMapa(){
   const ORD = S.soloLectura ? S.paradas.filter(p => p.estado === 'PENDIENTE') : pendOrden(), turno = {};
   ORD.forEach((p, i) => turno[p.Parada] = i + 1);
   const dist = modoOrden() === 'dist';
-  S.paradas.forEach(p => {
+  pv().forEach(p => {
     if (!geoOk(p)) return;
     const t = turno[p.Parada], sig = t === 1 && !S.soloLectura, pend = p.estado === 'PENDIENTE';
     const tam = sig ? 36 : (pend ? 28 : 22);
@@ -1677,7 +1703,7 @@ function dibujarMapa(){
   if (pts.length) m.fitBounds(pts, { padding:[24,24] }); else m.setView([-33.50,-70.65], 12);
   S.mapa = m; S.yo = null; moverYo();
   setTimeout(() => m.invalidateSize(), 150);
-  const sinGeo = S.paradas.filter(p => !geoOk(p));
+  const sinGeo = pv().filter(p => !geoOk(p));
   if (sinGeo.length) toast(sinGeo.length + ' parada(s) sin ubicación exacta no aparecen en el mapa: ' + sinGeo.map(p=>p.Parada).join(', '), 4000);
 }
 function moverYo(){
@@ -2221,6 +2247,7 @@ function armarItem(com){
   const item = {
     id: S.fecha + '-' + S.vehiculo + '-' + R.p.Parada + '-' + Date.now() + (S.ayuda ? '-AYU' : ''), ayuda: S.ayuda ? 1 : 0,
     pin: S.pin, fecha: S.fecha, vehiculo: S.vehiculo, parada: R.p.Parada,
+    dia: esPend() ? hoyChile() : '',
     estado: R.estado, motivo: R.motivo, comentario: com, conductor: S.conductor, orden: modoOrden(),
     lat: S.pos && !S.ayuda ? S.pos.lat : '', lng: S.pos && !S.ayuda ? S.pos.lng : '', foto: R.foto, hora,
     noEnt: noEnt, items: items, pago: pago, fotoPago: R.fotoPago, montoFactura: montoBase(),
@@ -2571,6 +2598,7 @@ async function verSeguimiento(fecha, cache){
   <div class="top"><div class="fila"><div style="flex:1"><div class="marca" style="display:flex;align-items:center;gap:6px"><svg viewBox="0 0 200 250" width="22" height="28"><path d="M100 0C45 0 0 44 0 99c0 72 100 151 100 151s100-79 100-151C200 44 155 0 100 0z" fill="#fff"/><g transform="translate(3.5,-4.7) scale(.38)"><polygon points="75,133 215,185 215,370 75,433" fill="#0B3266"/><polygon points="133,124 236,76 426,152 323,198" fill="#C49A4A"/><polygon points="333,220 433,180 433,425 333,377" fill="#0B3266"/></g></svg>FEVAL <span style="color:#E2C27E">GO</span></div><div class="titulo">${S.modo === 'adm' ? 'Auditoría · Rutas y liquidación' : 'Torre de control'}</div></div>
     <button class="icono refr" id="srefr" aria-label="Actualizar">⟳</button><button class="icono" id="ssalir">Salir</button></div>
     <div class="resumen"><span>${pct}% entregado · ${tot.pendiente||0} paradas sin registro</span><span>Act. ${esc(r.actualizado)}</span></div></div>
+  ${S.modo !== 'adm' ? filaDias2(0) : ''}
   ${r.topeEf != null ? `<div class="tabs"><button data-stab="seg" class="${S.segTab !== 'ef' ? 'act' : ''}">📋 Seguimiento</button><button data-stab="ef" class="${S.segTab === 'ef' ? 'act' : ''}">💵 Efectivo</button></div>` : ''}
   <div class="cont">
     <select id="sfecha">${fechas.slice().reverse().map(f => `<option value="${f}" ${f===S.fecha?'selected':''}>${esc(fechaLarga(f))}</option>`).join('')}</select>
@@ -2599,6 +2627,7 @@ async function verSeguimiento(fecha, cache){
       <div class="h">${esc(i.hora)}${i.foto && /^http/.test(i.foto) ? `<br><a target="_blank" href="${esc(i.foto)}" style="color:var(--azul);font-weight:700">foto</a>` : ''}</div></div>`).join('')}</div>` : ''}`}
   </div>`;
   document.querySelectorAll('[data-stab]').forEach(b => b.onclick = () => { S.segTab = b.dataset.stab; verSeguimiento(null, true); window.scrollTo(0, 0); });   /* v81: pestañas Seguimiento / Efectivo */
+  document.querySelectorAll('.dias [data-dia]').forEach(b => b.onclick = () => { if (b.dataset.dia === 'pend') verPendDia(); });
   if ($('#sdev')) $('#sdev').onclick = () => { clearInterval(timerSeg); verDevoluciones(); };
   if (S.modo === 'adm') ponerBarra('seg');
   $('#srefr').onclick = () => verSeguimiento();
@@ -2609,6 +2638,28 @@ async function verSeguimiento(fecha, cache){
     S.condSeg = (vv => vv && !vv.asignado ? vv.conductor || '' : '')((r.vehiculos || []).find(v => v.vehiculo == S.vehiculo)); S.tab = 'lista'; cargarRuta(); });
   clearInterval(timerSeg); timerSeg = setInterval(() => { if (S.rol === 'sup' && !S.soloLectura && !document.querySelector('.modal')) verSeguimiento(); }, 60000);
   cargarUbicSup();
+}
+/* v111: Torre · pendientes de un día anterior: qué camiones siguen (se prenden y apagan aquí) */
+let PDIA = null;
+function filaDias2(on){ const f = PDIA && PDIA.fecha, h = hoyChile(); const n = PDIA ? PDIA.L.reduce((a, x) => a + x.pend, 0) : 0;
+  return `<div class="dias"><button type="button" data-dia="hoy" class="${on ? '' : 'on'}"><b>Hoy</b><span>${esc(fechaCorta(h))}</span></button><button type="button" data-dia="pend" class="${on ? 'on' : ''}"><b>${f ? 'Pendientes del ' + diaN(f) : 'Pendientes'}</b><span>${PDIA ? PDIA.L.length + (PDIA.L.length === 1 ? ' camión' : ' camiones') + ' · ' + n + ' paradas' : 'quién sigue otro día'}</span></button></div>`; }
+async function verPendDia(veh, on){
+  clearInterval(timerSeg);
+  if (!PDIA) $('#app').innerHTML = '<div class="vacio">Cargando pendientes…</div>';
+  let r; try { r = await api('apiPendDia', S.pin, PDIA && veh ? PDIA.fecha : '', veh || 0, on ? 1 : 0); } catch (e) { toast('Sin conexión'); return PDIA ? null : verSeguimiento(); }
+  if (!r || !r.ok) { toast((r && r.msg) || 'No se pudo'); return verSeguimiento(); }
+  PDIA = r;
+  $('#app').innerHTML = `<div class="top"><div class="fila"><div style="flex:1"><div class="marca">FEVAL <span style="color:#E2C27E">GO</span></div><div class="titulo">Torre de control</div></div><button class="icono refr" id="prefr" aria-label="Actualizar">⟳</button><button class="icono" id="psalir">Salir</button></div></div>
+  ${filaDias2(1)}
+  <div class="cont"><div class="card" style="padding:10px 13px;background:#E7EEF9;color:#123F7A;font-size:13.5px">Camiones que quedaron con paradas sin registro el <b>${esc(fechaLarga(r.fecha))}</b>. Los que prendas pueden volver a ese día desde el día siguiente. Se liquida con el ${diaN(r.fecha)}.</div>
+  ${r.L.length ? r.L.map(x => `<div class="card vcard"><div class="cab"><div><div class="cliente" style="font-size:18px;margin:0">${esc(x.nombre)}</div><div class="mini">Camión ${x.v}${x.conductor ? ' · ' + esc(x.conductor) : ''}</div></div><div style="text-align:right"><b style="font-size:22px">${x.pend}</b><div class="mini">por entregar</div></div></div>
+    <div class="mini" style="margin-top:4px"><b>${pesos(x.monto)}</b> sin registro · ${x.total - x.pend} de ${x.total} registradas${x.cerrada ? ' · ya liquidado' : ''}</div>
+    <button type="button" class="psw ${x.on ? 'si' : ''}" data-psig="${x.v}"><span>${x.on ? 'Sigue: puede volver al ' + diaN(r.fecha) : '¿Sigue? Está apagado'}</span><i></i></button>
+    <button class="btn sec" data-pvv="${x.v}" style="padding:10px;margin-top:10px">Ver ruta</button></div>`).join('') : '<div class="vacio">Ningún camión quedó con paradas sin registro.</div>'}</div>`;
+  document.querySelectorAll('.dias [data-dia]').forEach(b => b.onclick = () => { if (b.dataset.dia === 'hoy') verSeguimiento(S.inicio && S.inicio.fecha); });
+  $('#prefr').onclick = () => verPendDia(); $('#psalir').onclick = salir;
+  document.querySelectorAll('[data-psig]').forEach(b => b.onclick = () => { const x = r.L.find(z => z.v === +b.dataset.psig); verPendDia(x.v, !x.on); });
+  document.querySelectorAll('[data-pvv]').forEach(b => b.onclick = () => { S.fecha = r.fecha; S.soloLectura = true; S.vehiculo = +b.dataset.pvv; S.condSeg = ''; S.tab = 'lista'; S.volverPend = true; cargarRuta(); });
 }
 /* v108: ubicaciones corregidas por los choferes (más de 300 m o cliente que se cambió: esperan aprobación) */
 async function cargarUbicSup(){
@@ -2662,7 +2713,7 @@ function codTit(L){ L = (L || []).filter(Boolean); return L.length > 2 ? L.lengt
 function rutaTxt(v, L){ L = L || codsRuta(v); return L.length ? codTit(L) + ' · Camión ' + v : 'Camión ' + v; }
 function patRuta(v){ const f = ((S.inicio && S.inicio.flota) || []).find(x => +x.v === +v); return f && f.patente ? f.patente : ''; }
 function codLinea(v){ const L = codsRuta(v); return L.length ? 'N° de ruta ' + codTxt(L) : ''; }
-function nomRuta(v){ const f = ((S.inicio && S.inicio.flota) || []).find(x => +x.v === +v); return f && f.nombre ? f.nombre : ''; }
+function nomRuta(v){ const pI = S.inicio && S.inicio.pend, f = ((pI && S.fecha === pI.fecha && S.fecha !== (S.inicio || {}).fecha ? pI.flota : null) || []).find(x => +x.v === +v) || ((S.inicio && S.inicio.flota) || []).find(x => +x.v === +v); return f && f.nombre ? f.nombre : ''; }
 async function verDevPedidos(){
   $('#app').innerHTML = '<div class="vacio">Cargando devoluciones…</div>';
   let r;
