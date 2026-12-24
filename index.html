@@ -1717,6 +1717,7 @@ let R = null;
 function abrirRegistro(n){
   if (cargaPend()) { toast('Antes de entregar: valida y arma tu carga (pestaña Carga)', 3500); S.tab = 'carga'; pintarRuta(); return; }
   const p = S.paradas.find(x => x.Parada === n); if (!p) return;
+  condFactura(p);
   R = { p, estado:'', motivo:'', foto:'', fotoPago:'', fotosPago:[], items:{}, noEntManual:0, forma:'', ef:0, tr:0, ch:0, nroCheque:'', ncr:0, fechaCheque:'', mf: p.cobroApp ? (p.cobro || 0) : 0 };
   const m = document.createElement('div'); m.className = 'modal'; m.id = 'mreg';
   m.innerHTML = `<div class="hoja"><div class="asa"></div>
@@ -1869,6 +1870,9 @@ function compsDe(it){
   COMPS[t] = out; return out;
 }
 /* ---------- Cobro ---------- */
+/* v113: facturas cuya condición de pago es cheque a fecha pero el cliente todavía figura como efectivo en la maestra */
+const FACT_CHEQUE = ['5956'];
+function condFactura(p){ if (String(p.Pedido || '').split(',').some(x => FACT_CHEQUE.includes(x.trim()))) { p.condicion = 'CHEQUE'; p.chequeAFecha = true; } }
 function formasPago(){
   // La condición sale de la maestra; el transportista no la puede cambiar.
   return R.p.condicion === 'CHEQUE' ? ['Efectivo','Transferencia','Mixto','Cheque'] : ['Efectivo','Transferencia','Mixto'];
