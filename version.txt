@@ -7,3 +7,4 @@ v113 cheque a fecha en factura 5956
 tele unica: reparto y ventas 28-12
 teles acostadas en el telefono 28-12
 tele de ventas: efectividad y efectividad programada 28-12
+tele de ventas: la programada cuenta solo visitados con compra 28-12
