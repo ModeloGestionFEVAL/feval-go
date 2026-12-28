@@ -5,3 +5,4 @@ v111 pendientes 23-12
 v112 rechazos del 23-12 sin autorizacion
 v113 cheque a fecha en factura 5956
 tele unica: reparto y ventas 28-12
+teles acostadas en el telefono 28-12

@@ -2,7 +2,7 @@
 <html lang="es">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,minimum-scale=1">
 <title>FEVAL GO · TV en vivo</title>
 <meta name="claude:search" content="Pantalla de televisor para la sala de ventas que muestra el avance del reparto del día. Rota sola entre una lámina de resumen con porcentaje entregado, parciales, rechazos y pendiente, y láminas de tres camiones con sus montos. Fondo azul oscuro con anillo de avance y tarjetas grandes; es una maqueta con números de ejemplo, tipo tablero de despacho o panel en vivo.">
 <style>
@@ -74,7 +74,7 @@
   .ley{display:flex;gap:26px;font-size:21px;color:var(--suave);margin-left:24px}
   .ley i{display:inline-block;width:14px;height:14px;border-radius:3px;margin-right:8px;background:var(--c)}
   #clave{position:absolute;inset:0;display:none;align-items:center;justify-content:center;background:var(--fondo,#0B2A55);z-index:20}
-  #clave.on{display:flex}
+  #clave.on{display:flex}.tel #clave form{max-width:680px}
   #clave form{display:flex;flex-direction:column;gap:22px;align-items:center;text-align:center}
   #clave h2{font-size:54px;margin:0}
   #clave p{font-size:26px;margin:0;opacity:.8}
@@ -229,7 +229,10 @@ function tic(){const d=new Date();document.getElementById('hora').textContent=hh
   document.getElementById('av').style.width=Math.min(100,100*(Date.now()-inicio)/dur)+'%';
   if(pausado){document.getElementById('av').style.width=Math.min(100,100*(pausaEn-inicio)/dur)+'%'}
   else if(cargado&&T.length&&Date.now()-inicio>=dur)siguiente();requestAnimationFrame(tic)}
-function escalar(){const s=Math.min(innerWidth/1920,innerHeight/1080);document.getElementById('escena').style.transform=`translate(-50%,-50%) scale(${s})`}
+/* teléfono de pie: se dibuja acostada, porque las apps están fijas en vertical y el teléfono no la gira solo. La pantalla de clave queda derecha y grande, para poder escribir */
+function escalar(){const {clientWidth:W,clientHeight:H}=document.documentElement,tel=matchMedia('(pointer:coarse)').matches,cl=tel&&document.getElementById('clave').classList.contains('on');document.body.classList.toggle('tel',cl);
+  document.getElementById('escena').style.transform='translate(-50%,-50%) '+(cl?`scale(${Math.min(W/760,H/420,1)})`:tel&&H>W?`rotate(90deg) scale(${Math.min(H/1920,W/1080)})`:`scale(${Math.min(W/1920,H/1080)})`)}
+new MutationObserver(escalar).observe(document.getElementById('clave'),{attributes:true,attributeFilter:['class']});
 addEventListener('resize',escalar);escalar();
 /* Pantalla completa con un clic o la tecla F; la pantalla no se apaga; el cursor se esconde solo */
 const completa=()=>{if(!document.fullscreenElement)document.documentElement.requestFullscreen&&document.documentElement.requestFullscreen().catch(()=>{})};
