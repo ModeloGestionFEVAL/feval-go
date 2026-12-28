@@ -8,3 +8,4 @@ tele unica: reparto y ventas 28-12
 teles acostadas en el telefono 28-12
 tele de ventas: efectividad y efectividad programada 28-12
 tele de ventas: la programada cuenta solo visitados con compra 28-12
+tele de ventas: detalle bajo la efectividad de cada vendedor 28-12
