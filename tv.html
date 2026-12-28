@@ -1,257 +1,51 @@
 <!DOCTYPE html>
-<html lang="es">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<title>FEVAL GO · TV en vivo</title>
-<meta name="claude:search" content="Pantalla de televisor para la sala de ventas que muestra el avance del reparto del día. Rota sola entre una lámina de resumen con porcentaje entregado, parciales, rechazos y pendiente, y láminas de tres camiones con sus montos. Fondo azul oscuro con anillo de avance y tarjetas grandes; es una maqueta con números de ejemplo, tipo tablero de despacho o panel en vivo.">
-<style>
-  :root{
-    --azul:#0D2A5C; --azul2:#12346F; --fondo:#071936; --card:#0F2752; --linea:#24427A;
-    --oro:#C9A24B; --txt:#F3F6FB; --suave:#9FB3D6;
-    --ok:#2FBF71; --parc:#F2B33D; --rech:#E5484D; --pend:#5B6F94;
-  }
-  *{box-sizing:border-box;margin:0;padding:0}
-  @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
-  html,body{height:100%;background:#000;overflow:hidden;font-family:"Segoe UI",Roboto,Arial,sans-serif;color:var(--txt)}
-  #escena{position:absolute;left:50%;top:50%;width:1920px;height:1080px;transform-origin:center center;background:var(--fondo);overflow:hidden}
-  .maq{position:absolute;top:0;left:0;right:0;background:var(--oro);color:var(--azul);font-weight:800;text-align:center;font-size:20px;padding:6px 0;letter-spacing:.5px;z-index:5}
-  header{position:absolute;top:34px;left:60px;right:60px;height:90px;display:flex;align-items:center;justify-content:space-between;border-bottom:2px solid var(--linea)}
-  .marca{display:flex;align-items:baseline;gap:18px}
-  .marca b{font-size:44px;letter-spacing:1px}.marca b span{color:var(--oro)}
-  .marca em{font-style:normal;font-size:26px;color:var(--suave)}
-  .vivo{display:inline-flex;align-items:center;gap:10px;font-size:22px;font-weight:700;color:var(--ok);margin-left:20px}
-  .vivo i{width:14px;height:14px;border-radius:50%;background:var(--ok);animation:lat 1.6s infinite}
-  @keyframes lat{0%{box-shadow:0 0 0 0 rgba(47,191,113,.7)}70%{box-shadow:0 0 0 14px rgba(47,191,113,0)}100%{box-shadow:0 0 0 0 rgba(47,191,113,0)}}
-  .reloj{text-align:right}.reloj b{display:block;font-size:46px;font-variant-numeric:tabular-nums}.reloj small{font-size:20px;color:var(--suave)}
-  .lamina{position:absolute;top:140px;left:60px;right:60px;bottom:90px;opacity:0;transition:opacity .8s;pointer-events:none}
-  .lamina.on{opacity:1}
-  h2{font-size:38px;font-weight:700;margin-bottom:26px}h2 small{font-size:24px;color:var(--suave);font-weight:400;margin-left:14px}
-  /* Lámina 1 */
-  .resumen{display:grid;grid-template-columns:560px 1fr;gap:50px;height:calc(100% - 70px)}
-  .anillo{position:relative;display:flex;align-items:center;justify-content:center}
-  .anillo svg{width:520px;height:520px;transform:rotate(-90deg)}
-  .anillo .centro{position:absolute;text-align:center}
-  .anillo .centro b{font-size:130px;line-height:1;font-variant-numeric:tabular-nums}
-  .anillo .centro span{display:block;font-size:30px;color:var(--suave);margin-top:6px}
-  .anillo .centro em{display:block;font-style:normal;font-size:26px;line-height:1.15;color:var(--suave);margin-top:12px}.anillo .centro em b{font-size:54px;color:var(--txt)}
-  .kpi small{display:block;font-size:24px;color:var(--suave);margin-top:4px;font-variant-numeric:tabular-nums}.kpi small b{display:inline;font-size:30px;color:var(--txt);margin:0}
-  .nul{display:grid;grid-template-columns:560px 1fr;gap:50px;height:calc(100% - 70px)}
-  .nul .ley2{display:grid;gap:14px;align-content:start}
-  .nul .mot{display:grid;grid-template-columns:22px 1fr auto auto;align-items:center;gap:18px;background:var(--card);border-radius:14px;padding:14px 22px;font-size:30px;font-variant-numeric:tabular-nums}
-  .nul .mot i{width:22px;height:22px;border-radius:5px;background:var(--c)}.nul .mot b{font-size:40px}.nul .mot em{font-style:normal;color:var(--suave);font-size:24px;text-align:right;min-width:190px}
-  .kpis{display:grid;grid-template-columns:1fr 1fr;gap:24px;align-content:start}
-  .kpi{background:var(--card);border-radius:18px;padding:18px 28px;border-left:10px solid var(--c)}
-  .kpi p{font-size:26px;color:var(--suave)}
-  .kpi b{display:block;font-size:68px;line-height:1.1;font-variant-numeric:tabular-nums;margin:2px 0}
-  .kpi span{font-size:30px;font-variant-numeric:tabular-nums}
-  .barra{display:flex;height:40px;border-radius:12px;overflow:hidden;background:var(--pend);margin-top:22px}
-  .barra div{transition:width 1s}
-  .pie{margin-top:18px;display:flex;justify-content:space-between;font-size:26px;color:var(--suave)}
-  .pie b{color:var(--txt)}
-  /* Láminas de camiones */
-  .tres{display:grid;grid-template-columns:repeat(3,1fr);gap:34px;height:calc(100% - 70px)}
-  .cam{background:var(--card);border-radius:22px;padding:30px 32px;display:flex;flex-direction:column;border-top:10px solid var(--oro)}
-  .cam.alerta{border-top-color:var(--rech)}
-  .cam h3{font-size:40px}.cam h3 small{font-size:26px;color:var(--oro);font-weight:600;margin-left:10px}
-  .cam .chofer{font-size:26px;color:var(--suave);margin-top:4px}
-  .cam .pct{display:flex;align-items:baseline;gap:14px;margin:16px 0 4px}
-  .cam .pct b{font-size:120px;line-height:1;font-variant-numeric:tabular-nums}
-  .cam .pct span{font-size:28px;color:var(--suave)}
-  .cam .pct2{display:flex;align-items:baseline;gap:10px;white-space:nowrap;font-size:24px;color:var(--suave);font-variant-numeric:tabular-nums}.cam .pct2 b{font-size:46px;line-height:1;color:var(--txt)}
-  .cam .filas{margin-top:18px;gap:10px}.cam .fila{font-size:27px;white-space:nowrap}.cam .fila em{font-size:20px}
-  .cam .barra{height:30px;margin-top:10px}
-  .filas{margin-top:26px;display:grid;gap:16px}
-  .fila{display:flex;justify-content:space-between;font-size:32px;font-variant-numeric:tabular-nums}
-  .fila i{display:inline-block;width:18px;height:18px;border-radius:4px;margin-right:12px;background:var(--c)}
-  .fila em{font-style:normal;color:var(--suave);margin-left:12px;font-size:24px}
-  .estado{margin-top:auto;padding-top:20px;display:flex;justify-content:space-between;align-items:center;gap:12px;font-size:23px;color:var(--suave);border-top:2px solid var(--linea)}
-  .chip{white-space:nowrap;padding:6px 16px;border-radius:999px;font-weight:700;font-size:23px;color:#071936;background:var(--c)}
-  footer{position:absolute;left:60px;right:60px;bottom:28px;height:40px;display:flex;align-items:center;gap:14px}
-  .punto{width:16px;height:16px;border-radius:50%;background:var(--linea)}.punto.on{background:var(--oro);width:44px;border-radius:8px}
-  .avance{flex:1;height:6px;background:var(--linea);border-radius:3px;overflow:hidden;margin-left:20px}
-  .avance div{height:100%;background:var(--oro);width:0}
-  .ley{display:flex;gap:26px;font-size:21px;color:var(--suave);margin-left:24px}
-  .ley i{display:inline-block;width:14px;height:14px;border-radius:3px;margin-right:8px;background:var(--c)}
-  #clave{position:absolute;inset:0;display:none;align-items:center;justify-content:center;background:var(--fondo,#0B2A55);z-index:20}
-  #clave.on{display:flex}
-  #clave form{display:flex;flex-direction:column;gap:22px;align-items:center;text-align:center}
-  #clave h2{font-size:54px;margin:0}
-  #clave p{font-size:26px;margin:0;opacity:.8}
-  #clave input{font-size:44px;padding:14px 22px;border-radius:14px;border:0;width:420px;text-align:center}
-  #clave button{font-size:30px;padding:14px 44px;border-radius:14px;border:0;font-weight:700;cursor:pointer;background:#C49A4A;color:#0B2A55}
-  #clave .err{color:#ffb4a8;font-size:24px;min-height:30px}
-  .vacio{display:flex;flex-direction:column;align-items:center;justify-content:center;height:760px;text-align:center;gap:18px}
-  .vacio b{font-size:72px}.vacio span{font-size:32px;opacity:.75}
-  .vivo.off{color:var(--parc)}.vivo.off i{background:var(--parc);animation:none}
-  body.quieto{cursor:none}
-  .franja{display:flex;align-items:stretch;gap:14px;white-space:nowrap;overflow:hidden;height:172px;margin-bottom:14px;padding:8px 22px;background:var(--card);border-radius:16px;border-left:10px solid var(--oro);font-variant-numeric:tabular-nums}
-  .franja .seg{flex:1;min-width:0;display:flex;flex-direction:column;justify-content:center;gap:2px;padding:6px 14px;overflow:hidden;border-radius:14px;background:rgba(255,255,255,.05);border-top:5px solid var(--c)}
-  .franja .seg.gr{background:rgba(46,191,113,.12)}
-  .franja .et{font-size:22px;color:var(--suave);display:flex;align-items:center;gap:10px}.franja .et i{width:16px;height:16px;border-radius:4px;background:var(--c)}
-  .franja .dos{display:grid;grid-template-columns:1fr 1fr;gap:10px;font-size:20px;color:var(--suave)}.franja .dos>div{line-height:1.05}.franja .dos .l{display:block;font-size:20px;color:var(--suave)}.franja .dos b{display:block;font-size:44px;font-weight:800;color:var(--txt)}.franja .dos em{display:block;font-style:normal;font-size:26px;font-weight:700;color:var(--txt);margin-top:2px}.franja .seg.gr .dos b{color:var(--ok)}
-  .franja .mon{font-size:30px;font-weight:700}.franja .mon small{font-size:22px;font-weight:400;color:var(--suave)}
-  .franja .der{flex:0 0 250px;white-space:normal;align-self:center;font-size:24px;color:var(--suave);text-align:right;line-height:1.15}.franja .der small{display:block;font-size:22px}.franja .der b{display:block;font-size:46px;font-weight:800;color:var(--txt)}
-  .pausa{display:none;margin-left:20px;font-size:22px;font-weight:800;color:#071936;background:var(--oro);padding:4px 14px;border-radius:999px}
-  body.pausado .pausa{display:inline-block}
-  .tres.con{height:calc(100% - 186px)}
-</style>
-</head>
-<body>
-<div id="escena">
-  
-  <header>
-    <div class="marca"><b>FEVAL <span>GO</span> TV</b><em>Reparto en vivo · <span id="fecha"></span></em><span class="vivo" id="vivo"><i></i><span id="vivotxt">EN VIVO</span></span><span class="pausa">⏸ EN PAUSA</span></div>
-    <div class="reloj"><b id="hora">--:--</b><small id="act">Actualizado --:--:--</small></div>
-  </header>
-  <div id="laminas"></div>
-  <div id="clave"><form onsubmit="return entrar(event)"><h2>FEVAL GO · TV</h2><p>Escribe la clave de la tele (está en la planilla, hoja REP_CONFIG, fila CLAVE_TV)</p><input id="k" type="password" autocomplete="off" inputmode="numeric" autofocus><button>Entrar</button><div class="err" id="kerr"></div></form></div>
-  <footer><div id="puntos" style="display:flex;gap:10px;align-items:center"></div><div class="avance"><div id="av"></div></div>
-    <div class="ley"><span><i style="--c:var(--ok)"></i>Entregado</span><span><i style="--c:var(--parc)"></i>Parcial (devuelto)</span><span><i style="--c:var(--rech)"></i>Rechazado</span><span><i style="--c:var(--pend)"></i>Pendiente</span></div></footer>
-</div>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow">
+<title>FEVAL TV · Reparto y ventas</title>
+<style>html,body{margin:0;height:100%;overflow:hidden;background:#071936}iframe{position:absolute;inset:0;width:100%;height:100%;border:0;opacity:0;pointer-events:none;transition:opacity .5s}iframe.on{opacity:1;pointer-events:auto}</style></head><body>
+<iframe id="t0" title="Reparto" allow="fullscreen; screen-wake-lock"></iframe>
+<iframe id="t1" src="tv-ventas.html" title="Ventas" allow="fullscreen; screen-wake-lock"></iframe>
 <script>
-/* FEVAL GO · TV en vivo. No trae datos de clientes: solo números por camión, pedidos al servidor con la clave de la tele.
-   La clave se escribe una vez en esta pantalla y queda guardada en este computador. ?f=2026-12-18 muestra un día pasado. Muestra los camiones 1 a 15 y el retiro en bodega (ruta 26); ?todos=1 muestra también los de pendientes. */
-const API_URL='https://script.google.com/macros/s/AKfycbwRushmNbu6oPFWqRffoAuewFarycMm_WQgrsBh0p40H7bdObWJPDII4PubSQRXKTAoMQ/exec';
-const CADA=60000, Q=new URLSearchParams(location.search), F=Q.get('f')||'', TODOS=Q.get('todos')==='1';
-const RETIRO=26, SEGUNDO=27, FIJOS=15, visible=v=>TODOS||Number(v)<=FIJOS||Number(v)===RETIRO||Number(v)===SEGUNDO; /* la ruta 26 es el retiro del cliente en bodega y sí se muestra; solo los camiones de ruta 1 a 15; los de pendientes o segunda vuelta (16+) no se muestran. La 27 es la segunda mitad de una ruta dividida (23-12: Poniente 4 B). ?todos=1 los muestra */
-const mem={get(){try{return localStorage.getItem('fg_tv_k')||''}catch(e){return ''}},set(v){try{v?localStorage.setItem('fg_tv_k',v):localStorage.removeItem('fg_tv_k')}catch(e){}}};
-let T=[], NUL=[], grupos=[], fechaSrv='', ultOk=0, cargado=false, clave=mem.get();
-const esRet=t=>Number(t.v)===RETIRO;
-const hechas=t=>t.nEnt+t.nParc+t.nRech;
-const $=n=>'$'+Math.round(n).toLocaleString('es-CL');
-const M=n=>'$'+(n/1e6).toLocaleString('es-CL',{minimumFractionDigits:1,maximumFractionDigits:1})+' M';
-const pc=(a,b)=>b?Math.round(100*a/b):0;
-const pend=t=>Math.max(t.monto-t.ent-t.parc-t.rech,0);
-const nPend=t=>Math.max(t.par-hechas(t),0);
-const w=(a,b)=>b?100*a/b:0;
-const barraM=t=>`<div class="barra"><div style="width:${w(t.ent,t.monto)}%;background:var(--ok)"></div><div style="width:${w(t.parc,t.monto)}%;background:var(--parc)"></div><div style="width:${w(t.rech,t.monto)}%;background:var(--rech)"></div></div>`;
-const barra=t=>`<div class="barra"><div style="width:${w(t.nEnt,t.par)}%;background:var(--ok)"></div><div style="width:${w(t.nParc,t.par)}%;background:var(--parc)"></div><div style="width:${w(t.nRech,t.par)}%;background:var(--rech)"></div></div>`;
-const hhmm=d=>d.toLocaleTimeString('es-CL',{hour:'2-digit',minute:'2-digit',hour12:false});
-const hace=m=>m>=120?'hace +'+Math.floor(m/60)+' h':'hace '+m+' min';
-const UMBRAL_RECH=8, QUIETO=40; /* % de facturas rechazadas que pinta el camión en rojo · minutos sin registrar */
-const quieto=t=>t.ult>=QUIETO&&hechas(t)>0&&hechas(t)<t.par;
-
-function total(){return T.reduce((a,t)=>{['monto','ent','parc','rech','par','nEnt','nParc','nRech'].forEach(k=>a[k]+=t[k]);return a},{monto:0,ent:0,parc:0,rech:0,par:0,nEnt:0,nParc:0,nRech:0})}
-function estadoFlota(){
-  const C=T.filter(t=>!esRet(t)), fin=C.filter(t=>hechas(t)>=t.par).length, sinPartir=C.filter(t=>hechas(t)===0).length, quietos=T.filter(quieto), alto=C.filter(t=>pc(t.nRech,t.par)>=UMBRAL_RECH);
-  const caja=(n,txt,col,det)=>`<div class="kpi" style="--c:${col};padding:18px 24px"><p>${txt}</p><b style="font-size:44px">${n}</b><span style="font-size:22px;color:var(--suave)">${det||'&nbsp;'}</span></div>`;
-  return `<div class="kpis" style="grid-template-columns:repeat(3,1fr);margin-top:22px">${caja(C.length-fin-sinPartir,'Camiones en ruta','var(--oro)',fin+' terminaron'+(sinPartir?' · '+sinPartir+' sin registros':''))}${caja(quietos.length,'Sin registrar +'+QUIETO+' min','var(--parc)',quietos.map(t=>'C'+t.v).join(' · '))}${caja(alto.length,'Rechazo ≥'+UMBRAL_RECH+'%','var(--rech)',alto.map(t=>'C'+t.v).join(' · '))}</div>`;
+/* Se publica como tv.html, el enlace de siempre. Una sola pantalla para la sala: la vuelta completa de FEVAL GO TV (tv-reparto.html) y después la de ventas (tv-ventas.html). No trae datos ni claves: cada tele pide los suyos y guarda su clave.
+   Las dos páginas quedan cargadas y se siguen actualizando; la que no se ve espera en pausa en su primera lámina.
+   Solo usa lo que las dos ya tienen: los puntos de abajo (#puntos), el aviso de pausa (body.pausado), la pantalla de clave (#clave) y las teclas Inicio y P. */
+const MAR=[document.getElementById('t0'),document.getElementById('t1')],ESPERA=40000,FIN=98.5,ROTA=60000;
+MAR[0].src='tv-reparto.html'+location.search;
+let act=0,ant=-1,desde=Date.now(),conClave=false,texto='',rota=[0,0],mia=[0,0];   /* mia: la pausa la puso esta página, no una persona */
+const suelta=k=>{if(ver(k).pausa)tecla(k,'p');if(!ver(k).pausa)mia[k]=0};
+const doc=k=>{try{const d=MAR[k].contentDocument;return d&&d.getElementById('puntos')?d:null}catch(e){return null}};
+const ver=k=>{const d=doc(k);if(!d)return{n:0,i:-1};const P=[...d.querySelectorAll('#puntos .punto')],c=d.getElementById('clave'),e=d.getElementById('k'),av=d.getElementById('av');
+  return{n:P.length,i:P.findIndex(x=>x.classList.contains('on')),pausa:d.body.classList.contains('pausado'),clave:!!c&&c.classList.contains('on'),texto:e?e.value:'',av:av?parseFloat(av.style.width)||0:0}};
+const tecla=(k,t)=>{const d=doc(k);if(d)d.dispatchEvent(new (MAR[k].contentWindow.KeyboardEvent)('keydown',{key:t,bubbles:true,cancelable:true}))};
+const foco=()=>{try{const w=MAR[act].contentWindow,s=ver(act);w.focus();if(s.clave)w.document.getElementById('k').focus()}catch(e){}};
+function muestra(k){act=k;ant=-1;desde=Date.now();conClave=ver(k).clave;suelta(k);tecla(k,'Home');MAR.forEach((m,j)=>m.classList.toggle('on',j===k));foco()}
+/* si la otra no cargó (sin internet), no la muestra: repite la que está */
+const pasa=k=>{if(doc(k))return muestra(k);if(!doc(act))return;ant=-1;desde=Date.now();tecla(act,'Home')};
+function mira(){
+  const o=1-act,b=ver(o),ya=Date.now();if(mia[act])suelta(act);const a=ver(act);
+  /* una página que no cargó se vuelve a pedir cada minuto; si es la que se ve, pasa a la otra */
+  MAR.forEach((m,k)=>{if(doc(k))rota[k]=0;else if(!rota[k])rota[k]=ya;else if(ya-rota[k]>ROTA){rota[k]=ya;m.src=m.src}});
+  if(!doc(act)&&doc(o)&&ya-desde>3000)return muestra(o);
+  if(document.activeElement!==MAR[act])foco();                                                      /* el control siempre va a la que se ve */
+  if(b.n&&!b.clave){if(!b.pausa)tecla(o,'p');mia[o]=1;if(b.i!==0&&ya-desde>700)tecla(o,'Home')}               /* la escondida espera en pausa; vuelve a su primera lámina cuando ya no se ve */
+  if(a.clave){                                                                                      /* pide clave: espera a quien escribe; tras un rato sin teclas, sigue con la otra */
+    conClave=true;if(a.texto!==texto){texto=a.texto;desde=ya}
+    if(!b.clave&&b.n&&ya-desde>ESPERA)pasa(o);return}
+  if(conClave){conClave=false;desde=ya;if(b.clave)return pasa(o)}                                /* recién entró: pasa a la que todavía pide clave */
+  if(a.pausa&&!mia[act]){desde=ya;ant=a.i;return}
+  if(a.i!==ant){const vuelta=ant>0&&ant>=a.n-1&&a.i===0;ant=a.i;desde=ya;if(vuelta)return pasa(o)}
+  if(a.n>1&&a.i===a.n-1&&ya-desde>300&&a.av>=FIN)return pasa(o);                                                /* terminó su última lámina; los 300 ms evitan leer la barra de la anterior */
+  if(ya-desde>ESPERA)pasa(o)                                                                     /* no avanza: sin datos, sin ruta o sin conexión */
 }
-function lamResumen(){
-  const s=total(),r=2*Math.PI*230;
-  const a=pc(s.ent,s.monto),b=pc(s.parc,s.monto),c=pc(s.rech,s.monto),af=pc(s.nEnt,s.par),np=s.par-hechas(s);
-  const seg=(val,col,off)=>`<circle cx="260" cy="260" r="230" fill="none" stroke="${col}" stroke-width="44" stroke-dasharray="${r*val/100} ${r}" stroke-dashoffset="${-r*off/100}"/>`;
-  const k=(txt,col,mon,n)=>`<div class="kpi" style="--c:${col}"><p>${txt}</p><b>${pc(mon,s.monto)}%</b><span>${M(mon)}</span><small><b>${pc(n,s.par)}%</b> facturas · ${n.toLocaleString('es-CL')}</small></div>`;
-  return `<h2>Reparto ${F?'del día':'de hoy'}<small>${hechas(s)} de ${s.par} facturas registradas · ${T.filter(t=>!esRet(t)).length} camiones${T.some(esRet)?' + retiro en bodega':''} · despachado ${$(s.monto)}</small></h2>
-  <div class="resumen"><div class="anillo"><svg viewBox="0 0 520 520"><circle cx="260" cy="260" r="230" fill="none" stroke="var(--pend)" stroke-width="44"/>${seg(a,'var(--ok)',0)}${seg(b,'var(--parc)',a)}${seg(c,'var(--rech)',a+b)}</svg>
-   <div class="centro"><b>${a}%</b><span>plata entregada</span><em><b>${pc(s.nEnt+s.nParc,s.par)}%</b><br>facturas entregadas</em></div></div>
-   <div><div class="kpis">${k('Entregadas','var(--ok)',s.ent,s.nEnt)}${k('Parciales','var(--parc)',s.parc,s.nParc)}${k('Rechazadas','var(--rech)',s.rech,s.nRech)}${k('Pendientes','var(--pend)',pend(s),np)}</div>
-    ${barraM(s)}<div class="pie"><span>% grande sobre la plata del día · abajo el % de facturas</span></div>${estadoFlota()}</div></div>`;
-}
-const COL_NUL=['#E5484D','#F5A524','#8E6CEF','#12A594','#E93D82','#3E8BFF','#F76B15','#9BA1A6'];
-function motivos(){const g={};NUL.forEach(x=>{const k=String(x.m||'Sin motivo').trim()||'Sin motivo';g[k]=g[k]||{m:k,n:0,mon:0};g[k].n+=x.n;g[k].mon+=x.mon});
-  const L=Object.values(g).sort((a,b)=>b.mon-a.mon||b.n-a.n);if(L.length>8){const o=L.slice(7).reduce((a,x)=>({m:'Otros motivos',n:a.n+x.n,mon:a.mon+x.mon}),{n:0,mon:0});return L.slice(0,7).concat([o])}return L}
-function lamNulos(){
-  const L=motivos(),tn=L.reduce((a,x)=>a+x.n,0),tm=L.reduce((a,x)=>a+x.mon,0),s=total(),r=2*Math.PI*200;let off=0;
-  const arcs=L.map((x,i)=>{const v=tm?100*x.mon/tm:0,c=`<circle cx="260" cy="260" r="200" fill="none" stroke="${COL_NUL[i%8]}" stroke-width="90" stroke-dasharray="${r*v/100} ${r}" stroke-dashoffset="${-r*off/100}"/>`;off+=v;return c}).join('');
-  return `<h2>Nulos del día por motivo<small>${tn} facturas nulas · ${$(tm)} · ${pc(tm,s.monto)}% de la plata despachada</small></h2>
-  <div class="nul"><div class="anillo"><svg viewBox="0 0 520 520">${arcs}</svg><div class="centro"><b style="font-size:62px">${M(tm)}</b><span>${tn} facturas nulas</span></div></div>
-  <div class="ley2">${L.map((x,i)=>`<div class="mot" style="--c:${COL_NUL[i%8]}"><i></i><span>${esc(x.m)}</span><b>${pc(x.mon,tm)}%</b><em>${$(x.mon)}<br>${x.n} factura${x.n===1?'':'s'}</em></div>`).join('')}</div></div>`;
-}
-function franja(i,n){
-  const s=total(),np=s.par-hechas(s);
-  const seg=(col,txt,nf,mon,g)=>`<div class="seg${g?' gr':''}" style="--c:${col}"><div class="et"><i></i>${txt}</div>
-    <div class="dos"><div><span class="l">% plata</span><b>${pc(mon,s.monto)}%</b><em>${M(mon)}</em></div><div><span class="l">% facturas</span><b>${pc(nf,s.par)}%</b><em>${nf.toLocaleString('es-CL')} facturas</em></div></div></div>`;
-  return `<div class="franja">${seg('var(--ok)','Entregado',s.nEnt,s.ent,1)}${seg('var(--parc)','Parciales',s.nParc,s.parc)}${seg('var(--rech)','Rechazadas',s.nRech,s.rech)}${seg('var(--pend)','Pendientes',np,pend(s))}
-   <span class="der">Total del día <b>${M(s.monto)}</b><small>con IVA · ${s.par} facturas · ${hechas(s)} registradas</small></span></div>`;
-}
-function lamCam(g,i,n){
-  return `${franja(i,n)}<div class="tres con">${g.map(t=>{
-    const h=hechas(t),fin=h>=t.par;
-    const est=fin?['Terminó','var(--ok)']:h===0?['Sin registros aún','var(--suave)']:quieto(t)?['Sin registrar '+hace(t.ult),'var(--parc)']:['En ruta','var(--suave)'];
-    const f=(txt,col,nn,mon)=>`<div class="fila" style="--c:${col}"><span><i></i>${txt}</span><b>${pc(mon,t.monto)}% · ${$(mon)}<em>${nn} fact.</em></b></div>`;
-    return `<div class="cam ${pc(t.nRech,t.par)>=UMBRAL_RECH?'alerta':''}"><h3>${esRet(t)?'Retiro':'Camión '+t.v}<small>${esRet(t)?'Cliente en bodega':esc(t.ruta)}</small></h3><div class="chofer">${esc(nom(t.chofer))||'Sin chofer asignado'}</div>
-    <div class="pct"><b>${pc(t.ent,t.monto)}%</b><span>plata<br>entregada</span></div>
-    <div class="pct2"><b>${pc(t.nEnt+t.nParc,t.par)}%</b><span>facturas entregadas · ${t.nEnt+t.nParc} de ${t.par}${t.nParc?' ('+t.nParc+' parcial'+(t.nParc>1?'es':'')+')':''}</span></div>${barraM(t)}
-    <div class="filas">
-     <div class="fila"><span>Total</span><b>${t.par}<em>${$(t.monto)}</em></b></div>
-     ${f('Entregadas','var(--ok)',t.nEnt,t.ent)}${f('Parciales','var(--parc)',t.nParc,t.parc)}${f('Rechazadas','var(--rech)',t.nRech,t.rech)}${f('Pendientes','var(--pend)',nPend(t),pend(t))}</div>
-    <div class="estado"><span>Registradas <b style="color:var(--txt)">${h}/${t.par}</b>${h&&t.ult>=0&&!quieto(t)?' · '+hace(t.ult):''}</span><span class="chip" style="--c:${est[1]}">${est[0]}</span></div></div>`}).join('')}</div>`;
-}
-const nom=s=>String(s||'').trim().toLowerCase().split(/\s+/).filter(Boolean).slice(0,3).map(x=>x.charAt(0).toUpperCase()+x.slice(1)).join(' ');
-const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-/* ===== Rotación ===== */
-const DUR_RES=20000, DUR_CAM=12000;
-let idx=0,inicio=0,dur=DUR_RES;
-const conNul=()=>NUL.some(x=>x.n>0), off=()=>conNul()?2:1;
-const nLam=()=>off()+grupos.length;
-function pintar(){
-  const L=document.getElementById('laminas');
-  if(!cargado){L.innerHTML='<section class="lamina on"><div class="vacio"><b>Conectando con FEVAL GO…</b></div></section>';return}
-  if(!T.length){L.innerHTML=`<section class="lamina on"><div class="vacio"><b>Sin despacho cargado</b><span>Todavía no hay camiones cargados en FEVAL GO para ${F?'ese día':'hoy'}. Esta pantalla se actualiza sola.</span></div></section>`;document.getElementById('puntos').innerHTML='';return}
-  if(idx>=nLam())idx=0;
-  L.innerHTML=`<section class="lamina on">${idx===0?lamResumen():(idx===1&&conNul())?lamNulos():lamCam(grupos[idx-off()],idx,grupos.length)}</section>`;
-  document.getElementById('puntos').innerHTML=Array.from({length:nLam()},(_,k)=>`<span class="punto ${k===idx?'on':''}"></span>`).join('');
-}
-function ir(k){const n=nLam();idx=((k%n)+n)%n;dur=idx===0?DUR_RES:DUR_CAM;inicio=Date.now();if(pausado)pausaEn=inicio;pintar()}
-function siguiente(){ir(idx+1)}
-function anterior(){ir(idx-1)}
-let pausado=false,pausaEn=0;
-function pausa(){pausado=!pausado;if(pausado)pausaEn=Date.now();else inicio+=Date.now()-pausaEn;document.body.classList.toggle('pausado',pausado)}
-/* ===== Datos en vivo ===== */
-function pedirClave(msg){document.getElementById('kerr').textContent=msg||'';document.getElementById('clave').classList.add('on');document.getElementById('k').focus()}
-function entrar(ev){ev.preventDefault();clave=document.getElementById('k').value.trim();if(!clave)return false;document.getElementById('kerr').textContent='Revisando…';cargar(true);return false}
-async function cargar(desdeClave){
-  if(!clave){pedirClave();return}
-  try{
-    const ctl=new AbortController(),tm=setTimeout(()=>ctl.abort(),30000);
-    const r=await fetch(API_URL,{method:'POST',body:JSON.stringify({fn:'apiTV',args:[clave,F]}),headers:{'Content-Type':'text/plain;charset=utf-8'},signal:ctl.signal,redirect:'follow'}).then(x=>x.json());
-    clearTimeout(tm);
-    if(!r.ok)throw new Error(r.err||'Error del servidor');
-    const d=r.r;
-    if(!d||d.ok===false){if(/clave/i.test(d&&d.msg||'')){mem.set('');clave='';pedirClave(d.msg);return}throw new Error(d&&d.msg||'Sin datos')}
-    mem.set(clave);document.getElementById('clave').classList.remove('on');document.getElementById('k').value='';
-    T=(d.cams||[]).filter(t=>visible(t.v));NUL=(d.motivos||[]).filter(x=>visible(x.v));grupos=[];for(let i=0;i<T.length;i+=3)grupos.push(T.slice(i,i+3));
-    fechaSrv=d.fecha;cargado=true;ultOk=Date.now();
-    const [y,m,dd]=d.fecha.split('-').map(Number);
-    document.getElementById('fecha').textContent=new Date(y,m-1,dd).toLocaleDateString('es-CL',{weekday:'long',day:'numeric',month:'long'});
-    document.getElementById('act').textContent='Actualizado '+new Date().toLocaleTimeString('es-CL',{hour12:false});
-    document.getElementById('vivo').classList.remove('off');document.getElementById('vivotxt').textContent=F?'DÍA '+dd+'-'+m:'EN VIVO';
-    pintar();
-  }catch(e){
-    if(desdeClave&&!cargado){pedirClave('No se pudo conectar. Revisa internet y prueba de nuevo.');return}
-    document.getElementById('vivo').classList.add('off');document.getElementById('vivotxt').textContent='SIN CONEXIÓN';
-    document.getElementById('act').textContent=ultOk?'Último dato '+hhmm(new Date(ultOk))+' · reintentando':'Reintentando…';
-  }
-}
-function tic(){const d=new Date();document.getElementById('hora').textContent=hhmm(d);
-  document.getElementById('av').style.width=Math.min(100,100*(Date.now()-inicio)/dur)+'%';
-  if(pausado){document.getElementById('av').style.width=Math.min(100,100*(pausaEn-inicio)/dur)+'%'}
-  else if(cargado&&T.length&&Date.now()-inicio>=dur)siguiente();requestAnimationFrame(tic)}
-function escalar(){const s=Math.min(innerWidth/1920,innerHeight/1080);document.getElementById('escena').style.transform=`translate(-50%,-50%) scale(${s})`}
-addEventListener('resize',escalar);escalar();
-/* Pantalla completa con un clic o la tecla F; la pantalla no se apaga; el cursor se esconde solo */
-const completa=()=>{if(!document.fullscreenElement)document.documentElement.requestFullscreen&&document.documentElement.requestFullscreen().catch(()=>{})};
-/* Control: flechas o Av/Re Pág (control de presentaciones) cambian de lámina; espacio, Enter o el botón de pausa del control detienen y siguen; Inicio o 0 vuelve al resumen */
-document.addEventListener('keydown',e=>{
-  if(document.activeElement&&document.activeElement.id==='k')return;
-  const k=e.key;
-  if(k==='f'||k==='F'){completa();return}
-  if(!cargado||!T.length)return;
-  if(['ArrowRight','ArrowDown','PageDown','MediaTrackNext'].includes(k)){e.preventDefault();siguiente()}
-  else if(['ArrowLeft','ArrowUp','PageUp','MediaTrackPrevious'].includes(k)){e.preventDefault();anterior()}
-  else if([' ','Enter','MediaPlayPause','p','P','b','B','.'].includes(k)){e.preventDefault();pausa()}
-  else if(k==='Home'||k==='0'){e.preventDefault();ir(0)}
-});
-document.getElementById('laminas').addEventListener('click',completa);
-let wl=null;async function despierta(){try{if('wakeLock' in navigator){wl=await navigator.wakeLock.request('screen')}}catch(e){}}
-document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'){despierta();cargar()}});despierta();
-let tq=0;document.addEventListener('mousemove',()=>{document.body.classList.remove('quieto');clearTimeout(tq);tq=setTimeout(()=>document.body.classList.add('quieto'),4000)});
-/* Se recarga sola a las 5:30 para tomar versiones nuevas */
-setInterval(()=>{const d=new Date();if(d.getHours()===5&&d.getMinutes()===30)location.reload()},60000);
-document.getElementById('fecha').textContent=new Date().toLocaleDateString('es-CL',{weekday:'long',day:'numeric',month:'long'});
-inicio=Date.now();pintar();cargar();setInterval(cargar,CADA);tic();
-</script>
-</body>
-</html>
+/* clic o F: pantalla completa de las dos juntas, no de una sola */
+const completa=()=>{const e=document.documentElement;if(!document.fullscreenElement&&e.requestFullscreen)return e.requestFullscreen().catch(()=>{});return Promise.resolve()};
+const prepara=k=>{try{const w=MAR[k].contentWindow;w.document.documentElement.requestFullscreen=completa;w.addEventListener('pointerdown',()=>{if(k!==act)foco()})}catch(e){}foco()};
+MAR.forEach((m,k)=>{m.addEventListener('load',()=>prepara(k));if(doc(k))prepara(k)});
+/* si el teclado quedó en la página de afuera, se lo pasa a la que se ve */
+addEventListener('keydown',e=>{if(!e.ctrlKey&&!e.altKey&&!e.metaKey){tecla(act,e.key);foco()}});
+addEventListener('focus',foco);
+muestra(0);setInterval(mira,80);
+/* la de reparto se recarga sola a las 5:30; la de ventas, un minuto después, sin salir de pantalla completa. Esta página, solo si hay una versión nueva */
+let yo='';const lee=()=>fetch(location.pathname,{cache:'no-cache'}).then(r=>r.ok?r.text():'').catch(()=>'');lee().then(t=>yo=t);
+async function alba(){if(!navigator.onLine)return;const t=await lee();if(!t)return;if(yo&&t!==yo)location.reload();else{yo=t;MAR[1].src=MAR[1].src}}
+setInterval(()=>{const d=new Date();if(d.getHours()===5&&d.getMinutes()===31)alba()},60000);
+</script></body></html>

@@ -1,0 +1,131 @@
+<!DOCTYPE html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>FEVAL VENTAS TV</title><style>:root{--azul:#0D2A5C;--fondo:#071936;--card:#0F2752;--linea:#24427A;--oro:#C9A24B;--txt:#F3F6FB;--suave:#9FB3D6;--ok:#2FBF71;--vis:#4C9BFF;--pend:#5B6F94}
+*{box-sizing:border-box;margin:0;padding:0}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+html,body{height:100%;background:#000;overflow:hidden;font-family:"Segoe UI",Roboto,Arial,sans-serif;color:var(--txt)}
+#escena{position:absolute;left:50%;top:50%;width:1920px;height:1080px;transform-origin:center center;background:var(--fondo);overflow:hidden;font-variant-numeric:tabular-nums}
+.maq{position:absolute;top:0;left:0;right:0;height:34px;background:var(--oro);color:var(--azul);font-weight:800;text-align:center;font-size:20px;line-height:34px;z-index:5}
+header{position:absolute;top:44px;left:60px;right:60px;height:90px;display:flex;align-items:center;justify-content:space-between;border-bottom:2px solid var(--linea)}
+.marca{display:flex;align-items:baseline;gap:18px;white-space:nowrap}.marca b{font-size:44px;letter-spacing:1px}.marca b span{color:var(--oro)}.marca em{font-style:normal;font-size:26px;color:var(--suave)}
+.vivo{display:inline-flex;align-items:center;gap:10px;font-size:22px;font-weight:700;color:var(--ok);margin-left:20px}.vivo i{width:14px;height:14px;border-radius:50%;background:var(--ok);animation:lat 1.6s infinite}
+.vivo.off{color:var(--oro)}.vivo.off i{background:var(--oro);animation:none}
+@keyframes lat{0%{box-shadow:0 0 0 0 rgba(47,191,113,.7)}70%{box-shadow:0 0 0 14px rgba(47,191,113,0)}100%{box-shadow:0 0 0 0 rgba(47,191,113,0)}}
+.pausa{display:none;margin-left:20px;font-size:22px;font-weight:800;color:#071936;background:var(--oro);padding:4px 14px;border-radius:999px}body.pausado .pausa{display:inline-block}
+.reloj{text-align:right}.reloj b{display:block;font-size:46px;line-height:1.1}.reloj small{font-size:24px;color:var(--suave)}.reloj small.vieja{color:#E6C88A;font-weight:700}body.corte #lam{opacity:.45;animation:none}.nada{height:780px;display:flex;align-items:center;justify-content:center;text-align:center}.nada b{font-size:56px;font-weight:600;color:var(--suave);max-width:1300px}
+#lam{position:absolute;top:152px;left:60px;right:60px;bottom:84px;animation:ent .4s}@keyframes ent{from{opacity:0}to{opacity:1}}
+h2{font-size:38px;line-height:50px;font-weight:700;margin-bottom:18px;white-space:nowrap}h2 small{font-size:24px;color:var(--suave);font-weight:400;margin-left:14px}
+.resumen{display:grid;grid-template-columns:560px minmax(0,1fr);gap:50px;height:784px}
+.anillo{position:relative;display:flex;align-items:center;justify-content:center}.anillo svg{width:560px;height:560px;transform:rotate(-90deg)}
+.centro{position:absolute;text-align:center}.centro b{display:block;font-size:110px;line-height:1}.centro span{display:block;font-size:30px;color:var(--suave);margin-top:8px}.centro em{display:block;font-style:normal;font-size:40px;font-weight:700;margin-top:10px}
+.kpis{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+.kpi{background:var(--card);border-radius:18px;padding:12px 28px;border-left:10px solid var(--c);height:156px;white-space:nowrap}.kpi p{font-size:28px;color:var(--suave)}.kpi b{font-size:84px;line-height:1.08}.kpi span{font-size:29px;margin-left:16px}
+.barra{display:flex;height:24px;border-radius:8px;overflow:hidden;background:var(--pend)}.barra div{border-right:2px solid var(--fondo)}
+.barra.g{height:66px;border-radius:14px;margin-top:18px;font-size:40px;font-weight:800;line-height:66px;text-align:center;color:#071936}.barra.g div:last-child{color:#fff;border:0;background:var(--pend)}
+.dos{display:grid;grid-template-columns:1fr 430px;gap:18px;margin-top:18px}
+.fue{border:3px dashed var(--txt);border-radius:18px;padding:12px 26px;height:230px;white-space:nowrap}.fue h3{font-size:30px;color:var(--txt)}.fue h3 small{font-size:23px;font-weight:400;color:var(--suave);margin-left:12px}.fue .n{display:grid;grid-template-columns:1fr 1fr;margin-top:12px}.fue .n div{font-size:26px;color:var(--suave)}.fue .n b{display:block;font-size:84px;line-height:100px;color:var(--txt)}.fue .n .sr{font-size:38px;color:var(--suave)}
+.tot{background:linear-gradient(135deg,#16407F,#0F2752);border-radius:18px;padding:12px 26px;border-top:8px solid var(--oro);white-space:nowrap}.tot p{font-size:28px;color:var(--suave)}.tot b{display:block;font-size:104px;line-height:1.1}.tot span{font-size:24px;color:var(--suave)}
+.pie{margin-top:14px;font-size:24px;line-height:32px;color:var(--suave);white-space:nowrap}.pie b{color:var(--txt)}
+/* todos los vendedores */
+.lista{display:grid;grid-template-columns:1fr 1fr;gap:0 40px}
+.r{display:grid;grid-template-columns:282px 94px 96px 64px 112px minmax(0,1fr);align-items:center;column-gap:12px;height:64px;border-radius:8px;padding:0 14px;font-size:30px;text-align:right}.r:nth-child(even){background:var(--card)}
+.r .q{text-align:left;white-space:nowrap}.r .q b{display:block;font-size:29px;line-height:34px}.r .q small{display:block;font-size:20px;line-height:22px;color:var(--suave)}
+.r .pc{font-size:34px;font-weight:800}.r .f{color:var(--txt);font-weight:700}.r .f.no{color:var(--suave);font-weight:400}.r .v{color:var(--ok);font-weight:700}
+.r.h{height:58px;font-size:22px;color:var(--suave);line-height:25px}
+/* tarjetas */
+.ocho{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));grid-auto-rows:412px;gap:22px}
+.cam{background:var(--card);border-radius:20px;padding:16px 26px;border-top:8px solid var(--linea);white-space:nowrap}
+.cam h3{font-size:34px;line-height:42px}.cam h4{font-size:24px;line-height:30px;font-weight:400;color:var(--suave)}
+.cam .p{display:flex;align-items:baseline;gap:16px;font-size:32px}.cam .p b{font-size:88px;line-height:104px}.cam .barra{margin:4px 0 12px}
+.fi{display:flex;justify-content:space-between;font-size:28px;line-height:39px}.fi i{display:inline-block;width:18px;height:18px;border-radius:4px;margin-right:12px;background:var(--c)}.fi em{font-style:normal;font-size:23px;font-weight:400;color:var(--suave)}
+.cam.t{background:linear-gradient(135deg,#1A4A92,#0F2752);border-top-color:var(--oro)}
+footer{position:absolute;left:60px;right:60px;bottom:24px;height:40px;display:flex;align-items:center;gap:10px}.punto{width:16px;height:16px;border-radius:50%;background:var(--linea)}.punto.on{background:var(--oro);width:44px;border-radius:8px}
+.avance{flex:1;max-width:500px;height:6px;background:var(--linea);border-radius:3px;overflow:hidden;margin-left:20px}.avance div{height:100%;background:var(--oro);width:0}
+.ley{display:flex;gap:28px;font-size:24px;color:var(--suave);margin-left:auto;white-space:nowrap}.ley i{display:inline-block;width:20px;height:20px;border-radius:4px;margin-right:8px;background:var(--c)}
+body.quieto{cursor:none}
+.r .q b,.r .q small,.cam h3,.cam h4{overflow-x:clip;overflow-y:visible;text-overflow:ellipsis}
+.r .cl small{display:block;font-size:21px;line-height:22px;color:var(--suave)}.r .cl{line-height:32px}.cam .p{gap:12px}.cam .p b{letter-spacing:-2px}.cam .p small{display:block;font-size:22px;line-height:26px;color:var(--suave)}.cam .p span{line-height:36px;align-self:center}
+#clave{position:fixed;inset:0;display:none;align-items:center;justify-content:center;background:var(--fondo);z-index:20}#clave.on{display:flex}#clave form{display:flex;flex-direction:column;gap:20px;align-items:center;text-align:center;padding:20px}#clave h2{margin:0}#clave p{font-size:20px;color:var(--suave)}#clave input{font-size:32px;padding:12px 18px;border-radius:12px;border:0;width:min(420px,90vw);text-align:center}#clave button{font-size:24px;font-weight:700;padding:12px 40px;border-radius:12px;border:0;background:var(--oro);color:var(--azul);cursor:pointer}#kerr{min-height:28px;font-size:20px;color:#FFB4A8}
+/* plata: dorado solo para esto */
+.plata{height:200px;background:linear-gradient(135deg,#1A4A92,#0F2752);border-top:8px solid var(--oro);border-radius:18px;padding:12px 28px;margin-bottom:24px;white-space:nowrap}.plata p{font-size:28px;line-height:34px;color:var(--suave)}.plata b{display:block;font-size:96px;line-height:102px;color:#E6C88A}.plata span{font-size:25px;line-height:30px;color:var(--suave)}
+.r.h span{font-size:20px}.r .m{font-size:25px;font-weight:700;color:#E6C88A;white-space:nowrap}.fi.m{font-size:32px;line-height:40px}.fi.m b{color:#E6C88A}
+.cam .p b{font-size:68px;line-height:76px}.cam .p{height:78px;overflow:visible}.fi{line-height:36px}
+
+/* por equipo, última lámina */
+.eqs{display:grid;gap:40px}.eq{background:var(--card);border-radius:20px;border-top:8px solid var(--oro);padding:22px 40px;height:756px;white-space:nowrap}
+.eq h3{font-size:46px;line-height:58px}.eq h3 small{font-size:27px;font-weight:400;color:var(--suave);margin-left:18px}.eq>p{font-size:28px;line-height:34px;color:var(--suave);margin-top:12px}.eq .d{display:block;font-size:88px;line-height:98px;color:#E6C88A}
+.eq .p{display:flex;align-items:center;gap:22px;font-size:36px;line-height:42px;margin-top:10px}.eq .p b{font-size:100px;line-height:112px}.eq .p small{display:block;font-size:27px;line-height:34px;color:var(--suave)}
+.eq .barra{height:44px;border-radius:12px;margin:12px 0 22px}.eq .fi{font-size:36px;line-height:56px}.eq .fi i{width:24px;height:24px}.eq .fi em{font-size:29px}
+
+/* franja fija de totales, como en FEVAL GO TV */
+.franja{display:flex;align-items:stretch;gap:12px;white-space:nowrap;height:122px;margin-bottom:14px;padding:8px 22px;background:var(--card);border-radius:16px;border-left:10px solid var(--oro)}
+.franja .seg{flex:1;min-width:0;padding:4px 14px;border-radius:14px;background:rgba(255,255,255,.05);border-top:5px solid var(--c)}.franja .et{font-size:22px;line-height:28px;color:var(--suave);display:flex;align-items:center;gap:10px}.franja .et i{width:16px;height:16px;border-radius:4px;background:var(--c)}
+.franja .seg:first-child{flex:1.28}.franja .nu{display:flex;align-items:center;gap:12px}.franja .nu b{font-size:52px;line-height:60px}.franja .nu span{font-size:21px;line-height:26px;color:var(--suave)}
+.franja .der{flex:0 0 300px;align-self:center;text-align:right;font-size:22px;line-height:26px;color:var(--suave)}.franja .der b{display:block;font-size:44px;line-height:50px;color:#E6C88A}.franja .der small{display:block;font-size:20px;line-height:24px}
+.lista .r{height:57px}.lista .r.h{height:56px}.lista .r .q b{font-size:28px;line-height:32px}.lista .r .q small{line-height:21px}.lista .r .cl{line-height:29px}.lista .r .cl small{line-height:20px}
+.ocho{grid-auto-rows:343px;gap:20px}.cam{padding:7px 24px}.cam h3{line-height:39px}.cam h4{height:36px;display:flex;justify-content:space-between;align-items:baseline;gap:10px;line-height:36px}.cam h4 .mo{font-size:31px;color:#E6C88A}.cam h4 span{overflow:hidden;text-overflow:ellipsis}.cam .p{height:72px}.cam .barra{margin:2px 0 8px}.cam .fi{height:33px;line-height:33px}
+.franja+h2{margin-bottom:8px;line-height:44px}.eq{height:654px;padding:14px 40px}.eq h3{line-height:54px}.eq>p{margin-top:4px}.eq .d{font-size:78px;line-height:86px}.eq .p{margin-top:4px}.eq .p b{font-size:86px;line-height:94px}.eq .barra{margin:8px 0 14px}.eq .fi{line-height:54px}
+</style></head><body><div id="escena"><div class="maq" id="maq"></div><header><div class="marca"><b>FEVAL <span>VENTAS</span> TV</b><em>Visitas · <span id="fecha"></span></em><span class="vivo" id="vivo"><i></i><span id="vt"></span></span><span class="pausa">EN PAUSA</span></div><div class="reloj"><b id="hora"></b><small id="act"></small></div></header><div id="laminas"></div><footer><div id="puntos" style="display:flex;gap:10px;align-items:center"></div><div class="avance"><div id="av"></div></div><div class="ley"><span><i style="--c:var(--ok)"></i>Visitado con venta</span><span><i style="--c:var(--vis)"></i>Visitado sin venta</span><span><i style="--c:var(--pend)"></i>Sin visitar</span><span><i style="--c:var(--txt)"></i><span id="lf">Fuera de ruta</span></span></div></footer></div><div id="clave"><form><h2>FEVAL VENTAS · TV</h2><p>Escribe la clave de la tele de ventas. Queda guardada en este computador.</p><input id="k" type="password" autocomplete="off"><button>Entrar</button><div id="kerr"></div></form></div><script>const D={"maq":"Uso interno de Feval","fecha":"","hora":"--:--","act":"Última lectura de visitas","vivo":true,"corte":"","ventas":"","parcial":true,"pie":"","api":"https://script.google.com/macros/s/AKfycbzRdzqrBeygYI9smZPZrg9Da1uTAaQXGyYlzbH5hK816bKvRAA-u5tkqSfCamSV9Oe2zA/exec","T":[]};
+/* D: {maq, fecha, hora, vivo, act, pie, parcial (la app solo registra fuera de ruta a los quincenales de otra semana), T:[{n nombre, sp supervisor, m plata en pedidos del día con IVA (null: sin lectura), p programados, b bloqueados (están entre los programados), v visitados con GPS, c con venta (de los visitados), s compraron sin visita con GPS, fv visitas fuera de ruta con GPS, fc clientes fuera de ruta con venta}]} */
+const blo=n=>n?`${nf(n)} ${n===1?'bloqueado':'bloqueados'}`:'';
+/* plata: completa por vendedor, en millones para el total; sin lectura va una raya, nunca $0 */
+const pl=n=>n==null?'—':'$'+nf(n),pm=n=>n==null?'—':'$'+(n/1e6).toLocaleString('es-CL',{minimumFractionDigits:1,maximumFractionDigits:1})+' M';
+const nf=n=>n.toLocaleString('es-CL'),pc=(a,b)=>b?Math.round(100*a/b):0,w=(a,b)=>b?100*a/b:0;
+const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+/* un solo orden para todos, sin equipos: % visitado y, si empatan, más visitas */
+const pv=t=>t.p?t.v/t.p:-1,pct=t=>t.p?pc(t.v,t.p)+'%':'—'; /* sin clientes ese día: al final y con raya */
+let T,S,AZ,GR,EQ,N;
+const suma=l=>{const o=l.reduce((a,t)=>{for(const k of['p','b','v','c','s','fv','fc'])a[k]+=t[k]||0;return a},{p:0,b:0,v:0,c:0,s:0,fv:0,fc:0});o.m=l.some(t=>t.m!=null)?l.reduce((a,t)=>a+(t.m||0),0):null;return o};
+/* solo la última lámina va por equipo: un equipo por supervisor */
+/* tarjetas en orden alfabético: cada uno se busca por nombre y nadie queda señalado al final */
+function calc(){T=D.T.slice().sort((a,b)=>pv(b)-pv(a)||b.v-a.v||(a.n<b.n?-1:1));S=suma(T);
+AZ=T.slice().sort((a,b)=>a.n.localeCompare(b.n,'es'));GR=[];for(let i=0;i<AZ.length;i+=8)GR.push(AZ.slice(i,i+8));/* 8 por lámina y el resto en la penúltima */EQ=[...new Set(T.map(t=>t.sp||''))].map(q=>{const l=T.filter(t=>(t.sp||'')===q);return{n:q||'Sin supervisor',k:l.length,...suma(l)}}).sort((a,b)=>pv(b)-pv(a)||(a.n<b.n?-1:1));N=2+GR.length+(EQ.length>1?1:0)}calc();
+/* hay lectura de ventas del día; si no, raya en todas partes */
+/* hc: hora del último cruce de clientes con venta, cuando la plata es más nueva */
+const hc=()=>D.hc&&D.hc!==D.ventas?' a las '+esc(D.hc):'',cv=()=>S.m!=null,vv=n=>cv()?nf(n):'—';
+const X=D.parcial,barra=t=>`<div class="barra">${[[t.c,'ok'],[t.v-t.c,'vis']].map(([n,c])=>n?`<div style="width:${w(n,t.p)}%;background:var(--${c})"></div>`:'').join('')}</div>`;
+function resumen(){const r=2*Math.PI*230,a=w(S.c,S.p),b=w(S.v-S.c,S.p),seg=(v,c,o)=>`<circle cx="260" cy="260" r="230" fill="none" stroke="${c}" stroke-width="44" stroke-dasharray="${r*v/100} ${r}" stroke-dashoffset="${-r*o/100}"/>`;
+ const k=(t,c,n,d)=>`<div class="kpi" style="--c:${c}"><p>${t}</p><b>${n==null?'—':nf(n)}</b><span>${d}</span></div>`;
+ return `<h2>Visitas ${D.vivo?'de hoy':'del día'}<small>${T.length} vendedores · según el rutero de cada uno</small></h2><div class="resumen"><div><div class="plata"><p>${D.vivo?'Venta de hoy':'Venta del día'}</p><b>${pm(S.m)}</b><span>${S.m==null?'todavía sin lectura de Disvet':'pedidos en Disvet, con IVA'+(D.ventas?', hasta las '+esc(D.ventas):'')}</span></div><div class="anillo"><svg viewBox="0 0 520 520"><circle cx="260" cy="260" r="230" fill="none" stroke="var(--pend)" stroke-width="44"/>${seg(a,'var(--ok)',0)}${seg(b,'var(--vis)',a)}</svg><div class="centro"><b>${pc(S.v,S.p)}%</b><span>de los programados<br>visitados con GPS</span><em>${nf(S.v)} de ${nf(S.p)}</em></div></div></div>
+ <div><div class="kpis">${k('Programados del día','var(--txt)',S.p,S.b?'con '+blo(S.b):'clientes en ruta')}${k('Visitados con GPS','var(--txt)',S.v,pc(S.v,S.p)+'% de los programados')}${k('Visitados con venta'+hc(),'var(--ok)',cv()?S.c:null,cv()?pc(S.c,S.v)+'% de los visitados':'sin lectura de Disvet')}${k('Sin visitar','var(--pend)',S.p-S.v,pc(S.p-S.v,S.p)+'% de los programados')}</div>
+ <div class="barra g">${[[S.c,'var(--ok)'],[S.v-S.c,'var(--vis)'],[S.p-S.v,'var(--pend)']].map(([n,c])=>`<div style="width:${w(n,S.p)}%;background:${c}">${w(n,S.p)>8?nf(n):''}</div>`).join('')}</div>
+ <div class="dos"><div class="fue"><h3>Fuera de ruta<small>${X?'visitas: solo quincenales que no tocaban':'clientes que no tocaban hoy'}</small></h3><div class="n"><div><b>${nf(S.fv)}</b>visitas con GPS</div><div><b>${vv(S.fc)}</b>clientes con venta</div></div></div>
+ <div class="tot"><p>Total de visitas</p><b>${nf(S.v+S.fv)}</b><span>${nf(S.v)} programadas + ${nf(S.fv)} fuera</span></div></div>
+ <div class="pie">${cv()?`<b>${nf(S.c+S.fc+S.s)} clientes con venta en total${hc()}:</b> ${nf(S.c)} visitados, ${nf(S.fc)} fuera de ruta y ${nf(S.s)} por validar geo.`:'<b>Todavía no hay lectura de ventas de hoy.</b>'}<br>${esc(D.pie)}</div></div></div>`}
+/* totales de todos, fijos arriba en todas las láminas menos el resumen, como en FEVAL GO TV */
+function franja(){const g=(c,t,n,a,b)=>`<div class="seg" style="--c:${c}"><span class="et"><i></i>${t}</span><div class="nu"><b>${n}</b><span>${a}<br>${b||'&nbsp;'}</span></div></div>`;
+ return `<div class="franja">${g('var(--vis)','Visitados',pc(S.v,S.p)+'%',nf(S.v)+' de '+nf(S.p),blo(S.b))}${g('var(--ok)','Con venta'+hc(),vv(S.c),cv()?'de '+nf(S.v):'sin lectura',cv()?pc(S.c,S.v)+'%':'')}${g('var(--pend)','Sin visitar',nf(S.p-S.v),'de '+nf(S.p),pc(S.p-S.v,S.p)+'%')}${g('var(--txt)','Fuera de ruta',nf(S.fv),cv()?nf(S.fc):'',cv()?'con venta':'')}${g('var(--linea)','Total de visitas',nf(S.v+S.fv),nf(S.v)+' en ruta',nf(S.fv)+' fuera')}<span class="der">Venta ${D.vivo?'de hoy':'del día'}<b>${pl(S.m)}</b><small>con IVA · ${T.length} vendedores</small></span></div>`}
+function lista(){const f=t=>`<div class="r"><div class="q"><b>${esc(t.n)}</b><small>${esc(t.sp)}</small></div><span class="pc">${pct(t)}</span><span class="cl">${t.v}/${t.p}${t.b?`<small>${t.b} bloq.</small>`:''}</span><span class="v">${vv(t.c)}</span><span class="f${(X?t.fc:t.fv)?'':' no'}">${X?vv(t.fc):t.fv}</span><span class="m">${pl(t.m)}</span></div>`,h=`<div class="r h"><span class="q">De mayor a menor<br>% visitado con GPS</span><span>Visitado</span><span>Clientes</span><span>Con venta</span><span>${X?'Venta fuera de ruta':'Fuera de ruta'}</span><span>Venta<br>con IVA</span></div>`,m=Math.ceil(T.length/2);
+ return `<div class="lista"${m>11?` style="zoom:${11/m}"`:''}><div>${h}${T.slice(0,m).map(f).join('')}</div><div>${h}${T.slice(m).map(f).join('')}</div></div>`}
+const tar=t=>`<div class="cam"><h3>${esc(t.n)}</h3><h4><span>${esc(t.sp)}</span><b class="mo">${pl(t.m)}</b></h4><div class="p"><b>${pct(t)}</b><span>${t.p?nf(t.v)+' de '+nf(t.p):'sin ruta hoy'}<small>${blo(t.b)}</small></span></div>${barra(t)}
+ <div class="fi" style="--c:var(--ok)"><span><i></i>Con venta</span><b>${vv(t.c)}${cv()?`<em> de ${nf(t.v)} · ${pc(t.c,t.v)}%</em>`:''}</b></div><div class="fi" style="--c:var(--pend)"><span><i></i>Sin visitar</span><b>${nf(t.p-t.v)}</b></div>
+ <div class="fi" style="--c:var(--txt)"><span><i></i>Fuera de ruta</span><b>${t.fv||!t.fc||!cv()?nf(t.fv):''}${cv()&&t.fc?`<em>${t.fv?' · ':''}${nf(t.fc)} con venta</em>`:''}</b></div><div class="fi" style="--c:transparent"><span><i></i>Total de visitas</span><b>${nf(t.v+(t.fv||0))}</b></div></div>`;
+/* 4 por fila, todas del mismo tamaño; lo que falte queda vacío */
+const tarjetas=g=>`<div class="ocho">${g.map(tar).join('')}</div>`;
+function equipos(){const f=(c,t,n,d)=>`<div class="fi" style="--c:${c}"><span><i></i>${t}</span><b>${n}${d?`<em>${d}</em>`:''}</b></div>`;
+ return `<h2>Por equipo<small>de mayor a menor % visitado con GPS</small></h2><div class="eqs" style="grid-template-columns:repeat(${EQ.length},minmax(0,1fr))">${EQ.map(t=>`<div class="eq"><h3>${esc(t.n)}<small>${t.k} ${t.k===1?'vendedor':'vendedores'}</small></h3><p>Venta ${D.vivo?'de hoy':'del día'}, con IVA</p><b class="d">${pl(t.m)}</b><div class="p"><b>${pct(t)}</b><span>${t.p?`visitado: ${nf(t.v)} de ${nf(t.p)}`:'sin ruta hoy'}<small>${blo(t.b)}</small></span></div>${barra(t)}${f('var(--ok)','Con venta',vv(t.c),cv()?` de ${nf(t.v)} · ${pc(t.c,t.v)}%`:'')}${f('var(--pend)','Sin visitar',nf(t.p-t.v))}${f('var(--txt)','Fuera de ruta',nf(t.fv),cv()&&t.fc?` · ${nf(t.fc)} con venta`:'')}${f('transparent','Total de visitas',nf(t.v+t.fv))}</div>`).join('')}</div>`}
+/* rotación y control, igual que FEVAL GO TV */
+let idx=0,inicio=Date.now(),pausado=false,pausaEn=0;const dur=()=>idx===1?25000:15000,$=i=>document.getElementById(i);
+let aviso='';function pinta(quieta){$('laminas').innerHTML=`<section id="lam"${quieta?' style="animation:none"':''}>${!T.length?`<div class="nada"><b>${esc(aviso||'Hoy no hay ruta')}</b></div>`:idx===0?resumen():franja()+(idx===1?lista():GR[idx-2]?tarjetas(GR[idx-2]):equipos())}</section>`;$('puntos').innerHTML=Array.from({length:N},(_,k)=>`<span class="punto ${k===idx?'on':''}"></span>`).join('')}
+function ir(k){idx=((k%N)+N)%N;inicio=Date.now();if(pausado)pausaEn=inicio;pinta()}
+function pausa(){pausado=!pausado;if(pausado)pausaEn=Date.now();else inicio+=Date.now()-pausaEn;document.body.classList.toggle('pausado',pausado)}
+function tic(){const t=(pausado?pausaEn:Date.now())-inicio;$('av').style.width=Math.min(100,100*t/dur())+'%';if(!pausado&&t>=dur())ir(idx+1);requestAnimationFrame(tic)}
+function escalar(){$('escena').style.transform=`translate(-50%,-50%) scale(${Math.min(innerWidth/1920,innerHeight/1080)})`}addEventListener('resize',escalar);escalar();
+const completa=()=>{if(!document.fullscreenElement&&document.documentElement.requestFullscreen)document.documentElement.requestFullscreen().catch(()=>{})};
+document.addEventListener('keydown',e=>{const k=e.key;if(k==='f'||k==='F')return completa();if(['ArrowRight','ArrowDown','PageDown','MediaTrackNext'].includes(k)){e.preventDefault();ir(idx+1)}else if(['ArrowLeft','ArrowUp','PageUp','MediaTrackPrevious'].includes(k)){e.preventDefault();ir(idx-1)}else if([' ','Enter','MediaPlayPause','p','P','b','B','.'].includes(k)){e.preventDefault();pausa()}else if(k==='Home'||k==='0'){e.preventDefault();ir(0)}});
+$('laminas').addEventListener('click',completa);let tq=0;document.addEventListener('mousemove',()=>{document.body.classList.remove('quieto');clearTimeout(tq);tq=setTimeout(()=>document.body.classList.add('quieto'),4000)});
+function cabeza(){$('maq').textContent=D.maq;$('fecha').textContent=D.fecha;$('hora').textContent=D.hora;$('act').textContent=D.vivo?(T.length?(D.ventas?'Hora de las visitas · Ventas hasta las '+D.ventas:'Hora de las visitas · Ventas: sin lectura de hoy'):''):D.act;const mi=x=>{const q=String(x).split(':');return q[0]*60+ +q[1]};$('act').classList.toggle('vieja',!!D.vivo&&T.length>0&&(!D.ventas||mi(D.hora)-mi(D.ventas)>90));$('vt').textContent=D.corte?'HOY HASTA LAS '+D.corte:D.vivo?'EN VIVO':'DÍA CERRADO';$('vivo').classList.toggle('off',!D.vivo||!!D.corte)}cabeza();{const h=+(location.hash.match(/^#l(\d)$/)||[])[1];if(h<N)idx=h}pinta();tic();
+/* pantalla de hoy: cada minuto mira si dejaron un corte nuevo y sigue en la misma lámina */
+if(D.corte&&!D.api)setInterval(()=>{const a=D.corte+JSON.stringify(D.T),e=document.createElement('script');e.src='datos-hoy.js?'+Date.now();e.onload=()=>{e.remove();if(window.D.corte+JSON.stringify(window.D.T)!==a){location.hash='l'+idx;location.reload()}};e.onerror=()=>e.remove();document.head.append(e)},60000);
+/* pantalla conectada: cada minuto pide al servidor las visitas y las ventas con la clave de la tele. Las ventas las manda «Ventas Disvet» cada 30 minutos */
+if(D.api){let k='',ok=0,ult='',ocup=false,fallo='';try{k=localStorage.getItem('fv_tv_k')||''}catch(e){}
+const guarda=x=>{try{x?localStorage.setItem('fv_tv_k',x):localStorage.removeItem('fv_tv_k')}catch(e){}},pide=m=>{$('kerr').textContent=m||'';$('clave').classList.add('on');$('k').focus()};
+const estado=()=>{const mal=!ok||Date.now()-ok>180000;$('vt').textContent=!ult?(fallo?'SIN CONEXIÓN':'CONECTANDO'):mal?'SIN CONEXIÓN DESDE LAS '+ult:'EN VIVO';$('vivo').classList.toggle('off',mal);document.body.classList.toggle('corte',!!ult&&mal);if(!ult){aviso=fallo?fallo+' Se reintenta cada minuto.':'Conectando…';pinta()}};
+const junta=r=>{D.T=r.T.map(t=>({c:0,s:0,fc:0,...t,m:r.ventas?t.m||0:null}));D.ventas=r.ventas||'';D.hora=ult=r.hora;D.act='';D.fecha=new Date(r.fecha+'T12:00').toLocaleDateString('es-CL',{weekday:'long',day:'numeric',month:'long'}).replace(',','');
+ D.pie='Cuentan solo los Quincenal '+(r.sem%2?1:2)+'. '+(D.ventas?'Con venta: pedido en Disvet hasta las '+D.ventas+', con BEES.':'Ventas de Disvet: todavía sin lectura de hoy.')};
+async function trae(){if(!k)return pide();if(ocup)return;ocup=true;const ab=new AbortController(),to=setTimeout(()=>ab.abort(),45000);
+ try{const j=await fetch(D.api,{method:'POST',body:JSON.stringify({m:'tvVentas',a:[k]}),signal:ab.signal}).then(z=>z.json());
+  if(j.ok&&j.r&&j.r.T){guarda(k);$('clave').classList.remove('on');$('k').value='';ok=Date.now();fallo=aviso='';junta(j.r);calc();cabeza();if(idx>=N)idx=0;pinta(1)}
+  else if(j.clave){k='';guarda('');pide('Clave incorrecta')}else fallo=j.auth===false?'El servidor no tiene la función de la tele.':'El servidor no pudo leer la planilla.'
+  }catch(e){fallo='No hay conexión.'}finally{if(fallo&&!ok)$('kerr').textContent=fallo+' Se reintenta cada minuto.';clearTimeout(to);ocup=false;estado()}}
+$('clave').firstElementChild.addEventListener('submit',e=>{e.preventDefault();k=$('k').value.trim();if(k){$('kerr').textContent='Revisando…';trae()}});$('clave').addEventListener('click',e=>e.stopPropagation());$('k').addEventListener('keydown',e=>e.stopPropagation());
+estado();trae();setInterval(trae,60000);setInterval(estado,15000)}
+</script></body></html>
