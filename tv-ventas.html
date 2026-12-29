@@ -1,4 +1,4 @@
-<!DOCTYPE html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,minimum-scale=1"><meta name="robots" content="noindex,nofollow"><title>FEVAL VENTAS TV</title><style>:root{--azul:#0D2A5C;--fondo:#071936;--card:#0F2752;--linea:#24427A;--oro:#C9A24B;--txt:#F3F6FB;--suave:#9FB3D6;--ok:#2FBF71;--vis:#4C9BFF;--pend:#5B6F94}
+<!DOCTYPE html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,minimum-scale=1"><meta name="robots" content="noindex,nofollow"><title>FEVAL VENTAS TV</title><style>:root{--azul:#0D2A5C;--fondo:#071936;--card:#0F2752;--linea:#24427A;--oro:#C9A24B;--txt:#F3F6FB;--suave:#9FB3D6;--ok:#2FBF71;--vis:#4C9BFF;--pend:#5B6F94;--vto:#3A66B5}
 *{box-sizing:border-box;margin:0;padding:0}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 html,body{height:100%;background:#000;overflow:hidden;font-family:"Segoe UI",Roboto,Arial,sans-serif;color:var(--txt)}
@@ -81,16 +81,22 @@ body.quieto{cursor:none}
 .lista .r .pc{line-height:30px}.r .pc small{display:block;font-size:19px;line-height:20px;color:var(--suave);font-weight:400}
 
 /* tarjetas de vendedores con los colores de la franja: cada dato en su cuadro */
-.par i{display:none}
 .cam{padding:4px 16px}.cam h3,.cam h4{padding:0 6px}
 .cam .par{grid-template-columns:182px minmax(0,1fr);gap:8px;margin-top:6px}.cam .par>div{padding:2px 9px 4px;border-radius:12px;background:rgba(255,255,255,.05);border-top:5px solid var(--c)}
 .cam .par small{display:flex;align-items:center;gap:7px;font-size:20px;line-height:24px}.cam .par i{display:block;flex:none;width:14px;height:14px;border-radius:4px;background:var(--c)}
 .cam .par b{font-size:52px;line-height:50px}.cam .par span{font-size:19px;line-height:22px}
 .cam .barra{height:16px;margin:7px 0}
-.cam .fi{height:32px;line-height:32px;font-size:25px;margin-bottom:4px;padding:0 9px;border-radius:8px;background:rgba(255,255,255,.05);border-left:6px solid var(--c)}.cam .fi i{display:none}.cam .fi[style*=transparent]{border-left-color:var(--linea)}.cam .fi em{font-size:21px}
+.cam .fi{height:32px;line-height:32px;font-size:25px;margin-bottom:4px;padding:0 9px;border-radius:8px;background:rgba(255,255,255,.05);border-left:6px solid var(--c)}.cam .fi i{display:none}.cam .fi em{font-size:21px}
 /* Visitados: azul más claro, igual en la franja y en las tarjetas; letra chica con más luz */
-.franja .seg:first-child{border-top-color:#3A66B5}.cam .fi[style*=transparent]{border-left-color:#3A66B5}
+.franja .seg:first-child{border-top-color:var(--vto)}
 .cam .par small,.cam .par span,.cam .fi em{color:#C9D6EE}
+/* por equipo, con los mismos colores que la franja y las tarjetas */
+.eq .par{gap:20px}.eq .par>div{padding:4px 14px 8px;border-radius:14px;background:rgba(255,255,255,.05);border-top:6px solid var(--c)}
+.eq .par small{display:flex;align-items:center;gap:10px}.eq .par i{flex:none;width:20px;height:20px;border-radius:5px;background:var(--c)}
+.eq .fi{line-height:50px;margin-bottom:6px;padding:0 14px;border-radius:10px;background:rgba(255,255,255,.05);border-left:8px solid var(--c)}.eq .fi i{display:none}
+.eq .par small,.eq .par span,.eq .fi em{color:#C9D6EE}
+.tres .par{gap:12px}.tres .eq .par>div{padding:4px 12px 6px}.tres .eq .par small{font-size:24px;gap:8px}.tres .eq .par i{width:18px;height:18px}.tres .eq .par span{font-size:23px}.tres .eq .fi{line-height:44px}
+.mas .eq{padding:14px}.mas .eq .par{gap:8px}.mas .eq .par>div{padding:4px 8px 6px}.mas .eq .par small{font-size:19px;gap:6px}.mas .eq .par i{width:14px;height:14px}.mas .eq .par span{font-size:18px}
 </style></head><body><div id="escena"><div class="maq" id="maq"></div><header><div class="marca"><b>FEVAL <span>VENTAS</span> TV</b><em>Visitas · <span id="fecha"></span></em><span class="vivo" id="vivo"><i></i><span id="vt"></span></span><span class="pausa">EN PAUSA</span></div><div class="reloj"><b id="hora"></b><small id="act"></small></div></header><div id="laminas"></div><footer><div id="puntos" style="display:flex;gap:10px;align-items:center"></div><div class="avance"><div id="av"></div></div><div class="ley"><span><i style="--c:var(--ok)"></i>Con compra en ruta</span><span><i style="--c:var(--vis)"></i>Visitado sin compra</span><span><i style="--c:var(--pend)"></i>Pendiente</span><span><i style="--c:var(--txt)"></i><span id="lf">Fuera de ruta</span></span></div></footer></div><div id="clave"><form><h2>FEVAL VENTAS · TV</h2><p>Escribe la clave de la tele de ventas. Queda guardada en este computador.</p><input id="k" type="password" autocomplete="off"><button>Entrar</button><div id="kerr"></div></form></div><script>const D={"maq":"Uso interno de Feval","fecha":"","hora":"--:--","act":"Última lectura de visitas","vivo":true,"corte":"","ventas":"","parcial":true,"pie":"","api":"https://script.google.com/macros/s/AKfycbzRdzqrBeygYI9smZPZrg9Da1uTAaQXGyYlzbH5hK816bKvRAA-u5tkqSfCamSV9Oe2zA/exec","T":[]};
 /* D: {maq, fecha, hora, vivo, act, pie, parcial (la app solo registra fuera de ruta a los quincenales de otra semana), T:[{n nombre, sp supervisor, m plata en pedidos del día con IVA (null: sin lectura), p programados, b bloqueados (están entre los programados), v visitados con GPS, c con venta (de los visitados), s compraron sin visita con GPS, fv visitas fuera de ruta con GPS, fc clientes fuera de ruta con venta}]} */
 const blo=n=>n?`${nf(n)} ${n===1?'bloqueado':'bloqueados'}`:'';
@@ -126,8 +132,8 @@ function franja(){const g=(c,t,n,a,b)=>`<div class="seg" style="--c:${c||'var(--
 function lista(){const f=t=>`<div class="r"><div class="q"><b>${esc(t.n)}</b><small>${esc(t.sp)}</small></div><span class="cl">${pct(t)}<small>${t.p?t.v+' de '+t.p:''}</small></span><span class="pc">${pe(ct(t),t)}<small>${cv()&&t.p?ct(t)+' de '+t.p:''}</small></span><span class="f${t.fc?'':' no'}">${vv(t.fc)}</span><span class="v">${pe(t.c,t)}<small>${cv()&&t.p?t.c+' de '+t.p:''}</small></span><span class="m">${pl(t.m)}</span></div>`,h=`<div class="r h"><span class="q">${cv()?'De mayor a menor<br>efectividad':'De mayor a menor<br>% visitado'}</span><span>Visitado</span><span>Efecti-<br>vidad</span><span>Fuera<br>de ruta</span><span>Efect.<br>programada</span><span>Venta<br>con IVA</span></div>`,m=Math.ceil(T.length/2);
  return `<div class="lista"${m>11?` style="zoom:${11/m}"`:''}><div>${h}${T.slice(0,m).map(f).join('')}</div><div>${h}${T.slice(m).map(f).join('')}</div></div>`}
 const fila=(c,t,n,d)=>`<div class="fi" style="--c:${c}"><span><i></i>${t}</span><b>${n}${d?`<em>${d}</em>`:''}</b></div>`;
-const filas=t=>fila('var(--txt)','Fuera de ruta',vv(t.fc),cv()?' con compra':'')+fila('transparent','Visitados',pct(t),t.p?` · ${nf(t.v)} de ${nf(t.p)}`:'')+fila('var(--pend)','Pendientes',nf(pd(t)),'');
-/* las dos efectividades, lado a lado, con los colores de la franja: dorado la efectividad, verde la programada (en las tarjetas) */
+const filas=t=>fila('var(--txt)','Fuera de ruta',vv(t.fc),cv()?' con compra':'')+fila('var(--vto)','Visitados',pct(t),t.p?` · ${nf(t.v)} de ${nf(t.p)}`:'')+fila('var(--pend)','Pendientes',nf(pd(t)),'');
+/* las dos efectividades, lado a lado, con los colores de la franja: dorado la efectividad, verde la programada */
 const efec=(t,q)=>{const e=(c,x,n,d)=>`<div style="--c:var(--${c})"><small><i></i>${x}</small><b>${pe(n,t)}</b><span>${!t.p?'sin ruta hoy':cv()?nf(n)+' de '+nf(t.p)+d:'sin lectura'}</span></div>`;return `<div class="par">${e('oro','Efectividad',ct(t),t.b?` · ${nf(t.b)} bloq.`:'')}${e('ok',q||'Efect. programada',t.c,'')}</div>`};
 const tar=t=>`<div class="cam"><h3>${esc(t.n)}</h3><h4><span>${esc(t.sp)}</span><b class="mo">${pl(t.m)}</b></h4>${efec(t)}${barra(t)}${filas(t)}</div>`;
 /* 4 por fila, todas del mismo tamaño; lo que falte queda vacío */

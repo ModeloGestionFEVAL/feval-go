@@ -11,3 +11,4 @@ tele de ventas: la programada cuenta solo visitados con compra 28-12
 tele de ventas: detalle bajo la efectividad de cada vendedor 28-12
 tele de ventas: lista y franja en el orden visitado, efectividad, fuera de ruta, programada y venta 28-12
 tele de ventas: cuadros de vendedores con los colores de la franja 29-12
+tele de ventas: por equipo con los colores de la franja 29-12
