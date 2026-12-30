@@ -14,3 +14,4 @@ tele de ventas: cuadros de vendedores con los colores de la franja 29-12
 tele de ventas: por equipo con los colores de la franja 29-12
 tele de ventas: columna con compra y fuera de ruta en rojo 30-12
 tele de la sala: botones del control remoto y botones chicos en pantalla 30-12
+tele de reparto: tarjetas de camion iguales y segunda mitad de rutas divididas (B) 30-12

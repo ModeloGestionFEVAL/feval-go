@@ -95,6 +95,13 @@
   .pausa{display:none;margin-left:20px;font-size:22px;font-weight:800;color:#071936;background:var(--oro);padding:4px 14px;border-radius:999px}
   body.pausado .pausa{display:inline-block}
   .tres.con{height:calc(100% - 186px)}
+  /* 30-12-2026: todas las tarjetas de camión del mismo ancho y alto, sin importar el largo del texto, y sin pasarse sobre el pie */
+  .tres{grid-template-columns:repeat(3,minmax(0,1fr));grid-template-rows:minmax(0,1fr)}
+  .cam{padding:16px 30px 18px;min-width:0;overflow:hidden}.cam h3,.cam .chofer{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.cam h3{line-height:50px}.cam .chofer{margin-top:0;line-height:34px}
+  .cam .pct{margin:8px 0 6px;white-space:nowrap}.cam .pct b{font-size:108px;line-height:104px}.cam .pct span{font-size:27px}
+  .cam .pct2{font-size:21px;gap:9px}.cam .pct2 b{font-size:42px}
+  .cam .filas{margin-top:14px;gap:6px;grid-template-columns:minmax(0,1fr)}.cam .fila{line-height:35px}
+  .cam .estado{padding-top:12px;font-size:21px;white-space:nowrap}.cam .chip{font-size:21px;padding:5px 14px}
 </style>
 </head>
 <body>
@@ -111,10 +118,10 @@
 </div>
 <script>
 /* FEVAL GO · TV en vivo. No trae datos de clientes: solo números por camión, pedidos al servidor con la clave de la tele.
-   La clave se escribe una vez en esta pantalla y queda guardada en este computador. ?f=2026-12-18 muestra un día pasado. Muestra los camiones 1 a 15 y el retiro en bodega (ruta 26); ?todos=1 muestra también los de pendientes. */
+   La clave se escribe una vez en esta pantalla y queda guardada en este computador. ?f=2026-12-18 muestra un día pasado. Muestra los camiones 1 a 15, la segunda mitad de una ruta dividida (termina en «B») y el retiro en bodega (ruta 26); ?todos=1 muestra también los de pendientes. */
 const API_URL='https://script.google.com/macros/s/AKfycbwRushmNbu6oPFWqRffoAuewFarycMm_WQgrsBh0p40H7bdObWJPDII4PubSQRXKTAoMQ/exec';
 const CADA=60000, Q=new URLSearchParams(location.search), F=Q.get('f')||'', TODOS=Q.get('todos')==='1';
-const RETIRO=26, SEGUNDO=27, FIJOS=15, visible=v=>TODOS||Number(v)<=FIJOS||Number(v)===RETIRO||Number(v)===SEGUNDO; /* la ruta 26 es el retiro del cliente en bodega y sí se muestra; solo los camiones de ruta 1 a 15; los de pendientes o segunda vuelta (16+) no se muestran. La 27 es la segunda mitad de una ruta dividida (23-12: Poniente 4 B). ?todos=1 los muestra */
+const RETIRO=26, SEGUNDO=27, FIJOS=15, visible=v=>TODOS||Number(v)<=FIJOS||Number(v)===RETIRO||Number(v)===SEGUNDO; /* la ruta 26 es el retiro del cliente en bodega y sí se muestra; solo los camiones de ruta 1 a 15; los de pendientes o segunda vuelta (16+) no se muestran. La 27 es la segunda mitad de una ruta dividida (23-12: Poniente 4 B). ?todos=1 los muestra. Desde el 30-12 también se muestra y suma la segunda mitad de una ruta dividida, la que termina en «B» (16 = Poniente 1 B), en el número que sea; nunca pendientes ni apoyos */
 const mem={get(){try{return localStorage.getItem('fg_tv_k')||''}catch(e){return ''}},set(v){try{v?localStorage.setItem('fg_tv_k',v):localStorage.removeItem('fg_tv_k')}catch(e){}}};
 let T=[], NUL=[], grupos=[], fechaSrv='', ultOk=0, cargado=false, clave=mem.get();
 const esRet=t=>Number(t.v)===RETIRO;
@@ -172,8 +179,8 @@ function lamCam(g,i,n){
     const est=fin?['Terminó','var(--ok)']:h===0?['Sin registros aún','var(--suave)']:quieto(t)?['Sin registrar '+hace(t.ult),'var(--parc)']:['En ruta','var(--suave)'];
     const f=(txt,col,nn,mon)=>`<div class="fila" style="--c:${col}"><span><i></i>${txt}</span><b>${pc(mon,t.monto)}% · ${$(mon)}<em>${nn} fact.</em></b></div>`;
     return `<div class="cam ${pc(t.nRech,t.par)>=UMBRAL_RECH?'alerta':''}"><h3>${esRet(t)?'Retiro':'Camión '+t.v}<small>${esRet(t)?'Cliente en bodega':esc(t.ruta)}</small></h3><div class="chofer">${esc(nom(t.chofer))||'Sin chofer asignado'}</div>
-    <div class="pct"><b>${pc(t.ent,t.monto)}%</b><span>plata<br>entregada</span></div>
-    <div class="pct2"><b>${pc(t.nEnt+t.nParc,t.par)}%</b><span>facturas entregadas · ${t.nEnt+t.nParc} de ${t.par}${t.nParc?' ('+t.nParc+' parcial'+(t.nParc>1?'es':'')+')':''}</span></div>${barraM(t)}
+    <div class="pct"><b>${pc(t.ent,t.monto)}%</b><span>plata entregada</span></div>
+    <div class="pct2"><b>${pc(t.nEnt+t.nParc,t.par)}%</b><span>fact. entregadas · ${t.nEnt+t.nParc} de ${t.par}${t.nParc?' ('+t.nParc+' parcial'+(t.nParc>1?'es':'')+')':''}</span></div>${barraM(t)}
     <div class="filas">
      <div class="fila"><span>Total</span><b>${t.par}<em>${$(t.monto)}</em></b></div>
      ${f('Entregadas','var(--ok)',t.nEnt,t.ent)}${f('Parciales','var(--parc)',t.nParc,t.parc)}${f('Rechazadas','var(--rech)',t.nRech,t.rech)}${f('Pendientes','var(--pend)',nPend(t),pend(t))}</div>
@@ -186,13 +193,15 @@ const DUR_RES=20000, DUR_CAM=12000;
 let idx=0,inicio=0,dur=DUR_RES;
 const conNul=()=>NUL.some(x=>x.n>0), off=()=>conNul()?2:1;
 const nLam=()=>off()+grupos.length;
+/* cada tele usa su propia letra, a veces más ancha: la línea que no cabe se achica entera en vez de cortarse. La tarjeta no cambia de tamaño */
+function ajusta(){document.querySelectorAll('.cam h3,.cam .pct,.cam .pct2,.cam .fila,.cam .estado').forEach(e=>{e.style.zoom='';const a=e.clientWidth,b=e.scrollWidth;if(a&&b>a)e.style.zoom=Math.max(.6,Math.floor(98*a/b)/100)})}
 function pintar(){
   const L=document.getElementById('laminas');
   if(!cargado){L.innerHTML='<section class="lamina on"><div class="vacio"><b>Conectando con FEVAL GO…</b></div></section>';return}
   if(!T.length){L.innerHTML=`<section class="lamina on"><div class="vacio"><b>Sin despacho cargado</b><span>Todavía no hay camiones cargados en FEVAL GO para ${F?'ese día':'hoy'}. Esta pantalla se actualiza sola.</span></div></section>`;document.getElementById('puntos').innerHTML='';return}
   if(idx>=nLam())idx=0;
   L.innerHTML=`<section class="lamina on">${idx===0?lamResumen():(idx===1&&conNul())?lamNulos():lamCam(grupos[idx-off()],idx,grupos.length)}</section>`;
-  document.getElementById('puntos').innerHTML=Array.from({length:nLam()},(_,k)=>`<span class="punto ${k===idx?'on':''}"></span>`).join('');
+  ajusta();document.getElementById('puntos').innerHTML=Array.from({length:nLam()},(_,k)=>`<span class="punto ${k===idx?'on':''}"></span>`).join('');
 }
 function ir(k){const n=nLam();idx=((k%n)+n)%n;dur=idx===0?DUR_RES:DUR_CAM;inicio=Date.now();if(pausado)pausaEn=inicio;pintar()}
 function siguiente(){ir(idx+1)}
@@ -212,7 +221,7 @@ async function cargar(desdeClave){
     const d=r.r;
     if(!d||d.ok===false){if(/clave/i.test(d&&d.msg||'')){mem.set('');clave='';pedirClave(d.msg);return}throw new Error(d&&d.msg||'Sin datos')}
     mem.set(clave);document.getElementById('clave').classList.remove('on');document.getElementById('k').value='';
-    T=(d.cams||[]).filter(t=>visible(t.v));NUL=(d.motivos||[]).filter(x=>visible(x.v));grupos=[];for(let i=0;i<T.length;i+=3)grupos.push(T.slice(i,i+3));
+    const mitad=(d.cams||[]).filter(t=>/\d[\s-]*B\s*$/i.test(t.ruta||'')&&!/pendiente|apoyo|retiro/i.test(t.ruta)).map(t=>Number(t.v)),se=v=>visible(v)||mitad.indexOf(Number(v))>=0;T=(d.cams||[]).filter(t=>se(t.v));NUL=(d.motivos||[]).filter(x=>se(x.v));grupos=[];for(let i=0;i<T.length;i+=3)grupos.push(T.slice(i,i+3));
     fechaSrv=d.fecha;cargado=true;ultOk=Date.now();
     const [y,m,dd]=d.fecha.split('-').map(Number);
     document.getElementById('fecha').textContent=new Date(y,m-1,dd).toLocaleDateString('es-CL',{weekday:'long',day:'numeric',month:'long'});
