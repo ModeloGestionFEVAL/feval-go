@@ -1,9 +1,16 @@
 <!DOCTYPE html>
 <html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow">
 <title>FEVAL TV · Reparto y ventas</title>
-<style>html,body{margin:0;height:100%;overflow:hidden;background:#071936}iframe{position:absolute;inset:0;width:100%;height:100%;border:0;opacity:0;pointer-events:none;transition:opacity .5s}iframe.on{opacity:1;pointer-events:auto}</style></head><body>
+<style>html,body{margin:0;height:100%;overflow:hidden;background:#071936}iframe{position:absolute;inset:0;width:100%;height:100%;border:0;opacity:0;pointer-events:none;transition:opacity .5s}iframe.on{opacity:1;pointer-events:auto}
+/* botones para las teles donde el control mueve un puntero: van chicos en la franja de arriba a la derecha, donde ninguna de las dos pone nada (abajo tapaban las tarjetas altas de reparto); salen al mover el puntero y se esconden solos. Escondidos siguen sirviendo, para poder apretar OK varias veces sin mover el puntero */
+#mando{position:absolute;z-index:5;right:3.1vw;top:.15vh;white-space:nowrap;font-size:0;opacity:0;cursor:none;transition:opacity .25s}.mando #mando{opacity:1;cursor:pointer}.sinmando #mando{display:none}
+#mando button{display:inline-block;vertical-align:top;height:2.85vh;width:3.4vw;margin:0 0 0 .5vw;padding:0;border:.15vh solid #C9A24B;border-radius:.7vh;background:#143A78;color:#F3F6FB;cursor:inherit;outline:0}#mando svg{height:2.1vh;width:2.1vh;fill:currentColor;vertical-align:middle;pointer-events:none}
+#mando button:hover,#mando button:active{background:#C9A24B;color:#071936}
+#aviso{position:absolute;z-index:6;right:16vw;top:.15vh;display:none;padding:0 1vw;line-height:2.85vh;border-radius:.7vh;background:#F3F6FB;color:#071936;font-weight:700;font-size:1.9vh;font-family:"Segoe UI",Roboto,Arial,sans-serif;white-space:nowrap}
+@media (orientation:portrait){#mando{display:none}}</style></head><body>
 <iframe id="t0" title="Reparto" allow="fullscreen; screen-wake-lock"></iframe>
 <iframe id="t1" src="tv-ventas.html" title="Ventas" allow="fullscreen; screen-wake-lock"></iframe>
+<div id="mando"><button type="button" tabindex="-1" data-t="ArrowLeft" aria-label="Anterior"><svg viewBox="0 0 24 24"><path d="M17 4v16L6 12z"/></svg></button><button type="button" tabindex="-1" data-t="p" id="mp" aria-label="Pausa"><svg viewBox="0 0 24 24"><path d="M6 4h4v16H6zM14 4h4v16h-4z"/></svg></button><button type="button" tabindex="-1" data-t="ArrowRight" aria-label="Siguiente"><svg viewBox="0 0 24 24"><path d="M7 4v16l11-8z"/></svg></button></div><div id="aviso"></div>
 <script>
 /* Se publica como tv.html, el enlace de siempre. Una sola pantalla para la sala: la vuelta completa de FEVAL GO TV (tv-reparto.html) y después la de ventas (tv-ventas.html). No trae datos ni claves: cada tele pide los suyos y guarda su clave.
    Las dos páginas quedan cargadas y se siguen actualizando; la que no se ve espera en pausa en su primera lámina.
@@ -38,10 +45,33 @@ function mira(){
 }
 /* clic o F: pantalla completa de las dos juntas, no de una sola */
 const completa=()=>{const e=document.documentElement;if(!document.fullscreenElement&&e.requestFullscreen)return e.requestFullscreen().catch(()=>{});return Promise.resolve()};
-const prepara=k=>{try{const w=MAR[k].contentWindow;w.document.documentElement.requestFullscreen=completa;w.addEventListener('pointerdown',()=>{if(k!==act)foco()})}catch(e){}foco()};
+/* Control remoto con el navegador de la propia tele. Cada marca manda su nombre o solo un número (Samsung, LG y Android): aquí se llevan a las teclas que las dos páginas ya entienden.
+   Volumen, Inicio y Volver son de la tele y no se tocan */
+const SIG='ArrowRight',ANT='ArrowLeft',YA=['ArrowRight','ArrowDown','PageDown','MediaTrackNext','ArrowLeft','ArrowUp','PageUp','MediaTrackPrevious',' ','Enter','MediaPlayPause','p','P','b','B','.','Home','0','f','F'],
+ NOMBRE={Right:SIG,Down:SIG,MediaFastForward:SIG,MediaSkipForward:SIG,ChannelUp:SIG,Left:ANT,Up:ANT,MediaRewind:ANT,MediaSkipBackward:ANT,ChannelDown:ANT,Select:'p',Accept:'p',Spacebar:'p',MediaPlay:'sigue',Play:'sigue',MediaPause:'para',Pause:'para',MediaStop:'para'},
+ CODIGO={37:ANT,38:ANT,39:SIG,40:SIG,33:ANT,34:SIG,13:'p',32:'p',36:'Home',48:'Home',179:'p',10252:'p',463:'p',415:'sigue',250:'sigue',19:'para',413:'para',178:'para',417:SIG,228:SIG,425:SIG,176:SIG,10233:SIG,427:SIG,412:ANT,227:ANT,424:ANT,177:ANT,10232:ANT,428:ANT},
+ DELATELE=[0,225,229,255,461,10009,10182,447,448,449];
+let tm=0,ta=0;
+const mando=()=>{document.body.classList.add('mando');clearTimeout(tm);tm=setTimeout(()=>document.body.classList.remove('mando'),4000)};
+const aviso=x=>{const a=document.getElementById('aviso');a.textContent=x;a.style.display='block';clearTimeout(ta);ta=setTimeout(()=>{a.style.display='none'},5000)};
+const manda=t=>{const p=ver(act).pausa;if(t==='sigue'||t==='para'){if(p===(t==='para'))return;t='p'}tecla(act,t)};
+/* fuera: la tecla cayó en esta página y no en la que se ve */
+function boton(e,fuera){
+  if(e.ctrlKey||e.altKey||e.metaKey||ver(act).clave&&!fuera)return;const k=e.key;
+  /* mantener apretado OK cuenta una sola vez */
+  if(e.repeat&&!ver(act).clave&&([' ','Enter','MediaPlayPause','p','P','b','B','.'].indexOf(k)>=0||(NOMBRE[k]||(!k||k.length!==1?CODIGO[e.keyCode]:''))==='p')){e.preventDefault();e.stopImmediatePropagation();return}
+  if(YA.indexOf(k)>=0||fuera&&ver(act).clave){if(fuera){tecla(act,k);foco()}return}
+  const t=NOMBRE[k]||(!k||k.length!==1?CODIGO[e.keyCode]:'');
+  if(t){e.preventDefault();e.stopImmediatePropagation();manda(t);if(fuera)foco();return}
+  if((e.keyCode>222||k==='Unidentified')&&(!k||k.length!==1)&&DELATELE.indexOf(e.keyCode)<0)aviso('Ese botón no tiene uso · código '+e.keyCode)}
+document.getElementById('mando').addEventListener('pointerdown',e=>e.preventDefault());
+document.getElementById('mando').addEventListener('click',e=>{const t=e.target.getAttribute('data-t');if(t)manda(t);mando();foco()});
+addEventListener('mousemove',mando);
+setInterval(()=>{const a=ver(act),x=a.pausa?'Seguir':'Pausa',b=document.getElementById('mp');if(b.getAttribute('aria-label')!==x){b.setAttribute('aria-label',x);b.querySelector('path').setAttribute('d',a.pausa?'M4 4v16l9-8zM15 4h4v16h-4z':'M6 4h4v16H6zM14 4h4v16h-4z')}document.body.classList.toggle('sinmando',!a.n||!!a.clave)},200);
+const prepara=k=>{try{const w=MAR[k].contentWindow;w.document.documentElement.requestFullscreen=completa;w.addEventListener('pointerdown',()=>{if(k!==act)foco()});w.addEventListener('keydown',e=>boton(e,false),true);w.addEventListener('mousemove',mando)}catch(e){}foco()};
 MAR.forEach((m,k)=>{m.addEventListener('load',()=>prepara(k));if(doc(k))prepara(k)});
 /* si el teclado quedó en la página de afuera, se lo pasa a la que se ve */
-addEventListener('keydown',e=>{if(!e.ctrlKey&&!e.altKey&&!e.metaKey){tecla(act,e.key);foco()}});
+addEventListener('keydown',e=>boton(e,true));
 addEventListener('focus',foco);
 muestra(0);setInterval(mira,80);
 /* la de reparto se recarga sola a las 5:30; la de ventas, un minuto después, sin salir de pantalla completa. Esta página, solo si hay una versión nueva */
