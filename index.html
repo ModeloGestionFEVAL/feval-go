@@ -2021,6 +2021,7 @@ function pintarPago(){
     <div id="rmonto"></div>
     <label>¿Cómo pagó? <span class="mini">· cliente ${R.p.condicion === 'CHEQUE' ? 'con cheque' + (R.p.chequeAFecha ? ' a fecha' : ' al día') : 'de efectivo'}</span></label>
     <div class="pagos" style="grid-template-columns:repeat(${formasPago().length},1fr)">${formasPago().map(f => `<button data-f="${f}" class="${R.forma===f?'sel':''}">${{Efectivo:'💵',Transferencia:'💸',Cheque:'🧾',Mixto:'💵+💸'}[f]}<br>${f}</button>`).join('')}</div>
+    ${R.p.condicion === 'CHEQUE' ? `<div class="pagos" style="grid-template-columns:1fr;margin-top:6px"><button data-f="TrCh" class="${R.forma==='TrCh'?'sel':''}">💸+🧾 Pagó con las dos · <u>Transferencia + cheque</u></button></div>` : ''}
     <div class="pagos" style="grid-template-columns:1fr;margin-top:6px"><button data-f="TrPend" class="${R.forma==='TrPend'?'sel':''}">⏳ Transfiere después · <u>Transferencia pendiente</u></button></div>
     <div class="pagos" style="grid-template-columns:1fr;margin-top:6px"><button data-f="Vendedor" class="${R.forma==='Vendedor'?'sel':''}">🧑‍💼 No cobro yo · <u>Cheque cobro vendedor</u></button></div>
     <div id="rpagodet"></div>`;
@@ -2032,8 +2033,9 @@ function pintarPago(){
   if (!f) return;
   let h = '';
   if (f === 'Efectivo' || f === 'Mixto') h += `<label>💵 Efectivo recibido ($)</label><input id="ref" inputmode="numeric" value="${R.ef||''}" placeholder="Exacto">`;
-  if (f === 'Mixto') h += `<label>💸 Transferencia ($)</label><input id="rtr" inputmode="numeric" value="${R.tr||''}">`;
-  if (f === 'Cheque') h += `<div class="mini" style="margin-top:8px">El cheque va por el total: <b id="rchtot">${pesos(aCobrar())}</b></div>
+  if (f === 'Mixto' || f === 'TrCh') h += `<label>💸 Transferencia ($)</label><input id="rtr" inputmode="numeric" value="${R.tr||''}">`;
+  if (f === 'TrCh') h += `<label>🧾 Monto del cheque ($)</label><input id="rch" inputmode="numeric" value="${R.ch||''}">`;   /* v116 */
+  if (f === 'Cheque' || f === 'TrCh') h += `${f === 'Cheque' ? `<div class="mini" style="margin-top:8px">El cheque va por el total: <b id="rchtot">${pesos(aCobrar())}</b></div>` : ''}
     <label>Fecha del cheque <span class="mini">(obligatoria${R.p.chequeAFecha ? ': cheque a fecha' : '; al día = hoy'})</span></label><input id="rfch" type="date" value="${R.fechaCheque || (R.p.chequeAFecha ? '' : S.fecha)}">
     <label>N° de cheque <span class="mini">(obligatorio)</span></label><input id="rnch" inputmode="numeric" value="${esc(R.nroCheque)}">`;
   if (f === 'Vendedor') h += `<div class="val" style="background:#FFF6E0;color:#7A4B00;margin-top:8px">No cobras nada: la condición de pago es <b>cheque cobro vendedor</b> y el cheque lo retira el vendedor.
@@ -2042,14 +2044,15 @@ function pintarPago(){
     ${fotoBtnsPago('rfpago')}<div id="rprevpago">${prevPagoHtml()}</div>`;
   if (f === 'TrPend') h += `<div class="val" style="background:#FFF6E0;color:#7A4B00;margin-top:8px">Entregas y sigues tu ruta: <b>no esperes</b> la transferencia.
     Queda <b>POR COBRAR a tu nombre</b> (${pesos(aCobrar())}) hasta que subas el comprobante.<br>Cuando el cliente te lo mande: abre esta parada → <b>Cambiar registro</b> → Entregado → Transferencia → foto desde Galería.</div>`;
-  if ((f === 'Transferencia' || f === 'Mixto' || f === 'TrPend') && S.ctas) h += cajaCtas();
-  if (f === 'Transferencia' || f === 'Cheque' || f === 'Mixto') h += `<label>📷 Foto del ${f === 'Cheque' ? 'cheque' : 'comprobante de transferencia'} <span class="mini">(obligatoria)</span></label>
+  if ((f === 'Transferencia' || f === 'Mixto' || f === 'TrPend' || f === 'TrCh') && S.ctas) h += cajaCtas();
+  if (f === 'Transferencia' || f === 'Cheque' || f === 'Mixto' || f === 'TrCh') h += `<label>📷 ${f === 'TrCh' ? 'Dos fotos: el comprobante de transferencia y el cheque <span class="mini">(obligatorias, una después de la otra)</span>' : `Foto del ${f === 'Cheque' ? 'cheque' : 'comprobante de transferencia'} <span class="mini">(obligatoria)</span>`}</label>
     ${fotoBtnsPago('rfpago')}<div id="rprevpago">${prevPagoHtml()}</div>`;
   h += '<div id="rval"></div>';
   d.innerHTML = h;
-  if (f === 'Cheque' && !R.fechaCheque && !R.p.chequeAFecha) R.fechaCheque = S.fecha;
+  if ((f === 'Cheque' || f === 'TrCh') && !R.fechaCheque && !R.p.chequeAFecha) R.fechaCheque = S.fecha;
   if ($('#ref')) $('#ref').oninput = e => { R.ef = numIn(e.target.value); validarPago(); };
   if ($('#rtr')) $('#rtr').oninput = e => { R.tr = numIn(e.target.value); validarPago(); };
+  if ($('#rch')) $('#rch').oninput = e => { R.ch = numIn(e.target.value); validarPago(); };
   if ($('#rnch')) $('#rnch').oninput = e => { R.nroCheque = e.target.value.trim(); validarPago(); };
   if ($('#rfch')) $('#rfch').onchange = e => { R.fechaCheque = e.target.value; validarPago(); };
   if ($('#rctascop')) $('#rctascop').onclick = () => { try { navigator.clipboard.writeText(S.ctas).then(() => toast('Datos copiados'), () => toast('No se pudo copiar')); } catch (e) { toast('No se pudo copiar'); } };
@@ -2069,6 +2072,17 @@ function problemaPago(){
     if (!R.fechaCheque) return 'Falta la fecha del cheque.';
     if (!R.nroCheque) return 'Falta el número del cheque.';
     return '';
+  }
+  if (f === 'TrCh') {   /* v116: una parte por transferencia y otra con cheque. Sin efectivo no hay redondeo: debe sumar exacto */
+    if (!R.tr) return 'Anota el monto de la transferencia (si pagó todo con cheque, elige Cheque).';
+    if (!R.ch) return 'Anota el monto del cheque (si pagó todo por transferencia, elige Transferencia).';
+    if (!montoBase()) return 'Anota arriba el total de la factura.';
+    const s = R.tr + R.ch;
+    if (s !== ac) return 'El monto no coincide: debe sumar ' + pesos(ac) + '. Hoy suma ' + pesos(s) + (s > ac ? ' (sobran ' + pesos(s - ac) + ')' : ' (faltan ' + pesos(ac - s) + ')') + '.';
+    if (!R.fechaCheque) return 'Falta la fecha del cheque.';
+    if (!R.nroCheque) return 'Falta el número del cheque.';
+    const nf = (R.fotosPago || []).length;
+    return nf >= 2 ? '' : nf ? 'Falta la otra foto: tienen que ir el comprobante y el cheque.' : 'Faltan las fotos del comprobante de transferencia y del cheque.';
   }
   if ((f === 'Transferencia' || (f === 'Mixto' && R.tr)) && !R.fotoPago) return 'Falta la foto del comprobante de transferencia.';
   if (f === 'Transferencia') return '';
@@ -2173,7 +2187,7 @@ function fotoBtns(id){
 /* v89: datos de la cuenta para transferir. El texto vive en REP_CONFIG.CUENTAS_TRANSFERENCIA (no en este código público):
    el transportista lo ve, lo copia o se lo manda por WhatsApp al cliente con el monto. */
 function cajaCtas(){
-  const tel = telefono(R.p), monto = aCobrar() || montoBase();
+  const tel = telefono(R.p), monto = R.forma === 'TrCh' ? 0 : aCobrar() || montoBase();
   const msg = 'Hola, le escribe el transportista de FEVAL. Para pagar ' + (R.p.Pedido ? 'la factura ' + R.p.Pedido : 'su pedido') + (monto ? ' por ' + pesos(monto) : '') + ', transfiera a:\n\n' + S.ctas + '\n\nPor favor envíeme el comprobante por aquí. ¡Gracias!';
   return `<div class="val" style="background:#E8F0FB;color:#123B6D;margin-top:8px;text-align:left">
     <b>🏦 Datos para transferir</b><div style="white-space:pre-wrap;margin:6px 0 8px;font-size:14px">${esc(S.ctas)}</div>
@@ -2268,9 +2282,9 @@ function guardarRegistro(){
 function armarItem(com){
   const hora = horaAhora();
   const ac = aCobrar(), f = R.forma, noEnt = noEntregado();
-  const pago = R.estado === 'NO_ENTREGADO' ? {} : { forma: f === 'Vendedor' ? 'Cheque cobro vendedor' : f === 'TrPend' ? 'Transferencia pendiente' : f, ef: f === 'Efectivo' || f === 'Mixto' ? R.ef : 0,
-    tr: (f === 'Transferencia' || f === 'TrPend') ? ac : (f === 'Mixto' ? R.tr : 0), ch: f === 'Cheque' ? ac : 0, nroCheque: f === 'Cheque' ? R.nroCheque : '',
-    ncr: R.ncr || 0, fechaCheque: f === 'Cheque' ? R.fechaCheque : '' };
+  const pago = R.estado === 'NO_ENTREGADO' ? {} : { forma: f === 'Vendedor' ? 'Cheque cobro vendedor' : f === 'TrPend' ? 'Transferencia pendiente' : f === 'TrCh' ? 'Transferencia y cheque' : f, ef: f === 'Efectivo' || f === 'Mixto' ? R.ef : 0,
+    tr: (f === 'Transferencia' || f === 'TrPend') ? ac : (f === 'Mixto' || f === 'TrCh' ? R.tr : 0), ch: f === 'Cheque' ? ac : f === 'TrCh' ? R.ch : 0, nroCheque: f === 'Cheque' || f === 'TrCh' ? R.nroCheque : '',
+    ncr: R.ncr || 0, fechaCheque: f === 'Cheque' || f === 'TrCh' ? R.fechaCheque : '' };
   const items = (R.p.items||[]).map((it, i) => { if (!R.items[i]) return null;
     const cs = compsDe(it), esPack = cs.length > 1 || cs[0].u > 1, f = (R.cm && R.cm[i]) || [];
     return { c: it.c, n: it.n, q: Math.round(R.items[i] * 10000) / 10000, fc: !!(R.fc && R.fc[i]),
