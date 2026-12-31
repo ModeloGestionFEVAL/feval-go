@@ -406,7 +406,8 @@ function apiBase(fn, ...args){
     return fetch(API_URL, { method:'POST', body: JSON.stringify({ fn, args }), headers:{ 'Content-Type':'text/plain;charset=utf-8' }, signal: ctl.signal, redirect:'follow' })
       .then(r => r.json()).then(j => { clearTimeout(t); if (!j.ok) { const er = new Error(j.err || 'Error del servidor'); er.srv = true; throw er; } return j.r; })
       .catch(e => { clearTimeout(t); throw (e.name === 'AbortError' ? new Error('El servidor no respondió (' + fn + ')') : e); }); };
-  return leer ? intento(20000).catch(e => { if (e.srv) throw e; return intento(30000); }) : intento(30000);
+  /* v115: lo que guarda espera 90 s. Con 30, el teléfono mandaba otra vez lo mismo mientras el servidor seguía con lo anterior. */
+  return leer ? intento(20000).catch(e => { if (e.srv) throw e; return intento(30000); }) : intento(90000);
 }
 /* v43: se ve que está cargando: barra dorada arriba y el botón que tocaste con su ruedita, sin poder tocarlo dos veces */
 let apiPend = 0, ultBoton = null, ultToque = 0;
@@ -1282,12 +1283,35 @@ function recibirCarga(r){
   S.val = r.val || null; S.arm = r.arm || null;
   if (!S.val || !S.val.activa) return;
   const L = valLocal();
+  if (S.val.fin) { ls.set(valFinKey(), { fin: S.val.fin, pdf: S.val.pdf || '', estado: S.val.estado || '' }); ls.set(valPendKey(), null); } else valRecordar(L);
   if (!S.val.fin && L.ts > (S.val.ts || 0)) { S.val.v = L.v; S.val.ini = L.ini; S.val.ts = L.ts; }
-  else ls.set(valKey(), { v: S.val.v || {}, ini: S.val.ini || 0, ts: S.val.ts || 0 });
+  else if (!ls.get(valPendKey(), null)) ls.set(valKey(), { v: S.val.v || {}, ini: S.val.ini || 0, ts: S.val.ts || 0 });
   const A = armLocal(), srv = (S.arm && S.arm.marcas) || [];
   A.marcas = [...new Set(A.marcas.concat(srv))]; ls.set(armKey(), A);
 }
 function valHecha(){ return !!(S.val && S.val.fin); }
+/* v115: el término de la validación queda en el teléfono. Antes vivía solo en la pantalla: al recargar la app, o si llegaba una respuesta atrasada
+   del servidor, se olvidaba y volvía a pedir la validación en medio del reparto. */
+function valFinKey(){ return 'fg_valfin_' + S.fecha + '_' + S.vehiculo; }
+function valPendKey(){ return 'fg_valpend_' + S.fecha + '_' + S.vehiculo; }
+function valDatos(L, CONS){ return { fecha: S.fecha, vehiculo: S.vehiculo, conductor: S.conductor, v: L.v, ini: L.ini || Date.now(), ts: Date.now(), fin: Date.now(), terminar: true, cons: CONS.map(x => ({ k: x.k, c: x.sap ? x.sap + ' (ERP ' + x.erp.replace(/ /g, ', ') + ')' : x.c, n: (x.ord < 900 ? x.ord + '. ' : '') + x.n + (x.grupo === 'C' ? ' [cámara]' : ''), u: x.u, q: x.q })) }; }
+function valCerrarLocal(d){ const f = { fin: d.fin, pdf: '', estado: 'VALIDADA' }; ls.set(valFinKey(), f); ls.set(valPendKey(), d); Object.assign(S.val, f); setTimeout(valReenviar, 20000); }
+/* El servidor dice que no ha terminado: vale lo que terminó este teléfono. Si tiene todo contado hace más de 3 minutos, también está terminado y se manda (solo el 31-12, para rescatar a los que validaron con la v114; sacar después). */
+function valRecordar(L){
+  const f = ls.get(valFinKey(), null); if (f && f.fin) { S.val.fin = f.fin; S.val.pdf = f.pdf || ''; S.val.estado = f.estado || 'VALIDADA'; S.val.v = L.v; S.val.ini = L.ini; return; }
+  try { if (S.fecha !== '2026-12-31' || !L.ts || Date.now() - L.ts < 180000 || !S.paradas.length) return; const CONS = consolidado(); if (CONS.length && CONS.every(x => L.v[x.k])) { S.val.v = L.v; S.val.ini = L.ini; valCerrarLocal(valDatos(L, CONS)); } } catch (e) {}
+}
+/* Manda el término que no alcanzó a llegar. Repetirlo no duplica: el servidor contesta que ya estaba. */
+let valEnvio = false; const valRech = {};
+/* Si el servidor lo rechaza con un motivo, el informe NO se borra: se avisa y se vuelve a intentar al abrir la app otra vez. */
+function valRechazo(k, m){ valRech[k] = 1; toast('El informe de tu carga no se pudo mandar: ' + (m || 'sin motivo') + '. Avisa a tu supervisor', 8000); }
+async function valReenviar(){
+  if (valEnvio || valRech[valPendKey()] || !S.pin || S.rol !== 'tra' || !S.vehiculo) return; const k = valPendKey(), kf = valFinKey(), d = ls.get(k, null); if (!d) return;
+  valEnvio = true;
+  try { const r = await apiBase('apiValida', Object.assign({}, d, { pin: S.pin })); if (r && r.ok) { ls.set(k, null); ls.set(kf, { fin: r.fin || d.fin, pdf: r.pdf || '', estado: r.estado || 'VALIDADA' }); if (S.val && kf === valFinKey()) { S.val.pdf = r.pdf || ''; } } else if (r) valRechazo(k, r.msg); } catch (e) {}
+  valEnvio = false;
+}
+setInterval(valReenviar, 60000);
 function armHecha(){ const a = S.arm || {}; if (a.estado === 'SALTADA' || a.estado === 'CONFORME') return true; const m = new Set(armLocal().marcas); return S.paradas.length > 0 && S.paradas.every(p => m.has(p.Parada)); }
 /* v80: la validación del pedido es obligatoria (candado); el armado por factura es opcional (no bloquea las entregas). Para volver a exigirlo: ARM_OBLIGATORIO = true. */
 const ARM_OBLIGATORIO = false;
@@ -1457,7 +1481,7 @@ async function valEnviar(){
   if (!cargaActiva() || valHecha()) return;
   const L = valLocal();
   try { const r = await apiBase('apiValida', { pin: S.pin, fecha: S.fecha, vehiculo: S.vehiculo, conductor: S.conductor, v: L.v, ini: L.ini, ts: L.ts });
-    if (r && r.ya) { S.val.fin = r.fin; S.val.pdf = r.pdf; S.val.estado = r.estado; pintarRuta(); } } catch (e) {}
+    if (r && r.ya) { S.val.fin = r.fin; S.val.pdf = r.pdf; S.val.estado = r.estado; ls.set(valFinKey(), { fin: r.fin, pdf: r.pdf || '', estado: r.estado || '' }); pintarRuta(); } } catch (e) {}
 }
 function pintarCarga(){
   if (!cargaActiva()) { $('#cont').innerHTML = '<div class="vacio">Este camión no tiene validación de carga.</div>'; return; }
@@ -1525,14 +1549,17 @@ async function terminarValida(extra){
   const CONS = consolidado(), L = valLocal(), b = $('#cfin');
   if (!extra && CONS.some(x => !L.v[x.k])) return;
   if (b) { b.disabled = true; b.textContent = 'Generando informe…'; }
-  clearTimeout(valTimer);
+  clearTimeout(valTimer); const d = valDatos(L, CONS);
   try {
-    const r = await api('apiValida', Object.assign({ pin: S.pin, fecha: S.fecha, vehiculo: S.vehiculo, conductor: S.conductor, v: L.v, ini: L.ini || Date.now(), ts: Date.now(), fin: Date.now(), terminar: true, cons: CONS.map(x => ({ k: x.k, c: x.sap ? x.sap + ' (ERP ' + x.erp.replace(/ /g, ', ') + ')' : x.c, n: (x.ord < 900 ? x.ord + '. ' : '') + x.n + (x.grupo === 'C' ? ' [cámara]' : ''), u: x.u, q: x.q })) }, extra || {}));
+    const r = await api('apiValida', Object.assign({ pin: S.pin }, d, extra || {}));
     if (!r || !r.ok) throw new Error((r && r.msg) || 'No se pudo');
-    S.val.fin = r.fin || Date.now(); S.val.pdf = r.pdf; S.val.estado = r.estado;
+    S.val.fin = r.fin || Date.now(); S.val.pdf = r.pdf; S.val.estado = r.estado; ls.set(valFinKey(), { fin: S.val.fin, pdf: r.pdf || '', estado: r.estado || '' }); ls.set(valPendKey(), null);
     toast(r.estado === 'SALTADA' ? 'Validación saltada: queda en el informe' : (ARM_OBLIGATORIO ? 'Pedido validado ✓ Informe enviado' : 'Pedido validado ✓ Ya puedes salir a ruta'), 3500);
     C.paso = ARM_OBLIGATORIO ? 'arm' : 'val'; pintarRuta(); window.scrollTo(0, 0);
-  } catch (e) { toast((e && e.message && !/servidor no respondió/.test(e.message) ? e.message : 'Sin señal') + ': intenta de nuevo', 3500); if (b) { b.disabled = false; b.textContent = 'Terminar y generar informe PDF'; } }
+  } catch (e) {
+    if (!extra && S.val && (!e || e.srv || e.name !== 'Error' || /servidor no respondió/.test(e.message))) {   /* no llegó o el servidor está lleno; si lo rechazó con un motivo, se muestra el motivo */
+       valCerrarLocal(d); toast('Pedido validado ✓ Ya puedes salir. El informe se manda solo cuando el servidor responda', 4500); C.paso = 'val'; pintarRuta(); window.scrollTo(0, 0); return; }
+    toast((e && e.message && !/servidor no respondió/.test(e.message) ? e.message : 'Sin señal') + ': intenta de nuevo', 3500); if (b) { b.disabled = false; b.textContent = 'Terminar y generar informe PDF'; } }
 }
 /* ---------- 2) Arma por factura ---------- */
 let armTimer = null;
