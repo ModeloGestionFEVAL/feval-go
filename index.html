@@ -760,7 +760,7 @@ async function entrar(){
     recibirRuta(r);
   } catch(e) { $('#lerr').textContent = 'Sin conexión. Intenta de nuevo.'; $('#lbtn').disabled = false; }
 }
-function salir(){ ls.set('rep_ses', null); S.diaP=undefined; S.volverPend=false; PDIA=null; S.ayuda=false; S.pin=''; S.rol=''; S.modo=''; S.modoLogin=''; ls.set('rep_modo', ''); S.paradas=[]; S.mapa=null; S.soloLectura=false; S.master=false; S.vehElegido=false; S.cargaVista=false; S.val=null; S.arm=null; C.paso=''; C.sup=''; pintarLogin(); }
+function salir(){ clearInterval(timerSeg); S.seg = null; ls.set('rep_ses', null); S.diaP=undefined; S.volverPend=false; PDIA=null; S.ayuda=false; S.pin=''; S.rol=''; S.modo=''; S.modoLogin=''; ls.set('rep_modo', ''); S.paradas=[]; S.mapa=null; S.soloLectura=false; S.master=false; S.vehElegido=false; S.cargaVista=false; S.val=null; S.arm=null; C.paso=''; C.sup=''; pintarLogin(); }
 
 /* ======================= Ruta del transportista ======================= */
 async function cargarRuta(fondo){
@@ -2586,12 +2586,20 @@ function efectivoBloque(r){
     ${sobre ? `<div class="ef-alerta">🔴 ${sobre} camión${sobre > 1 ? 'es pasaron' : ' pasó'} el tope de ${pesos(T)}. Contáctalos primero.</div>` : ''}</div>
     ${act.map(tarj).join('')}`;
 }
+/* v114: el servidor no contestó y no hay nada que mostrar: se avisa y se puede reintentar. Antes quedaba en "Cargando…" para siempre. */
+function sinRespuesta(que, ir, otra, botonOtra){
+  clearInterval(timerSeg);
+  $('#app').innerHTML = `<div class="vacio"><b style="font-size:17px">No se pudo cargar ${esc(que)}</b><br><br>El servidor está ocupado o no hay señal. Espera un minuto y reintenta.</div>
+    <div style="padding:0 16px"><button class="btn" id="srint" style="width:100%;margin-bottom:10px">Reintentar</button>${otra ? `<button class="btn sec" id="srotra" style="width:100%;margin-bottom:10px">${esc(botonOtra)}</button>` : ''}<button class="btn sec" id="srsal" style="width:100%">Salir</button></div>`;
+  $('#srint').onclick = ir; if (otra) $('#srotra').onclick = otra; $('#srsal').onclick = salir;
+}
 async function verSeguimiento(fecha, cache){
   S.rol = 'sup'; if (fecha) S.fecha = fecha;
+  if (S.seg && S.seg.fecha !== S.fecha) S.seg = null;   /* v114: nunca mostrar un día con la fecha de otro */
   if (!S.seg) $('#app').innerHTML = '<div class="vacio">Cargando seguimiento…</div>';
   let r;
   if (cache && S.seg) r = S.seg;   /* v81: cambiar de pestaña no vuelve a pedir datos */
-  else try { r = await api('apiSeguimiento', S.pin, S.fecha); } catch(e) { toast('Sin conexión'); return; }
+  else try { r = await api('apiSeguimiento', S.pin, S.fecha); } catch(e) { toast('Sin conexión'); if (!S.seg && S.rol === 'sup' && $('#app').textContent.trim() === 'Cargando seguimiento…') sinRespuesta('el seguimiento', () => verSeguimiento(), S.modo === 'adm' ? verDevoluciones : null, 'Ir a Devoluciones'); return; }
   if (!r.ok) return salir();
   S.seg = r;
   const fechas = (S.inicio && S.inicio.fechas) || [S.fecha];
@@ -3073,7 +3081,7 @@ async function verDevoluciones(){
   let r;
   const fechas = ((S.inicio && S.inicio.fechas) || [S.fecha]).slice().sort(), hoy = (S.inicio && S.inicio.hoy) || new Date().toISOString().slice(0, 10);
   if (!S.dpFecha) { const pas = fechas.filter(f => f < hoy); S.dpFecha = pas.length ? pas[pas.length - 1] : S.fecha; }
-  try { r = await api('apiDevProductos', S.pin, S.dpFecha); } catch(e) { toast('Sin conexión'); if (!S.dp) return verSeguimiento(); return pintarDevProd(); }
+  try { r = await api('apiDevProductos', S.pin, S.dpFecha); } catch(e) { toast('Sin conexión'); if (S.dp) return pintarDevProd(); if (S.rol === 'sup' && $('#app').textContent.trim() === 'Cargando devoluciones…') sinRespuesta('la devolución', verDevoluciones, () => verSeguimiento(), 'Ir a Rutas y liquidación'); return; }
   if (!r.ok) { toast(r.msg || 'No se pudo cargar'); return verSeguimiento(); }
   Object.keys(S.dpCola).forEach(id => { const q = S.dpCola[id]; if (q.fecha !== r.fecha) return;
     const R = r.rutas.find(x => x.veh === q.veh), p = R && dpProds(R).find(x => x.k === q.k);
