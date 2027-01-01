@@ -18,3 +18,4 @@ tele de reparto: tarjetas de camion iguales y segunda mitad de rutas divididas (
 v114: el Seguimiento y Devoluciones avisan y muestran Reintentar si el servidor no contesta 31-12
 v115: la carga validada no se vuelve a pedir y lo que se guarda espera 90 segundos al servidor 31-12
 v116: el cliente con cheque puede pagar una parte por transferencia y otra con cheque 31-12
+v117: desde el 04-01-2027 la devolución y el cierre de Auditoría se hacen en la página nueva 1-1
